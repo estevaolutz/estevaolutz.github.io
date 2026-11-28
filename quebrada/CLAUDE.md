@@ -7,5 +7,12 @@ Bateria eletrônica (trip hop / trap / jungle) controlada pelo Korg nanoPAD2, co
 - Os 4 cantos são calibrados **na página do computador** (botão CALIBRAR CANTOS): miniatura com alças, Tab/1–4, setas (Shift = 10 px), Resetar cantos, Blackout. Enquanto calibra, a projeção mostra uma grade. A calibração fica em `localStorage['projecao-cantos:/quebrada/']`.
 - Pads e controles ficam só na página do computador. A captura pega só canvas/vídeo sobre o canvas `#vis`; HTML nunca vai para a projeção.
 
+## Sequenciador e gravação
+- Cada padrão (A/B de cada estilo) tem `len` = 16, 32, 48 ou 64 passos; as linhas guardam sempre 64 passos (`MAXS`), então encurtar não apaga nada. Ao aumentar, se o trecho novo estiver vazio, ele vira cópia do que já existe. Com mais de 16 passos a grade aparece empilhada por compasso.
+- GRAVAR LOOP (tecla R): se parado, 1 compasso de contagem e começa; cada batida de bateria vai para o passo mais próximo (overdub, volta após volta). DESFAZER (Ctrl/Cmd+Z) tira a última volta gravada (pilha `undoSt`, também usada por LIMPAR e mudança de tamanho). Metrônomo (`S.metro`) toca durante a gravação.
+
+## Pads rearranjáveis
+- `S.layout` = 16 posições (0–7 linha de cima, 8–15 linha de baixo), cada uma com `{k:'fx'|'dr', i}`. Notas MIDI, teclado e pads da tela são posicionais (`padDown/padUp(row,i)`) e consultam o layout. Arrastar um pad (>14 px) e soltar sobre outro troca os dois; ORGANIZAÇÃO PADRÃO volta ao original.
+
 ## Regras
 - Qualquer alteração: commit e push direto (GitHub Pages publica sozinho).

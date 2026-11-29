@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <script src="../lib/projecao.js" data-calibrar></script>
 <script src="../lib/gravacao.js"></script>
+<script src="../lib/espacial.js"></script>
 <title>Poeira Sonora</title>
 <style>
 /* VOICE: obra audiovisual, escura, tela limpa
@@ -371,9 +372,60 @@ function ensureCtx(){
   A.bus=ctx.createGain(); A.an=ctx.createAnalyser(); A.an.fftSize=2048; A.an.smoothingTimeConstant=0.55;
   A.an.minDecibels=-90; A.an.maxDecibels=-15;
   A.mon=ctx.createGain(); A.recDest=ctx.createMediaStreamDestination();
-  A.bus.connect(A.an); A.bus.connect(A.mon); A.mon.connect(ctx.destination); A.bus.connect(A.recDest);
+  A.bus.connect(A.an); A.bus.connect(A.mon); A.bus.connect(A.recDest);
+  A.out=ctx.createGain(); A.out.connect(ctx.destination); A.mon.connect(A.out);
+  montaEspaco();
   A.fd=new Uint8Array(A.an.frequencyBinCount); A.td=new Float32Array(A.an.fftSize);
 }
+// ---------- som 3D (fone) ----------
+// O som que toca é dividido em 4 faixas, as mesmas da imagem (graves, médios-graves, médios, agudos).
+// Cada faixa vira uma fonte no espaço ao seu redor; a faixa que está mais forte chega mais perto,
+// e girar a câmera (arrastar ou a rotação automática) gira o campo sonoro junto com as partículas.
+// Uma parte do estéreo original fica como "chão" para a música não se desmanchar.
+const ESP={on:false,fontes:[],cama:null,fx:null};
+const XO=[160,800,4000];
+function montaEspaco(){
+  const ctx=A.ctx;
+  try{ A.mon.disconnect(); }catch(e){}
+  ESP.fontes.forEach(f=>{ try{f.no.disconnect();}catch(e){} }); ESP.fontes=[];
+  if(ESP.cama) try{ESP.cama.disconnect();}catch(e){}
+  if(ESP.fx) ESP.fx.forEach(n=>{ try{n.disconnect();}catch(e){} });
+  ESP.on=!!(window.Espacial&&Espacial.ativo);
+  if(!ESP.on){ A.mon.connect(A.out); return; }
+  const filt=(type,f)=>{ const b=ctx.createBiquadFilter(); b.type=type; b.frequency.value=f; b.Q.value=0.7071; return b; };
+  const lr4=(src,type,f)=>{ const a=filt(type,f), b=filt(type,f); src.connect(a); a.connect(b); ESP.fx.push(a,b); return b; };
+  ESP.fx=[];
+  // faixas Linkwitz-Riley: grave <160 · 160–800 · 800–4k · >4k
+  const b0=lr4(A.mon,'lowpass',XO[0]);
+  const h0=lr4(A.mon,'highpass',XO[0]);
+  const b1=lr4(h0,'lowpass',XO[1]);
+  const h1=lr4(h0,'highpass',XO[1]);
+  const b2=lr4(h1,'lowpass',XO[2]);
+  const b3=lr4(h1,'highpass',XO[2]);
+  // posição de cada faixa: ângulo em volta do ouvinte (0 = à frente), altura e distância base
+  const BASE=[{az:0,el:-0.35,d:1.3,ga:0.9},{az:-0.9,el:-0.1,d:2.0,ga:1},{az:0.9,el:0.15,d:2.0,ga:1},{az:Math.PI,el:0.45,d:2.2,ga:1.1}];
+  [b0,b1,b2,b3].forEach((src,i)=>{
+    const g=ctx.createGain(); g.gain.value=0.78*BASE[i].ga; const no=Espacial.no(ctx,{ref:1.4,rolloff:0.6});
+    src.connect(g); g.connect(no); no.connect(A.out); ESP.fx.push(g);
+    ESP.fontes.push({no,base:BASE[i],ph:i*1.7});
+  });
+  ESP.cama=ctx.createGain(); ESP.cama.gain.value=0.32; A.mon.connect(ESP.cama); ESP.cama.connect(A.out);
+  espacoQuadro(0,0,true);
+}
+function espacoQuadro(dt,now,ja){
+  if(!ESP.on||!A.ctx) return;
+  ESP.fontes.forEach((f,i)=>{
+    const e=Math.min(1,B.env[i]||0), b=f.base;
+    // o mundo gira com a câmera: o som acompanha (yaw invertido = gira em volta de você)
+    const wob=i===3?now*0.35:Math.sin(now*0.11+f.ph)*0.35;   // os agudos (faíscas) orbitam devagar
+    const az=b.az-cam.yaw+0.6+wob;
+    const d=b.d*(1-0.45*e)+0.2;                                // faixa forte chega perto
+    const el=b.el+Math.sin(now*0.07+f.ph)*0.15-cam.pitch*0.3;
+    const x=Math.sin(az)*Math.cos(el)*d, y=Math.sin(el)*d, z=-Math.cos(az)*Math.cos(el)*d;
+    Espacial.posicao(f.no,x,y,z,ja?0:0.08);
+  });
+}
+if(window.Espacial) Espacial.aoMudar(()=>{ if(A.ctx) montaEspaco(); });
 function stopSources(){
   if(A.el){ A.el.pause(); }
   if(A.elSrc) try{A.elSrc.disconnect();}catch(e){}
@@ -592,7 +644,7 @@ function frame(nowMs){
   requestAnimationFrame(frame);
   const dt=Math.min(0.05,(nowMs-last)/1000); last=nowMs; const now=(nowMs-t0)/1000;
   fpsA+=(1/Math.max(dt,1e-3)-fpsA)*0.05;
-  analyse(dt,now);
+  analyse(dt,now); espacoQuadro(dt,now);
   beatEnv*=Math.exp(-dt*6); shockR+=dt*3.5; shockS*=Math.exp(-dt*1.5);
   morph=Math.min(1,morph+dt/3);
   glitchT=Math.max(0,glitchT-dt); const gl_on=glitchT>0?P.glitch:0;

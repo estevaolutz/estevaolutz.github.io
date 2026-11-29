@@ -7,6 +7,10 @@ Obra audiovisual: centenas de milhares de partículas (262 mil, 524 mil ou 1 mil
 - Análise com ganho automático por banda: graves → explosão, médios-graves → vórtice, médios → turbulência, agudos → faíscas; batida → onda de choque, tremor de câmera e aberração cromática; batida forte → "quebra" (congela, quantiza em grade, fatias deslizam).
 - Espectro em log (256 bins) vai para uma textura e deforma as formas por faixa de frequência.
 
+## Som 3D (fone)
+- `../lib/espacial.js` (HRTF do Web Audio). O som é dividido em 4 faixas (as mesmas da imagem: <160, 160–800, 800–4k, >4k Hz, crossover Linkwitz-Riley); cada faixa é uma fonte em volta do ouvinte, a faixa mais forte chega mais perto, os agudos orbitam, e o campo gira junto com a câmera (yaw/pitch). 32% do estéreo original fica como "cama".
+- Botão "🎧 3D" (canto inferior esquerdo) e tecla B alternam 3D/estéreo; padrão = 3D.
+
 ## Formas
 Nebulosa, Esfera (inicial), Galáxia, Toro, Relevo do espectro, Enxame, Anéis — teclas 1–7; troca automática a cada 32 batidas.
 

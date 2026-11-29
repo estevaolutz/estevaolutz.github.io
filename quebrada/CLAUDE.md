@@ -11,6 +11,8 @@ Bateria eletrônica (trip hop / trap / jungle) controlada pelo Korg nanoPAD2, co
 - Cada padrão (A/B de cada estilo) tem `len` = 16, 32, 48 ou 64 passos; as linhas guardam sempre 64 passos (`MAXS`), então encurtar não apaga nada. Ao aumentar, se o trecho novo estiver vazio, ele vira cópia do que já existe. Com mais de 16 passos a grade aparece empilhada por compasso.
 - GRAVAR LOOP (tecla R): se parado, 1 compasso de contagem e começa; grava TODOS os pads: bateria vira nota no passo mais próximo; efeitos viram automação em `pat.fx[j][s]` (0 = nada, >0 = aperta aqui com essa força, -1 = continua segurando), com duração medida pelo tempo segurado. Na reprodução, `autoStep` dispara fxDown/fxUp(…, auto=true) via setTimeout ~30 ms antes do passo (stutter/repetições quantizam no grid); se o usuário segura o pad, a automação daquela faixa é ignorada (`userHeld`). Overdub volta após volta. DESFAZER (Ctrl/Cmd+Z) tira a última volta gravada (pilha `undoSt`, também usada por LIMPAR e mudança de tamanho). Metrônomo (`S.metro`) toca durante a gravação.
 
+- Trocar de estilo (`setStyle`): se os padrões A/B do estilo atual foram gravados/editados (diferentes de `DEFAULT_PATTERNS`), eles são copiados para o novo estilo e tocam com o kit/BPM/swing dele; padrões de fábrica intocados ficam em cada estilo.
+
 ## Pads rearranjáveis
 - `S.layout` = 16 posições (0–7 linha de cima, 8–15 linha de baixo), cada uma com `{k:'fx'|'dr', i}`. Notas MIDI, teclado e pads da tela são posicionais (`padDown/padUp(row,i)`) e consultam o layout. Arrastar um pad (>14 px) e soltar sobre outro troca os dois; ORGANIZAÇÃO PADRÃO volta ao original.
 

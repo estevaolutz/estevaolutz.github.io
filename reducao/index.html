@@ -35,12 +35,15 @@ body.mv #tog{opacity:1}
 #shot:hover{background:rgba(255,255,255,.3)}
 #shot:active{transform:translateX(-50%) scale(.9)}
 #shot.busy{opacity:.35}
+#flip{position:fixed;left:calc(50% + 62px);bottom:38px;z-index:5;width:44px;height:44px;border-radius:50%;border:2px solid rgba(255,255,255,.7);background:rgba(0,0,0,.35);color:#fff;font-size:22px;line-height:40px;padding:0;cursor:pointer;box-shadow:0 0 10px rgba(0,0,0,.5);-webkit-tap-highlight-color:transparent}
+#flip:active{transform:scale(.9)}
 </style>
 </head>
 <body>
 <canvas id="stage"></canvas>
 <button id="tog" title="Controles (C)">☰</button>
 <div id="recdot"></div>
+<button id="flip" title="Trocar câmera (frente/trás)" aria-label="Trocar câmera">⟲</button>
 <button id="shot" title="Capturar (espaço)" aria-label="Capturar"></button>
 <div id="lbl"></div>
 <div id="msg"></div>
@@ -60,7 +63,7 @@ body.mv #tog{opacity:1}
 
 <script>
 'use strict';
-/* ===================== REDUÇÃO v2 =====================
+/* ===================== REDUÇÃO v3 =====================
    A câmera capta a cena parada, analisa a imagem e a desconstrói
    em 10 passos até uma forma abstrata.
    Teclas: espaço captura · ←/→ passos · P pausa · Esc ao vivo
@@ -83,12 +86,29 @@ const AW=360; let AH=270;
 /* ---------- câmera ---------- */
 const video=document.createElement('video');video.playsInline=true;video.muted=true;video.autoplay=true;
 let camOK=false;
-async function startCam(){
-  try{
-    const s=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720}},audio:false});
-    video.srcObject=s;await video.play();camOK=true;
-  }catch(e){camOK=false;msg('Câmera indisponível — abra os controles (C) e use “Carregar foto” ou “Exemplo”.',0);}
+let facing='user',camIdx=0,cams=[];
+function stopCam(){const s=video.srcObject;if(s)s.getTracks().forEach(t=>t.stop());video.srcObject=null;}
+async function openStream(v){const s=await navigator.mediaDevices.getUserMedia({video:Object.assign({width:{ideal:1280},height:{ideal:720}},v),audio:false});
+  video.srcObject=s;await video.play();camOK=true;prevM=null;stillT=0;
+  const tr=s.getVideoTracks()[0],st=tr&&tr.getSettings?tr.getSettings():{};
+  if(st.facingMode)facing=st.facingMode==='environment'?'environment':'user';
+  setMirror(facing==='user');}
+async function listCams(){try{cams=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');}catch(e){cams=[];}
 }
+async function startCam(){
+  try{await openStream({facingMode:facing});await listCams();}
+  catch(e){camOK=false;msg('Câmera indisponível — abra os controles (C) e use “Carregar foto” ou “Exemplo”.',0);}
+}
+async function flipCam(){
+  const want=facing==='user'?'environment':'user';stopCam();
+  try{await openStream({facingMode:{exact:want}});facing=want;}
+  catch(e){ // computador sem câmera traseira: passa para a próxima câmera da lista
+    try{if(!cams.length)await listCams();camIdx=(camIdx+1)%Math.max(1,cams.length);
+      await openStream(cams[camIdx]&&cams[camIdx].deviceId?{deviceId:{exact:cams[camIdx].deviceId}}:{facingMode:want});facing=want;setMirror(want==='user');}
+    catch(e2){msg('Não foi possível trocar de câmera.');await openStream({}).catch(()=>{});}}
+  msg(facing==='user'?'Câmera da frente':'Câmera de trás',1500);
+}
+function setMirror(m){P.mirror=m;const c=document.getElementById('cMirror');if(c)c.checked=m;}
 let msgT=null;
 function msg(t,ms=3500){const m=$('#msg');m.textContent=t;clearTimeout(msgT);if(ms)msgT=setTimeout(()=>m.textContent='',ms);}
 
@@ -367,6 +387,7 @@ function updatePanel(){
 }
 $('#tog').onclick=()=>$('#panel').classList.toggle('hide');
 $('#bCap').onclick=captureCam;
+$('#flip').onclick=e=>{e.stopPropagation();flipCam();e.currentTarget.blur();};
 $('#shot').onclick=e=>{e.stopPropagation();captureCam();e.currentTarget.blur();};
 $('#bPrev').onclick=()=>goStep(cur-1);
 $('#bNext').onclick=()=>goStep(cur+1);

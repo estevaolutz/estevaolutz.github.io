@@ -24,4 +24,5 @@ Espaço/→ próxima · ← anterior · P pausa · T troca o tempo (10 → 5 →
 - Wake Lock mantém a tela acesa.
 
 ## Regras
+- Existe a versão colorida em `../formacoes-cor/` (mesmo esqueleto): mudanças nos controles, salvar ou projeção devem ir para as duas.
 - Qualquer alteração: commit e push direto (GitHub Pages publica sozinho).

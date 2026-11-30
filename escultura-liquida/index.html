@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
-<head><script src="../lib/projecao.js"></script><script src="../lib/gravacao.js"></script><script src="../lib/camera.js"></script>
+<head><script src="../lib/projecao.js"></script><script src="../lib/gravacao.js"></script><script src="../lib/espacial.js"></script><script src="../lib/camera.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Escultura Líquida</title>
@@ -646,16 +646,40 @@ function initSom() {
   BUS.dl = dl;
   // MÃO DIREITA: vozes → (cadeia da obra) → bxOut (volume pela distância) → seco / bitcrusher → pan → limitador + envios
   bxOut = ganho(0);
-  const bxBus = ganho(1), pan = ac.createStereoPanner(); pan.pan.value = PAN_D;
+  const bxBus = ganho(1);
   cr.dry = ganho(1); cr.wet = ganho(0);
-  bxOut.connect(cr.dry); cr.dry.connect(bxBus); cr.wet.connect(bxBus); bxBus.connect(pan); pan.connect(lim);
+  bxOut.connect(cr.dry); cr.dry.connect(bxBus); cr.wet.connect(bxBus); posNo(1, bxBus, lim, PAN_D);
   crushPronto = modulo(CRUSH_SRC); crushPronto.then(() => { const w = new AudioWorkletNode(ac, 'crush', { outputChannelCount: [2] }); bxOut.connect(w); w.connect(cr.wet); }).catch(() => {});
   BUS.bxDly = ganho(0); bxBus.connect(BUS.bxDly); BUS.bxDly.connect(BUS.dly);
   BUS.bxRev = ganho(BX_REV); bxBus.connect(BUS.bxRev); BUS.bxRev.connect(BUS.rev);
   BUS.dIn = VOZ_D.init(bxOut);
 }
+/* ---------- SOM 3D (fone): cada mão é uma fonte no espaço — altura = em cima/embaixo, "fora" = para o lado, perto = distância.
+   Sem a lib (ou com o 3D desligado, tecla B), volta ao pan estéreo fixo de antes. ---------- */
+const ESP = { 1: null, 2: null };
+function posNo(g, de, para, panFixo) {
+  const v = ESP[g];
+  if (v) { try { v.de.disconnect(v.no); v.no.disconnect(); } catch (e) {} }
+  let n;
+  if (window.Espacial) n = Espacial.no(ac);
+  else { n = ac.createStereoPanner(); n.pan.value = panFixo; }
+  de.connect(n); n.connect(para);
+  ESP[g] = { no: n, de, para, panFixo, lado: Math.sign(panFixo) || 1 };
+  espacialAoVivo(true);
+}
+if (window.Espacial) Espacial.aoMudar(() => { if (!ac) return; [1, 2].forEach(g => { const v = ESP[g]; if (v) posNo(g, v.de, v.para, v.panFixo); }); });
+function espacialAoVivo(ja) {
+  if (!ac || !window.Espacial) return;
+  [1, 2].forEach(g => {
+    const v = ESP[g], m = CTRL.maos[g]; if (!v) return;
+    const tem = m && m.ativa;
+    const fora = tem ? clamp(m.fora || 0, 0, 1) : .35, alt = tem ? clamp(m.altura || 0, 0, 1) : .5, pe = tem ? clamp(m.perto || 0, 0, 1) : .5;
+    const x = v.lado * (.35 + 1.9 * fora), y = -.6 + 1.7 * alt, z = -(.6 + 2.6 * (1 - pe));
+    Espacial.posicao(v.no, x, y, z, ja ? 0 : .06);
+  });
+}
 function initLead() {
-  const vol = ganho(0), pan = ac.createStereoPanner(); pan.pan.value = PAN_E; vol.connect(pan); pan.connect(ldLim);
+  const vol = ganho(0); posNo(2, vol, ldLim, PAN_E);
   const rs = ganho(LD.rev); vol.connect(rs); rs.connect(BUS.rev);
   const dS = ganho(0); vol.connect(dS); dS.connect(BUS.dly);
   ld = { vol, rs, dS }; Object.assign(ld, VOZ_E.init(vol));
@@ -1045,7 +1069,7 @@ function frame(nowMs) {
   requestAnimationFrame(frame);
   const dt = clamp((nowMs - last) / 1000, .001, .08); last = nowMs;
   try { detect(); } catch (err) { cam.msg = 'Erro de tracking: ' + err.message; }
-  updateBody(dt); atualizaCtrl(); somAoVivo(); leadAoVivo();
+  updateBody(dt); atualizaCtrl(); somAoVivo(); leadAoVivo(); espacialAoVivo();
   ctx.clearRect(0, 0, W, H); try { VIS.frame(dt, nowMs); } catch (err) { cam.msg = 'Erro no visual: ' + err.message; }
   while (eventos.length && ac && eventos[0].t <= ac.currentTime) { const e = eventos.shift(); ultimaNota[e.g] = performance.now(); try { VIS.nota(e.g, e); } catch (err) {} }
   drawCam(); drawReguas(); drawMaos(); drawPincas(); drawLeituras(); drawWizBox();

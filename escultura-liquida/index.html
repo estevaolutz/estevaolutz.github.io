@@ -90,7 +90,7 @@ video{display:none}
       <label>A <input id="fltA" type="range" min="0.001" max="2" step="0.001" value="0.1"></label><label>D <input id="fltD" type="range" min="0.01" max="6" step="0.01" value="0.1"></label><label>S <input id="fltS" type="range" min="0" max="1" step="0.01" value="0.1"></label><label>R <input id="fltR" type="range" min="0.01" max="4" step="0.01" value="0.1"></label>
     </span>
     <span class="grp"><b style="color:#38bdf8">VIDRO CANTANTE</b>
-      <label>Timbre <select id="ldTimbre"><option value="0">1 · Taça de cristal</option><option value="1">2 · Sino tibetano</option><option value="2">3 · Harmônica de vidro</option></select></label>
+      <label>Timbre <select id="ldTimbre"><option value="0">1 · Borracha (FM 1:1)</option><option value="1">2 · Mercúrio (FM 2:1)</option><option value="2">3 · Óleo (FM 1:2, escuro)</option></select></label>
       <label>Oitava <select id="ldOit"><option value="-1">−1</option><option value="0" selected>0</option><option value="1">+1</option></select></label>
       <label>Volume <input id="ldVol" type="range" min="0" max="1" step="0.01" value="0.7"></label>
       <label title="Brilho do vidro">Brilho <input id="ldCut" type="range" min="300" max="14000" step="10" value="5000"></label>
@@ -684,7 +684,7 @@ function initLead() {
   const dS = ganho(0); vol.connect(dS); dS.connect(BUS.dly);
   ld = { vol, rs, dS }; Object.assign(ld, VOZ_E.init(vol));
 }
-function aplicaTimbre(i) { BX.timbre = i; syncPainelBaixo(); }
+function aplicaTimbre(i) { BX.timbre = i; LD.timbre = i; const e = $('ldTimbre'); if (e) e.value = i; syncPainelBaixo(); }
 
 /* ---------- harmonia: acorde pela altura da mão direita (com histerese) ---------- */
 /* PROGRESSÕES: a mão direita escolhe só entre os acordes da progressão (de baixo para cima, na ordem da lista),
@@ -778,15 +778,16 @@ function leadAoVivo() {
 }
 const notaVisE = (c, m) => eventos.push({ t: c, g: 2, m });
 // solta a nota do lead (release), quando a mão sai da tela
-function soltaLead(env, c) { env = env.gain || env; if (!ldSoando) return; const R = LD.adsr[3]; env.cancelScheduledValues(c); env.setValueAtTime(env.value, c); env.setTargetAtTime(0, c, Math.max(.01, R / 3)); ldSoando = false; ldDeg = null; }
+const segura = (p, c) => { if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(c); else { p.cancelScheduledValues(c); p.setValueAtTime(p.value, c); } };   // congela o valor exato em c (sem salto = sem click)
+function soltaLead(env, c) { env = env.gain || env; if (!ldSoando) return; const R = LD.adsr[3]; segura(env, c); env.setTargetAtTime(0, c, Math.max(.01, R / 3)); ldSoando = false; ldDeg = null; }
 // ataca/religa o envelope do lead (A → D → S); legato = sem voltar do zero
 function atacaLead(env, c, pk, legato, A = LD.adsr[0]) {
   env = env.gain || env;
-  const [, D, S] = LD.adsr; env.cancelScheduledValues(c); env.setValueAtTime(env.value, c);
+  const [, D, S] = LD.adsr; segura(env, c);
   if (legato) { env.setTargetAtTime(pk * S, c, .03); return; }
   env.linearRampToValueAtTime(pk, c + Math.max(.005, A)); env.setTargetAtTime(pk * S, c + Math.max(.005, A), Math.max(.01, D / 3));
 }
-const glideA = (p, f, c, gl) => { p.cancelScheduledValues(c); if (gl > .001) { p.setValueAtTime(p.value, c); p.setTargetAtTime(f, c, gl / 3); } else p.setValueAtTime(f, c); };
+const glideA = (p, f, c, gl) => { segura(p, c); p.setTargetAtTime(f, c, Math.max(gl, .006) / 3); };   // mesmo sem glide, uma rampa de poucos ms (salto de frequência estala)
 /* ---------------- PAR "METAL LÍQUIDO" — BAIXO FM LÍQUIDO (mão direita) + VIDRO CANTANTE (mão esquerda) ----------------
    Duas formas líquidas que se fundem: o baixo desliza de uma nota para a outra (glide sempre ligado), e a superfície que
    encrespa na imagem é o índice de FM no som. Quando as mãos se aproximam e as formas se fundem, os dois sons também se
@@ -795,9 +796,10 @@ const glideA = (p, f, c, gl) => { p.cancelScheduledValues(c); if (gl > .001) { p
      perto = volume · abrir = abre o filtro (fechada = escuro e redondo).
      Pinças: indicador = ONDULAR (wobble no tempo) · médio = SUB (oitava abaixo, profunda) · anelar = GLIDE LONGO ·
      mínimo = GOTAS (arpejo rápido, quicando, com eco).
-   MÃO ESQUERDA (vidro cantante, parciais de taça de cristal): altura = nota · para fora = mais inarmônico (de flauta a sino) ·
+   MÃO ESQUERDA (mesma família FM líquida da direita, uma voz cantada que desliza): altura = nota · para fora = mais crespa (índice de FM) ·
      perto = volume · abrir = vibrato. Distância entre as mãos = FUSÃO (modulação em anel pelo baixo).
-     Pinças: indicador = ACORDE DE VIDRO (três taças) · médio = TRÊMULO · anelar = 8ª ACIMA · mínimo = INCHAR (ataque lento). */
+     Pinças: indicador = ACORDE LÍQUIDO (três vozes) · médio = TRÊMULO · anelar = 8ª ACIMA · mínimo = INCHAR (ataque lento).
+     O timbre da esquerda acompanha o da direita (Borracha, Mercúrio ou Óleo). */
 const PAN_D = -.05, PAN_E = .1, DLY_TEMPOS = 1.5, BX_REV = .22;
 Object.assign(MUS, { root: 0, scale: 'mixolydian', bpm: 64, pat: 'up', rate: 4, oct: 1, gate: 1.1, sev: 1, bxOit: 0 });
 const TIMBRES = [
@@ -807,9 +809,9 @@ const TIMBRES = [
 ];
 const BX = { timbre: 0, vol: .8, cut: 2600, res: .3, env: 4, amp: [.04, .6, .75, .5], flt: [.01, .45, .25, .4] };
 const LTIMBRES = [
-  { n: 'Taça de cristal', r: [1, 2.32, 4.25, 6.63], a: [1, .45, .25, .12], oct: 0 },
-  { n: 'Sino tibetano', r: [1, 2.71, 5.15, 8.21], a: [1, .6, .35, .2], oct: -1 },
-  { n: 'Harmônica de vidro', r: [1, 2, 3, 4.02], a: [1, .25, .1, .05], oct: 0 }
+  { n: 'Borracha (FM 1:1)', r: 1, gl: .06, oct: 0 },
+  { n: 'Mercúrio (FM 2:1)', r: 2, gl: .09, oct: 0 },
+  { n: 'Óleo (FM 1:2, escuro)', r: .5, gl: .12, oct: 0 }
 ];
 const LD = { timbre: 0, oit: 0, vol: .65, cut: 7000, glide: .05, vib: 10, vibR: 4.2, rev: .55, adsr: [.12, .8, .7, 1.2] };
 const BASE_D = 33;
@@ -852,39 +854,40 @@ const VOZ_D = {
     BUS.bxDly.gain.setTargetAtTime(fx.gotas ? .4 : 0, c, .1);
   }
 };
-const NP = 4;
 const VOZ_E = {
   init(out) {
-    const sum = ganho(1), lp = filtro('lowpass', LD.cut, .5), env = ganho(0), trem = ganho(0), tB = csrc(1), tL = osc('sine', 6.5), tG = ganho(0);
+    const sum = ganho(1), lp = filtro('lowpass', LD.cut, 1), env = ganho(0), trem = ganho(0), tB = csrc(1), tL = osc('sine', 6.5), tG = ganho(0);
     const rm = ganho(0), rB = csrc(1), ring = osc('sine', 110), rG = ganho(0);
     tB.connect(trem.gain); tL.connect(tG); tG.connect(trem.gain); rB.connect(rm.gain); ring.connect(rG); rG.connect(rm.gain);
     const lfo = osc('sine', LD.vibR), lG = ganho(0); lfo.connect(lG);
-    const taças = [0, 1, 2].map(j => { const g = ganho(j ? 0 : 1); g.connect(sum); return { g, p: Array.from({ length: NP }, () => { const o = osc('sine', 440), a = ganho(0); lG.connect(o.detune); o.connect(a); a.connect(g); o.start(); return { o, a }; }) }; });
+    // três vozes FM (portadora + moduladora em seno), como o baixo da mão direita
+    const vozes = [0, 1, 2].map(j => {
+      const g = ganho(j ? 0 : 1), car = osc('sine', 440), mod = osc('sine', 440), mG = ganho(0);
+      mod.connect(mG); mG.connect(car.frequency); lG.connect(car.detune); lG.connect(mod.detune);
+      car.connect(g); g.connect(sum); car.start(); mod.start(); return { g, car, mod, mG };
+    });
     sum.connect(lp); lp.connect(env); env.connect(trem); trem.connect(rm); rm.connect(out);
     [tL, ring, lfo].forEach(o => o.start());
-    return { taças, lp, env, tB, tG, rB, rG, ring, lfo, lG, f0: 0, midi: null };
+    return { vozes, lp, env, tB, tG, rB, rG, ring, lfo, lG, midi: null };
   },
   vivo(m, c, on, P) {
-    const T = LTIMBRES[LD.timbre] || LTIMBRES[0], inh = m.fora;
-    ld.lp.frequency.setTargetAtTime(LD.cut, c, .1);
+    LD.timbre = BX.timbre;   // a esquerda sempre no mesmo timbre da direita
+    const T = LTIMBRES[LD.timbre] || LTIMBRES[0], ix = .25 + 2.4 * m.fora * m.fora;   // para fora = mais crespa
+    ld.lp.frequency.setTargetAtTime(LD.cut, c, .1); ld.lp.Q.setTargetAtTime(.7 + BX.res * 3, c, .1);
     ld.lfo.frequency.setTargetAtTime(LD.vibR, c, .1); ld.lG.gain.setTargetAtTime(LD.vib * m.aberta, c, .3);
     const tr = P === 1 ? .8 : 0; ld.tG.gain.setTargetAtTime(tr * .5, c, .04); ld.tB.offset.setTargetAtTime(1 - tr * .5, c, .04);
     // FUSÃO: mãos próximas = modulação em anel pela nota do baixo (como as formas que se fundem)
     const m1 = CTRL.maos[1], dist = Math.hypot(LIMBS[1].vx - LIMBS[2].vx, LIMBS[1].vy - LIMBS[2].vy), k = m1.ativa && m.ativa ? clamp(1 - dist / .9, 0, 1) * .85 : 0;
     ld.ring.frequency.setTargetAtTime(VOZ_D.freq * 2, c, .05); ld.rG.gain.setTargetAtTime(k, c, .08); ld.rB.offset.setTargetAtTime(1 - k * .6, c, .08);
-    ld.taças.forEach((tc, j) => tc.g.gain.setTargetAtTime(j === 0 ? 1 : P === 0 ? .55 : 0, c, .1));
+    ld.vozes.forEach((v, j) => v.g.gain.setTargetAtTime(j === 0 ? .3 : P === 0 ? .18 : 0, c, .1));
     if (!on) { soltaLead(ld.env, c); ld.midi = null; return; }
-    const deg = grauLead(m), base = 60 + 12 * (LD.oit + T.oct) + (P === 2 ? 12 : 0), midi = degMidi(deg, base), novo = !ldSoando;
-    ld.taças.forEach((tc, j) => {
-      const f = mtof(degMidi(deg + [0, 2, 4][j], base));
-      tc.p.forEach((p, i) => {
-        const r = lerp(i + 1, T.r[i], inh), fi = f * r;
-        if (fi > 15000) { p.a.gain.setTargetAtTime(0, c, .05); return; }
-        if (midi !== ld.midi || novo) glideA(p.o.frequency, fi, c, novo ? 0 : LD.glide); else p.o.frequency.setTargetAtTime(fi, c, .08);
-        p.a.gain.setTargetAtTime(.25 * T.a[i] * (i ? .4 + inh : 1), c, .08);
-      });
+    const deg = grauLead(m), base = 60 + 12 * (LD.oit + T.oct) + (P === 2 ? 12 : 0), midi = degMidi(deg, base), novo = !ldSoando, muda = midi !== ld.midi || novo;
+    ld.vozes.forEach((v, j) => {
+      const f = mtof(degMidi(deg + [0, 2, 4][j], base)), gl = novo ? 0 : Math.max(LD.glide, T.gl);   // líquido: desliza de uma nota à outra
+      if (muda) { glideA(v.car.frequency, f, c, gl); glideA(v.mod.frequency, f * T.r, c, gl); }
+      v.mG.gain.setTargetAtTime(f * T.r * ix, c, .06);
     });
-    if (midi !== ld.midi || novo) {
+    if (muda) {
       atacaLead(ld.env, c, .85, false, P === 3 ? .9 : novo ? LD.adsr[0] : .02);
       if (deg !== ldDeg || novo) notaVisE(c, midi);
       ld.midi = midi; ldDeg = deg; ldSoando = true;
@@ -1139,6 +1142,7 @@ $('arpSev').onchange = e => { MUS.sev = e.target.checked ? 1 : 0; salvaSom(); };
 Object.entries(MUS_IDS).forEach(([id, k]) => { const el = $(id); el.oninput = el.onchange = () => { MUS[k] = (k === 'scale' || k === 'pat') ? el.value : +el.value; if (k === 'bpm') $('vBpm').textContent = MUS.bpm; salvaSom(); }; });
 const LD_IDS = { ldTimbre: ['timbre'], ldOit: ['oit'], ldVol: ['vol'], ldCut: ['cut'], ldGlide: ['glide'], ldVib: ['vib'], ldVibR: ['vibR'], ldRev: ['rev'], ldA: ['adsr', 0], ldD: ['adsr', 1], ldS: ['adsr', 2], ldR: ['adsr', 3] };
 Object.entries(LD_IDS).forEach(([id, [k, i]]) => { const el = $(id); el.oninput = el.onchange = () => { const v = +el.value; if (i === undefined) LD[k] = v; else LD[k][i] = v; salvaSom(); }; });
+$('ldTimbre').addEventListener('change', e => aplicaTimbre(+e.target.value));   // os dois timbres andam juntos
 function salvaSom() { try { localStorage.setItem('dedalus2_som_' + PROJ + '_v2', JSON.stringify({ BX, MUS, LD, LDv2: 1 })); } catch (e) {} }
 (function carregaSom() {
   try { const c = JSON.parse(localStorage.getItem('dedalus2_som_' + PROJ + '_v2') || 'null'); if (c) { Object.assign(BX, c.BX || {}); Object.assign(MUS, c.MUS || {}); if (c.LD) Object.assign(LD, c.LD); if (!c.LDv2) LD.glide = 0; } } catch (e) {}

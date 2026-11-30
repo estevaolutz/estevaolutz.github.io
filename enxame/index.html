@@ -75,7 +75,7 @@ video{display:none}
   <div id="somBar">
     <button id="bSom" title="Liga/desliga o som (tecla S)">Ligar som</button>
     <span class="grp"><b style="color:#fb7185">MARIMBA</b>
-      <label>Timbre <select id="bxTimbre"><option value="0">1 · Marimba</option><option value="1">2 · Vibrafone</option><option value="2">3 · Kalimba</option></select></label>
+      <label>Timbre <select id="bxTimbre"><option value="0">1 · Pizzicato de enxame</option><option value="1">2 · Harpa de enxame</option><option value="2">3 · Koto</option></select></label>
       <label title="Registro da mão direita">Oitava <select id="bxOit"><option value="-2">−2</option><option value="-1">−1</option><option value="0" selected>0</option><option value="1">+1</option><option value="2">+2</option></select></label>
       <label>Volume <input id="bxVol" type="range" min="0" max="1" step="0.01" value="0.8"></label>
       <label title="Brilho máximo (baqueta dura, mão toda para fora)">Brilho <input id="bxCut" type="range" min="1000" max="14000" step="10" value="0"></label>
@@ -90,7 +90,7 @@ video{display:none}
       <label>A <input id="fltA" type="range" min="0.001" max="2" step="0.001" value="0.1"></label><label>D <input id="fltD" type="range" min="0.01" max="6" step="0.01" value="0.1"></label><label>S <input id="fltS" type="range" min="0" max="1" step="0.01" value="0.1"></label><label>R <input id="fltR" type="range" min="0.01" max="4" step="0.01" value="0.1"></label>
     </span>
     <span class="grp"><b style="color:#38bdf8">CORO</b>
-      <label>Timbre <select id="ldTimbre"><option value="0">1 · Coro (ah–oh)</option><option value="1">2 · Coro grave</option><option value="2">3 · Vozes de vidro</option></select></label>
+      <label>Timbre <select id="ldTimbre"><option value="0">1 · Flauta de vidro</option><option value="1">2 · Ocarina</option><option value="2">3 · Zumbido</option></select></label>
       <label>Oitava <select id="ldOit"><option value="-1">−1</option><option value="0" selected>0</option><option value="1">+1</option></select></label>
       <label>Volume <input id="ldVol" type="range" min="0" max="1" step="0.01" value="0.7"></label>
       <label title="Brilho do coro">Brilho <input id="ldCut" type="range" min="300" max="14000" step="10" value="5000"></label>
@@ -778,15 +778,16 @@ function leadAoVivo() {
 }
 const notaVisE = (c, m) => eventos.push({ t: c, g: 2, m });
 // solta a nota do lead (release), quando a mão sai da tela
-function soltaLead(env, c) { env = env.gain || env; if (!ldSoando) return; const R = LD.adsr[3]; env.cancelScheduledValues(c); env.setValueAtTime(env.value, c); env.setTargetAtTime(0, c, Math.max(.01, R / 3)); ldSoando = false; ldDeg = null; }
+const segura = (p, c) => { if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(c); else { p.cancelScheduledValues(c); p.setValueAtTime(p.value, c); } };   // congela o valor exato em c (sem salto = sem click)
+function soltaLead(env, c) { env = env.gain || env; if (!ldSoando) return; const R = LD.adsr[3]; segura(env, c); env.setTargetAtTime(0, c, Math.max(.01, R / 3)); ldSoando = false; ldDeg = null; }
 // ataca/religa o envelope do lead (A → D → S); legato = sem voltar do zero
 function atacaLead(env, c, pk, legato, A = LD.adsr[0]) {
   env = env.gain || env;
-  const [, D, S] = LD.adsr; env.cancelScheduledValues(c); env.setValueAtTime(env.value, c);
+  const [, D, S] = LD.adsr; segura(env, c);
   if (legato) { env.setTargetAtTime(pk * S, c, .03); return; }
   env.linearRampToValueAtTime(pk, c + Math.max(.005, A)); env.setTargetAtTime(pk * S, c + Math.max(.005, A), Math.max(.01, D / 3));
 }
-const glideA = (p, f, c, gl) => { p.cancelScheduledValues(c); if (gl > .001) { p.setValueAtTime(p.value, c); p.setTargetAtTime(f, c, gl / 3); } else p.setValueAtTime(f, c); };
+const glideA = (p, f, c, gl) => { segura(p, c); p.setTargetAtTime(f, c, Math.max(gl, .006) / 3); };   // mesmo sem glide, uma rampa de poucos ms (salto de frequência estala)
 /* ---------------- PAR "ENXAME" — MARIMBA (mão direita) + CORO (mão esquerda) ----------------
    65 mil partículas pedem muitos ataques pequenos e muitas vozes juntas: cada nota da marimba é um pulso que explode o enxame;
    o coro é uma multidão de vozes levemente desafinadas que o redemoinho arrasta (a nuvem granular continua em volta dele).
@@ -801,18 +802,18 @@ const glideA = (p, f, c, gl) => { p.cancelScheduledValues(c); if (gl > .001) { p
 const PAN_D = 0, PAN_E = 0, DLY_TEMPOS = 1.5, BX_REV = .6;
 Object.assign(MUS, { root: 9, scale: 'lydian', bpm: 66, pat: 'updown', rate: 4, oct: 1, gate: 1.5, sev: 0, bxOit: 0 });   // etéreo e minimalista: lento, poucas notas, tríades
 const TIMBRES = [
-  { n: 'Marimba macia', p: [[1, 1], [3.93, .16], [9.54, .03]], dec: 1.6, click: .1, motor: 0, oct: 0 },
-  { n: 'Vibrafone', p: [[1, 1], [4, .12], [10, .025]], dec: 4, click: .04, motor: 1, oct: 1 },
-  { n: 'Kalimba', p: [[1, 1], [5.92, .18], [12.6, .04]], dec: 1.4, click: .3, motor: 0, oct: 1 }
+  { n: 'Pizzicato de enxame', onda: 'sawtooth', dec: .7, bri: 7, cop: 4, motor: 0, oct: 0 },
+  { n: 'Harpa de enxame', onda: 'triangle', dec: 1.8, bri: 5, cop: 5, motor: 1, oct: 1 },
+  { n: 'Koto', onda: 'square', dec: 1, bri: 9, cop: 3, motor: 0, oct: 1 }
 ];
 const BX = { timbre: 1, vol: .6, cut: 6000, res: .3, env: 2.6, amp: [.002, .3, .7, .25], flt: [.005, .35, .3, .3] };
 const VOGAIS = [[300, 870, 2240], [450, 800, 2830], [730, 1090, 2440], [530, 1840, 2480]];   // u · o · a · e
 const LTIMBRES = [
-  { n: 'Coro (ah–oh)', onda: 'sawtooth', fk: 1, oct: 0, esp: 14 },
-  { n: 'Coro grave', onda: 'sawtooth', fk: .82, oct: -1, esp: 10 },
-  { n: 'Vozes de vidro', onda: 'triangle', fk: 1.15, oct: 0, esp: 8 }
+  { n: 'Flauta de vidro', onda: 'triangle', fk: 1.4, oct: 0, esp: 6, seco: .3, form: .25, sopro: .05, zum: 0 },
+  { n: 'Ocarina', onda: 'sine', fk: 1, oct: 0, esp: 4, seco: .34, form: .1, sopro: .03, zum: 0 },
+  { n: 'Zumbido', onda: 'square', fk: .7, oct: -1, esp: 18, seco: .07, form: .6, sopro: .01, zum: 1 }
 ];
-const LD = { timbre: 2, oit: 0, vol: .55, cut: 5200, glide: .2, vib: 5, vibR: 4, rev: .8, adsr: [.9, 1, .9, 2.8] };
+const LD = { timbre: 0, oit: 0, vol: .55, cut: 5200, glide: .2, vib: 5, vibR: 4, rev: .8, adsr: [.9, 1, .9, 2.8] };
 const BASE_D = 45;
 const PZFX_D = { 0: { oit: 1, eco: 1 }, 1: { rajada: 1 }, 2: { poli: 1 }, 3: { rufo: 1 } };
 const VOZ_D = {
@@ -825,16 +826,20 @@ const VOZ_D = {
   },
   nota(t, midi, vel) {
     const T = TIMBRES[BX.timbre], f = mtof(midi + 12 * T.oct), duro = .3 + 1.2 * this.m.fora, len = BX.env * T.dec * (.2 + 1.1 * this.m.aberta) * clamp(1.4 - (midi - 45) / 45, .4, 1.4);
-    const sum = ganho(1); sum.connect(BUS.dIn); let fim = t;
-    T.p.forEach(([r, a], k) => {
-      if (f * r > 16000) return;
-      const o = osc('sine', f * r), g = ganho(0), pk = .17 * vel * a * (k ? duro : 1), dk = len / (k ? r ** .8 : 1);
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(pk, t + .002); g.gain.setTargetAtTime(0, t + .002, Math.max(.01, dk / 4));
-      o.connect(g); g.connect(sum); o.start(t); o.stop(t + dk * 1.6 + .05); fim = Math.max(fim, t + dk * 1.6);
-    });
-    const nz = ruido(), bp = filtro('bandpass', Math.min(9000, f * 6), 1.2), ng = ganho(0);   // estalo da baqueta
-    ng.gain.setValueAtTime(.25 * vel * T.click * duro, t); ng.gain.setTargetAtTime(0, t, .006);
-    nz.connect(bp); bp.connect(ng); ng.connect(sum); nz.start(t); nz.stop(t + .06);
+    const sum = ganho(1); sum.connect(BUS.dIn);
+    // enxame de cordas beliscadas: a nota principal e cópias levemente desafinadas que chegam uma atrás da outra, espalhadas no estéreo
+    for (let k = 0; k < T.cop; k++) {
+      const dt = k ? .006 + Math.random() * .022 * k : 0, tk = t + dt, dk = len * (k ? .55 + Math.random() * .4 : 1);
+      const o = osc(T.onda, f), lp = filtro('lowpass', 800, 1.4), g = ganho(0), p = ac.createStereoPanner(), pk = .11 * vel * (k ? .5 / Math.sqrt(k) : 1);
+      o.detune.value = k ? (Math.random() * 2 - 1) * 14 : 0; p.pan.value = k ? (Math.random() * 2 - 1) * .7 : 0;
+      const fa = Math.min(15000, f * T.bri * (.5 + duro * .7));
+      lp.frequency.setValueAtTime(fa, tk); lp.frequency.setTargetAtTime(Math.min(fa, f * 1.3), tk + .003, Math.max(.02, dk / 7));
+      g.gain.setValueAtTime(0, tk); g.gain.linearRampToValueAtTime(pk, tk + .003); g.gain.setTargetAtTime(0, tk + .003, Math.max(.02, dk / 4));
+      o.connect(lp); lp.connect(g); g.connect(p); p.connect(sum); o.start(tk); o.stop(tk + dk * 1.8 + .05);
+    }
+    const sb = osc('sine', f), sg = ganho(0);   // corpo: seno na fundamental
+    sg.gain.setValueAtTime(0, t); sg.gain.linearRampToValueAtTime(.06 * vel, t + .004); sg.gain.setTargetAtTime(0, t + .004, Math.max(.03, len / 3));
+    sb.connect(sg); sg.connect(sum); sb.start(t); sb.stop(t + len * 1.6 + .05);
   },
   passo(pos, t, s16, m1, P) {
     const fx = PZFX_D[P] || {}, base = BASE_D + 12 * (MUS.bxOit + (fx.oit ? 1 : 0));
@@ -871,20 +876,21 @@ const VOZ_E = {
     nz.connect(ng); ng.connect(sum); nz.start();
     F.forEach((f, k) => { sum.connect(f); f.connect(FG[k]); FG[k].connect(lp); }); sum.connect(seco); seco.connect(lp);
     lp.connect(env); env.connect(out);
-    return { vz, ng, F, lp, env, lfo, lG, midi: null, onda: null };
+    return { vz, ng, F, FG, seco, lp, env, lfo, lG, midi: null, onda: null };
   },
   vivo(m, c, on, P) {
     const T = LTIMBRES[LD.timbre] || LTIMBRES[0];
     if (ld.onda !== T.onda) { ld.vz.forEach(v => { v.o.type = T.onda; }); ld.onda = T.onda; }
     const x = clamp(m.fora, 0, 1) * 3, i0 = Math.min(2, Math.floor(x)), fr = x - i0;   // vogal: u → o → a → e
     ld.F.forEach((F, k) => F.frequency.setTargetAtTime(lerp(VOGAIS[i0][k], VOGAIS[i0 + 1][k], fr) * T.fk, c, .08));
+    ld.FG.forEach((g, k) => g.gain.setTargetAtTime([3.2, 2, 1.2][k] * T.form, c, .1)); ld.seco.gain.setTargetAtTime(T.seco, c, .1);
     ld.lp.frequency.setTargetAtTime(LD.cut, c, .1);
     ld.lfo.frequency.setTargetAtTime(LD.vibR, c, .1); ld.lG.gain.setTargetAtTime(LD.vib, c, .2);
     const sus = P === 2, enx = P === 3, esp = T.esp * (.25 + 1.4 * m.aberta) * (enx ? 4 : 1);
-    ld.ng.gain.setTargetAtTime(sus ? .9 : .015, c, .08);
+    ld.ng.gain.setTargetAtTime(sus ? .9 : T.sopro, c, .08);
     ld.vz.forEach((v, i) => {
       v.g.gain.setTargetAtTime(sus ? 0 : .2, c, .08); v.p.pan.setTargetAtTime(v.lado * (.15 + .8 * m.aberta), c, .1);
-      v.o.detune.setTargetAtTime(((i % 2 ? 1 : -1) * (1 + Math.floor(i / 2)) / 3) * esp, c, .15); v.dG.gain.setTargetAtTime(enx ? 45 : 4, c, .2);
+      v.o.detune.setTargetAtTime(((i % 2 ? 1 : -1) * (1 + Math.floor(i / 2)) / 3) * esp, c, .15); v.dG.gain.setTargetAtTime(enx ? 45 : T.zum ? 22 : 4, c, .2);
     });
     if (!on) { soltaLead(ld.env, c); ld.midi = null; return; }
     const deg = grauLead(m), base = 60 + 12 * (LD.oit + T.oct) + (P === 0 ? 12 : 0), midi = degMidi(deg, base);
@@ -1160,9 +1166,9 @@ $('arpSev').onchange = e => { MUS.sev = e.target.checked ? 1 : 0; salvaSom(); };
 Object.entries(MUS_IDS).forEach(([id, k]) => { const el = $(id); el.oninput = el.onchange = () => { MUS[k] = (k === 'scale' || k === 'pat') ? el.value : +el.value; if (k === 'bpm') $('vBpm').textContent = MUS.bpm; salvaSom(); }; });
 const LD_IDS = { ldTimbre: ['timbre'], ldOit: ['oit'], ldVol: ['vol'], ldCut: ['cut'], ldGlide: ['glide'], ldVib: ['vib'], ldVibR: ['vibR'], ldRev: ['rev'], ldA: ['adsr', 0], ldD: ['adsr', 1], ldS: ['adsr', 2], ldR: ['adsr', 3] };
 Object.entries(LD_IDS).forEach(([id, [k, i]]) => { const el = $(id); el.oninput = el.onchange = () => { const v = +el.value; if (i === undefined) LD[k] = v; else LD[k][i] = v; salvaSom(); }; });
-function salvaSom() { try { localStorage.setItem('dedalus2_som_' + PROJ + '_v3', JSON.stringify({ BX, MUS, LD, LDv2: 1 })); } catch (e) {} }
+function salvaSom() { try { localStorage.setItem('dedalus2_som_' + PROJ + '_v4', JSON.stringify({ BX, MUS, LD, LDv2: 1 })); } catch (e) {} }
 (function carregaSom() {
-  try { const c = JSON.parse(localStorage.getItem('dedalus2_som_' + PROJ + '_v3') || 'null'); if (c) { Object.assign(BX, c.BX || {}); Object.assign(MUS, c.MUS || {}); if (c.LD) Object.assign(LD, c.LD); if (!c.LDv2) LD.glide = 0; } } catch (e) {}
+  try { const c = JSON.parse(localStorage.getItem('dedalus2_som_' + PROJ + '_v4') || 'null'); if (c) { Object.assign(BX, c.BX || {}); Object.assign(MUS, c.MUS || {}); if (c.LD) Object.assign(LD, c.LD); if (!c.LDv2) LD.glide = 0; } } catch (e) {}
   Object.entries(LD_IDS).forEach(([id, [k, i]]) => { $(id).value = i === undefined ? LD[k] : LD[k][i]; });
   Object.entries(BX_IDS).forEach(([id, [k, i]]) => { $(id).value = i === undefined ? BX[k] : BX[k][i]; }); $('bxTimbre').value = BX.timbre;
   Object.entries(MUS_IDS).forEach(([id, k]) => { $(id).value = MUS[k]; }); $('vBpm').textContent = MUS.bpm; $('arpSev').checked = !!MUS.sev;

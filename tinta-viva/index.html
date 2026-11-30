@@ -736,7 +736,7 @@ function agenda() {
   if (!ac || !somOn) return;
   const s16 = 60 / MUS.bpm / 4;
   if (nextT < ac.currentTime) { nextT = ac.currentTime + .05; gradeV++; gradeT = nextT; passo = 0; }
-  while (nextT < ac.currentTime + .12) { try { tocaPasso(passo, nextT, s16); } catch (err) { somErro = err.message; console.error(err); } passo++; nextT += s16; }
+  while (nextT < ac.currentTime + .2) { try { tocaPasso(passo, nextT, s16); } catch (err) { somErro = err.message; console.error(err); } passo++; nextT += s16; }
 }
 setInterval(agenda, 25);
 function tocaPasso(st, t, s16) {
@@ -778,15 +778,16 @@ function leadAoVivo() {
 }
 const notaVisE = (c, m) => eventos.push({ t: c, g: 2, m });
 // solta a nota do lead (release), quando a mão sai da tela
-function soltaLead(env, c) { env = env.gain || env; if (!ldSoando) return; const R = LD.adsr[3]; env.cancelScheduledValues(c); env.setValueAtTime(env.value, c); env.setTargetAtTime(0, c, Math.max(.01, R / 3)); ldSoando = false; ldDeg = null; }
+const segura = (p, c) => { if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(c); else { p.cancelScheduledValues(c); p.setValueAtTime(p.value, c); } };   // congela o valor exato em c (sem salto = sem click)
+function soltaLead(env, c) { env = env.gain || env; if (!ldSoando) return; const R = LD.adsr[3]; segura(env, c); env.setTargetAtTime(0, c, Math.max(.01, R / 3)); ldSoando = false; ldDeg = null; }
 // ataca/religa o envelope do lead (A → D → S); legato = sem voltar do zero
 function atacaLead(env, c, pk, legato, A = LD.adsr[0]) {
   env = env.gain || env;
-  const [, D, S] = LD.adsr; env.cancelScheduledValues(c); env.setValueAtTime(env.value, c);
+  const [, D, S] = LD.adsr; segura(env, c);
   if (legato) { env.setTargetAtTime(pk * S, c, .03); return; }
   env.linearRampToValueAtTime(pk, c + Math.max(.005, A)); env.setTargetAtTime(pk * S, c + Math.max(.005, A), Math.max(.01, D / 3));
 }
-const glideA = (p, f, c, gl) => { p.cancelScheduledValues(c); if (gl > .001) { p.setValueAtTime(p.value, c); p.setTargetAtTime(f, c, gl / 3); } else p.setValueAtTime(f, c); };
+const glideA = (p, f, c, gl) => { segura(p, c); p.setTargetAtTime(f, c, Math.max(gl, .006) / 3); };   // mesmo sem glide, uma rampa de poucos ms (salto de frequência estala)
 /* ---------------- PAR "AQUARELA" — PIANO ELÉTRICO (mão direita) + FLAUTA (mão esquerda) ----------------
    A tinta pede um som que respinga e se espalha: cada nota do piano elétrico é um respingo; a flauta é a fita contínua de cor.
    MÃO DIREITA (piano elétrico FM, estilo Rhodes): altura = acorde · para fora = martelo mais duro (mais brilho) ·
@@ -826,9 +827,9 @@ const VOZ_D = {
     const c1 = osc('sine', f), m1 = osc('sine', f * T.r1), m1g = ganho(0), m2 = osc('sine', f * T.r2), m2g = ganho(0), g = ganho(0);
     m1.connect(m1g); m1g.connect(c1.frequency); m2.connect(m2g); m2g.connect(c1.frequency);
     c1.connect(g); g.connect(BUS.dIn);
-    const fim = t + dur, stop = adsr(g.gain, t, .2 * vel, A, D * T.dec * kt, S, fim, R);
-    adsr(m1g.gain, t, f * T.r1 * T.i1 * duro, iA, iD, iS, fim, iR);
-    m2g.gain.setValueAtTime(f * T.r2 * T.i2 * duro * .12, t); m2g.gain.setTargetAtTime(0, t, .025);   // "tine": o estalo do martelo
+    const fim = t + dur, stop = adsr(g.gain, t, .2 * vel, Math.max(.006, A), D * T.dec * kt, S, fim, R);   // ataque de no mínimo 6 ms
+    adsr(m1g.gain, t, f * T.r1 * T.i1 * duro, Math.max(.006, iA), iD, iS, fim, iR);
+    m2g.gain.setValueAtTime(0, t); m2g.gain.linearRampToValueAtTime(f * T.r2 * T.i2 * duro * .12, t + .004); m2g.gain.setTargetAtTime(0, t + .004, .025);   // "tine": o estalo do martelo
     [c1, m1, m2].forEach(o => { o.start(t); o.stop(stop); });
   },
   passo(pos, t, s16, m1, P) {
@@ -882,7 +883,7 @@ const VOZ_E = {
       glideA(ld.o1.frequency, f, c, novo ? 0 : gl); glideA(ld.o2.frequency, f, c, novo ? 0 : gl);
       glideA(ld.o3.frequency, mtof(degMidi(d - 2, base) + (P === 0 ? 12 : 0)), c, novo ? 0 : gl); ld.bp.frequency.setTargetAtTime(f * 1.5, c, .02);
       atacaLead(ld.env, c, .17, !novo);
-      if (novo) ld.lG.gain.setValueAtTime(0, c);
+      if (novo) { segura(ld.lG.gain, c); ld.lG.gain.setTargetAtTime(0, c, .01); }
       if (deg !== ldDeg || novo) notaVisE(c, midi);
       ld.midi = midi; ldDeg = deg; ldSoando = true;
     }
@@ -1091,7 +1092,7 @@ function frame(nowMs) {
   updateBody(dt); atualizaCtrl(); somAoVivo(); leadAoVivo(); espacialAoVivo();
   ctx.clearRect(0, 0, W, H); try { VIS.frame(dt, nowMs); } catch (err) { cam.msg = 'Erro no visual: ' + err.message; }
   while (eventos.length && ac && eventos[0].t <= ac.currentTime) { const e = eventos.shift(); ultimaNota[e.g] = performance.now(); try { VIS.nota(e.g, e); } catch (err) {} }
-  drawCam(); drawReguas(); drawMaos(); drawPincas(); drawLeituras(); drawWizBox();
+  drawCam(); drawReguas(); drawPincas(); drawLeituras(); drawWizBox();
   ctx.save(); ctx.font = '12px system-ui,sans-serif'; ctx.fillStyle = 'rgba(142,152,176,.75)'; ctx.textAlign = 'left';
   ctx.fillText('Tinta Viva · v1  ·  cada mão pinta: notas do baixo = respingos na cor do acorde · lead = fita de tinta que pulsa com o gate · para fora = fluido solto / redemoinho  |  K câmera · G identificar · M/L calibrar · P/O pinças · S som · H painel', mixArea().x, H - 6);
   const msg = cam.msg || (somErro ? 'Erro no som: ' + somErro : '') || (!somOn ? 'Som desligado (tecla S)' : ac && ac.state !== 'running' ? 'Áudio suspenso pelo navegador — clique na tela' : '') || (!cam.on ? 'Ligue a câmera (tecla K)' : !cam.detected ? 'Nenhum corpo detectado' : !CTRL.maos[1].ativa ? 'Mão direita fora da tela (baixo em silêncio)' : '');

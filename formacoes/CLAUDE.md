@@ -1,14 +1,24 @@
 # Formações
 
-Obra visual generativa: uma imagem nova em preto e branco a cada 10, 5 ou 3 segundos (escolha no botão ⏱ ou tecla T; padrão 10 s, lembrado no localStorage `formacoes-intervalo`), ocupando a tela inteira (horizontal ou vertical; ao girar/redimensionar, a imagem é refeita no novo formato). Sem som. Arquivo único: `index.html`. Publicado em https://estevaolutz.github.io/formacoes/
+Obra visual generativa: uma imagem nova em preto e branco, de 567 algoritmos, a cada 10, 5 ou 3 segundos (escolha no botão ⏱ ou tecla T; padrão 10 s, lembrado no localStorage `formacoes-intervalo`), ocupando a tela inteira (horizontal ou vertical; ao girar/redimensionar, a imagem é refeita no novo formato). Sem som. Publicado em https://estevaolutz.github.io/formacoes/
+
+## Arquivos
+- `index.html`: página (CSS, botões) + `makeEnv` preto e branco + `FORMACOES_CFG`.
+- `algoritmos.js`: biblioteca COMPARTILHADA com `../formacoes-cor/` — todos os algoritmos e o sorteio (`genIndex`).
+- `obra.js`: esqueleto COMPARTILHADO — troca das imagens, controles, salvar/baixar/salvas (usa `CFG.chave` para separar armazenamento e nomes de arquivo).
 
 ## Como funciona
-- Cada imagem nasce de um número (semente, 1–999999) que define o algoritmo, os parâmetros e se o fundo é branco ou preto (~42% invertido). A semente vai para o `#hash` da URL (abrir `formacoes/#123456` recria a imagem).
-- Nunca repete o mesmo algoritmo duas vezes seguidas. Transição: fade de 1,6 s; alguns algoritmos já entram se desenhando (`early:true`), os de campo de pixels só aparecem prontos.
-- Cálculo em fatias de ~11 ms por quadro (não trava a animação). Resolução: devicePixelRatio até 2, máximo 6 megapixels.
+- Cada imagem nasce de um número (semente, 1–999999) que define o algoritmo e todos os parâmetros. A semente vai para o `#hash` da URL (abrir `formacoes/#123456` recria a imagem).
+- Sem animação de desenho (pedido de 30/nov/2026): a próxima imagem é calculada inteira, escondida, enquanto a atual está na tela, e entra pronta com o fade de 1,6 s. Se o cálculo passar de 9 s, mostra o que já tem (`forcar`). "formando…" aparece no centro só se a imagem atrasar.
+- Sorteio: primeiro a família (campos 36%, traços 38%, fractais 26%), depois o algoritmo; evita a mesma "base" (família de algoritmo) das últimas 12 imagens e, se der, a mesma família da anterior.
+- Resolução: devicePixelRatio até 2, máximo 6 megapixels; campos de pixels em até 0,7 MP (ampliados) ou 2 MP pixel a pixel nas maneiras "nítidas" (pontilhado, grão, retícula, hachuras, listras, gravura).
 
-## 16 algoritmos (`def(nome, fn)`)
-fluxo, atrator (Clifford/De Jong/Svensson), reação (Gray-Scott), truchet, subdivisão, moiré, topografia (marching squares), ondas (Joy Division), círculos (empacotamento), autômato (1D, regras com densidade 12–88%), mancha (Rorschach), células (Voronoi), op-art, pontos (pontilhismo/retícula), fios (string art), ramos (árvores, raízes, relâmpagos).
+## Algoritmos (567 em 30/nov/2026) — `def(nome, fn, família, base)`
+- **campos** (448): 37 campos matemáticos × 12 maneiras de desenhar, com uma transformação do plano sorteada (espelho, caleidoscópio, polar, redemoinho, ladrilho, lente, log-polar, blocos, ondulado) em 60% das vezes. Campos: ruídos (fbm, rugoso, dobrado, turbulência, esticado), plasma, quasicristal, interferência, Chladni, células, rachaduras, Mandelbrot, Julia, Newton, navio em chamas, Lyapunov, potencial, linhas de força, metabolas, superforma, rosácea, espiral, raios, xadrez torto, colmeia, tecido, Gabor, segmentos, anéis, mármore, dunas, relevo, cáusticas, bits (XOR/AND…), placa zonal, seno aninhado, grade distorcida. Maneiras: contínuo, limiar, faixas, contornos, posterizar, pontilhado (Bayer), grão, retícula, hachura, hachura cruzada, listras moduladas, gravura. Mais: reação-difusão, mancha (Rorschach), vitral (Voronoi), op-art.
+- **fractais** (74): chamas fractais (24 variações), jogos do caos (3–8 vértices × 5 regras, com teste anti-degeneração), IFS aleatório, samambaia, atrator, 16 L-sistemas + gramática aleatória.
+- **traços** (45): fluxo, truchet, truchet hexagonal, subdivisão, moiré, topografia, ondas, círculos, autômato, pontos, fios, ramos, harmonógrafo, espirógrafo, lissajous em grade, filotaxia, labirinto, caminhadas, substrato (rachaduras de Tarbell), agregação (DLA), triangulação, polígonos aninhados, constelações, escrita inventada, isométrico, código de barras, anéis de árvore, círculos recursivos, árvore fractal, linhas de campo, epiciclos, rosa de Maurer, estratos, linhas espaçadas, céu estrelado, quadtree, arcos radiais, tecelagem, grade deformada, tracinhos, grade de formas, linhas senoidais, rabisco, sóis, cortes.
+- Ambiente (`e`): c, W, H, S, R, N, P (bg, cols, ord, ramp, nome, escuro), mono, paper, ink, cols, pick(), at(t), lut. No P&B `pick()`/`at()` devolvem a tinta e a lut vai do fundo à tinta (~42% das imagens com fundo preto).
+- Teste: rodar todos os `G` com um canvas falso em Node (sem erros em 30/nov/2026) e amostras no Chrome.
 
 ## Controles
 Espaço/→ próxima · ← anterior · P pausa · T troca o tempo (10 → 5 → 3 s) · F tela cheia · S salvar · D baixar · G salvas · I fixa o texto de info · toque mostra info e botões · toque duplo = tela cheia · arrastar para o lado troca a imagem.
@@ -24,5 +34,5 @@ Espaço/→ próxima · ← anterior · P pausa · T troca o tempo (10 → 5 →
 - Wake Lock mantém a tela acesa.
 
 ## Regras
-- Existe a versão colorida em `../formacoes-cor/` (mesmo esqueleto): mudanças nos controles, salvar ou projeção devem ir para as duas.
+- A versão colorida `../formacoes-cor/` usa os mesmos `algoritmos.js` e `obra.js` daqui: algoritmo novo ou mudança de controle vale para as duas automaticamente; só o `makeEnv` (cores) é de cada página. Algoritmo novo precisa funcionar nos dois ambientes (testar com `e.mono`).
 - Qualquer alteração: commit e push direto (GitHub Pages publica sozinho).

@@ -25,17 +25,27 @@ canvas{display:block;width:100vw;height:100vh}
 <div id="panel">
   <h1>TÚNEL DE ESPELHOS</h1>
   <p class="sub">A câmera apontada para a própria tela, recriada em código: cada quadro é o anterior ampliado, girado e com a cor deslocada.</p>
-  <label>Zoom <output></output><input id="zoom" type="range" min="0.9" max="1.12" step="0.001" value="1.03"></label>
-  <label>Rotação <output></output><input id="rot" type="range" min="-0.08" max="0.08" step="0.001" value="0.012"></label>
-  <label>Memória (decaimento) <output></output><input id="decay" type="range" min="0.85" max="1" step="0.001" value="0.975"></label>
+  <div class="row"><button id="bAuto" class="on">Cenas automáticas</button><button id="bNext">Próxima cena</button></div>
+  <p class="sub" id="cena" style="margin:2px 0 6px"></p>
+  <label>Zoom <output></output><input id="zoom" type="range" min="0.9" max="1.12" step="0.001" value="1.02"></label>
+  <label>Rotação <output></output><input id="rot" type="range" min="-0.08" max="0.08" step="0.001" value="0.01"></label>
+  <label>Memória (decaimento) <output></output><input id="decay" type="range" min="0.85" max="1" step="0.001" value="0.97"></label>
+  <label>Espelhos (0 = sem) <output></output><input id="sym" type="range" min="0" max="12" step="1" value="6"></label>
+  <label>Segundo reflexo (força) <output></output><input id="tap2" type="range" min="0" max="1" step="0.01" value="0.8"></label>
+  <label>Tamanho do 2º reflexo <output></output><input id="z2" type="range" min="0.35" max="1.6" step="0.01" value="0.55"></label>
+  <label>Giro do 2º reflexo <output></output><input id="a2" type="range" min="-3.14" max="3.14" step="0.01" value="0.5"></label>
+  <label>Contraste do laço (cria formas) <output></output><input id="contr" type="range" min="0" max="1" step="0.01" value="0.6"></label>
+  <label>Limiar do contraste <output></output><input id="thr" type="range" min="0.1" max="0.9" step="0.01" value="0.45"></label>
+  <label>Nitidez (bordas) <output></output><input id="sharp" type="range" min="0" max="2" step="0.01" value="0.6"></label>
   <label>Deriva de cor <output></output><input id="hue" type="range" min="-0.1" max="0.1" step="0.001" value="0.02"></label>
-  <label>Ondulação <output></output><input id="warp" type="range" min="0" max="3" step="0.01" value="0.6"></label>
+  <label>Ondulação <output></output><input id="warp" type="range" min="0" max="3" step="0.01" value="0.3"></label>
   <label>Separação RGB <output></output><input id="split" type="range" min="0" max="4" step="0.01" value="1"></label>
+  <label>Faíscas por minuto <output></output><input id="sparks" type="range" min="0" max="60" step="1" value="14"></label>
   <label>Sensibilidade do som <output></output><input id="gain" type="range" min="0" max="4" step="0.01" value="1.5"></label>
-  <div class="row"><button id="bDrift" class="on">Deriva aleatória</button><button id="bGhost" class="on">Fantasmas</button></div>
+  <div class="row"><button id="bDrift" class="on">Deriva aleatória</button><button id="bGhost">Fantasmas</button></div>
   <div class="row"><button id="bMic">🎤 Microfone</button><button id="bCam">📷 Câmera</button></div>
   <div class="row"><button id="bClear">Limpar</button><button id="bFs">Tela cheia</button></div>
-  <p class="hint">Desenhe com o dedo/mouse. O som pulsa o zoom e acende anéis no centro. A câmera fica invisível: só o movimento entra no laço. H = painel · F = tela cheia</p>
+  <p class="hint">Toque = faísca (uma forma que entra no laço) · arrastar = desenhar. Os espelhos e o segundo reflexo multiplicam tudo o que entra; o contraste faz o laço criar formas próprias. O som solta faíscas nos ataques. H = painel · F = tela cheia · N = próxima cena</p>
 </div>
 <script>
 // ===== núcleo comum: WebGL2 + ping-pong + entradas (toque, microfone, câmera) =====
@@ -216,79 +226,188 @@ const FEEDBACK = `#version 300 es
 precision highp float;
 in vec2 uv; out vec4 o;
 uniform sampler2D prev, cam, camPrev;
-uniform float t, zoom, rot, decay, hue, warp, split, asp, lvl, low, high, camOn;
-uniform vec2 ctr;
+uniform float t, zoom, rot, decay, hue, warp, split, asp, lvl, low, high, camOn, sym, tap2, z2, a2, contr, thr, sharp, expo;
+uniform vec2 ctr, off2, px;
+uniform vec4 stamp; uniform vec3 stampCol; uniform float stampK;
 uniform vec4 segs[8]; uniform vec3 cols[8]; uniform int nseg;
 vec3 hueRot(vec3 c, float a){ const vec3 k = vec3(0.57735); float ca = cos(a);
   return c*ca + cross(k,c)*sin(a) + k*dot(k,c)*(1.-ca); }
 float seg(vec2 p, vec2 a, vec2 b){ vec2 pa=p-a, ba=b-a; float h=clamp(dot(pa,ba)/max(dot(ba,ba),1e-7),0.,1.); return length(pa-ba*h); }
-vec2 xf(vec2 u, float z){
+// espelhos: dobra o plano em N fatias espelhadas (caleidoscópio)
+vec2 fold(vec2 p){
+  if(sym < .5) return p;
+  if(sym < 1.5){ p.x = abs(p.x); return p; }
+  float sct = 6.28318/sym, a = atan(p.y,p.x), r = length(p);
+  a = mod(a, sct); a = abs(a - sct*.5); return vec2(cos(a), sin(a))*r;
+}
+vec2 xf(vec2 u, float z, float a, vec2 off){
   vec2 p = u - ctr; p.x *= asp;
-  float a = rot + high*0.02;
+  p = fold(p);
   p = mat2(cos(a),-sin(a),sin(a),cos(a)) * p / z;
   p += warp*0.004*vec2(sin(p.y*7.+t*.9), cos(p.x*7.-t*.6));
+  p += off;
   p.x /= asp; return p + ctr;
 }
+// fora da tela = preto (a borda do monitor): é ela que desenha o túnel e impede que tudo sature
+vec3 tap(vec2 q){ vec2 e = smoothstep(vec2(0.), vec2(.004), q) * smoothstep(vec2(0.), vec2(.004), 1.-q); return texture(prev, q).rgb * e.x * e.y; }
 void main(){
   float z = zoom*(1. + lvl*0.08);
-  float s = split*0.0012;
-  // separação cromática: cada canal entra no laço com um zoom levemente diferente
-  vec3 c = vec3(texture(prev, xf(uv, z*(1.+s))).r,
-                texture(prev, xf(uv, z)).g,
-                texture(prev, xf(uv, z*(1.-s))).b);
-  c = hueRot(c, hue*6.2831) * decay;
+  float s = split*0.0012, a1 = rot + high*0.02;
+  vec2 q = xf(uv, z, a1, vec2(0.));
+  vec3 c1 = vec3(tap(xf(uv, z*(1.+s), a1, vec2(0.))).r, tap(q).g, tap(xf(uv, z*(1.-s), a1, vec2(0.))).b);
+  // nitidez: realça bordas (o laço cava contornos em vez de borrar)
+  vec3 bl = (tap(q+vec2(px.x*1.5,0.)) + tap(q-vec2(px.x*1.5,0.)) + tap(q+vec2(0.,px.y*1.5)) + tap(q-vec2(0.,px.y*1.5)))*.25;
+  vec3 c = c1 + (c1 - bl)*sharp;
+  // inibição lateral: um campo liso se apaga, só bordas e padrões sobrevivem (como na reação-difusão)
+  vec3 wb = (tap(q+vec2(px.x*7.,0.)) + tap(q-vec2(px.x*7.,0.)) + tap(q+vec2(0.,px.y*7.)) + tap(q-vec2(0.,px.y*7.))
+           + tap(q+px*5.) + tap(q-px*5.) + tap(q+vec2(px.x,-px.y)*5.) + tap(q-vec2(px.x,-px.y)*5.))*.125;
+  c -= wb * contr * .35;
+  // segundo reflexo: outra cópia, de outro tamanho e girada — juntas viram fractal
+  if(tap2 > .001){ vec3 c2 = tap(xf(uv, z*z2, a1 + a2, off2)); c = max(c, c2*tap2); }
+  c = hueRot(max(c, 0.), hue*6.2831) * decay * expo;
+  // contraste não-linear: como o ganho alto da câmera analógica, separa luz e sombra e o laço cria formas próprias
+  vec3 sc = smoothstep(thr-.16, thr+.16, c);
+  c = mix(c, sc, contr) * mix(1., decay, contr);
   vec2 P = uv * vec2(asp,1.);
   for(int i=0;i<8;i++){ if(i>=nseg) break;
     vec4 sg = segs[i]; float d = seg(P, sg.xy*vec2(asp,1.), sg.zw*vec2(asp,1.));
     c += cols[i] * smoothstep(0.012, 0.0, d) * 0.9; }
-  // som: anel no centro
+  // faísca: uma forma (anel, estrela, polígono) que entra no laço por um quadro
+  if(stampK > .001){
+    vec2 d = P - stamp.xy*vec2(asp,1.); float r = length(d), an = atan(d.y, d.x), R = stamp.z, k = 0.;
+    if(stamp.w < .5) k = smoothstep(.007, 0., abs(r - R));
+    else if(stamp.w < 2.5) k = smoothstep(.06, 0., abs(sin(an*(stamp.w < 1.5 ? 5. : 8.)))) * step(r, R) * step(R*.15, r);
+    else { float n = floor(stamp.w), sec = 6.28318/n; float rr = r*cos(mod(an + t, sec) - sec*.5)/cos(sec*.5); k = smoothstep(.007, 0., abs(rr - R)); }
+    c += stampCol * k * stampK;
+  }
   float r = length((uv-ctr)*vec2(asp,1.));
   c += hueRot(vec3(1.,.3,.1), t*.3) * low*1.4 * smoothstep(0.012, 0.0, abs(r - 0.03 - low*0.06));
-  // câmera invisível: só o movimento (diferença entre quadros) injeta luz
   if(camOn > .5){
     vec2 cu = vec2(1.-uv.x, uv.y);
     vec3 m = abs(texture(cam,cu).rgb - texture(camPrev,cu).rgb);
     float mv = smoothstep(.08,.3, dot(m, vec3(.333)));
     c += hueRot(vec3(.2,.6,1.), t*.2 + uv.y*3.) * mv * .8;
   }
-  o = vec4(clamp(c, 0., 6.), 1.);
+  o = vec4(clamp(c, 0., 4.), 1.);
 }`;
 const DISPLAY = `#version 300 es
 precision highp float; in vec2 uv; out vec4 o; uniform sampler2D src;
-void main(){ vec3 c = texture(src, uv).rgb; c = 1. - exp(-c*1.3); o = vec4(pow(c, vec3(.9)), 1.); }`;
+void main(){ vec3 c = texture(src, uv).rgb; c = 1. - exp(-c*1.4); o = vec4(pow(c, vec3(.9)), 1.); }`;
 
 const pFb = program(FEEDBACK), pShow = program(DISPLAY);
+// medidor de brilho: o laço reduzido a 16×16 para ler o brilho médio e a cobertura
+const MEDE = `#version 300 es
+precision highp float; in vec2 uv; out vec4 o; uniform sampler2D src;
+void main(){ vec3 a = vec3(0.); float cob = 0.;
+  for(int i=0;i<4;i++) for(int j=0;j<4;j++){ vec3 c = texture(src, uv + (vec2(i,j)-1.5)/64.).rgb; a += c; cob += step(.15, max(c.r,max(c.g,c.b))); }
+  o = vec4(clamp(a/16./2., 0., 1.), cob/16.); }`;
+const pMede = program(MEDE);
+const medT = (() => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 16, 16, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return { tex: t, fbo: f, w: 16, h: 16 }; })();
+const medBuf = new Uint8Array(16 * 16 * 4);
+// exposição automática: segura o laço entre "tela vazia" e "tela estourada"
+const EX = { g: 1, cob: 0, n: 0, vazio: 0 };
+function medir(dt) {
+  if (++EX.n % 6) return;
+  use(pMede, { src: pp.a.tex }, medT); gl.readPixels(0, 0, 16, 16, gl.RGBA, gl.UNSIGNED_BYTE, medBuf);
+  let cob = 0; for (let i = 3; i < medBuf.length; i += 4) cob += medBuf[i]; cob /= 255 * 256; EX.cob = cob;
+  const alvoCob = 0.32;                       // ~1/3 da tela acesa: espaço para as formas respirarem
+  if (cob > alvoCob) EX.g -= (cob - alvoCob) * 0.06; else EX.g += (alvoCob - cob) * 0.015;
+  EX.g = Math.min(1.02, Math.max(0.8, EX.g));
+  EX.vazio = cob < 0.02 ? EX.vazio + dt * 6 : 0;
+}
 let pp, W, H;
 function resize() { [W, H] = fitCanvas(0.75); pp = pingPong(W, H, { wrap: gl.MIRRORED_REPEAT }); }
 resize(); addEventListener('resize', resize);
 panelSetup();
 
-let drift = true, ghosts = true;
+let drift = true, ghosts = false, auto = true;
 const tog = (id, f) => { const b = document.getElementById(id); b.onclick = () => { const v = f(); b.classList.toggle('on', v); }; };
-tog('bDrift', () => drift = !drift); tog('bGhost', () => ghosts = !ghosts);
+tog('bDrift', () => drift = !drift); tog('bGhost', () => ghosts = !ghosts); tog('bAuto', () => { auto = !auto; if (auto) proxCena(); return auto; });
 tog('bMic', () => { startMic(); return true; }); tog('bCam', () => { startCam(); return true; });
-document.getElementById('bClear').onclick = () => resize();
+document.getElementById('bClear').onclick = () => { resize(); EX.g = 1; faisca(); };
 document.getElementById('bFs').onclick = fullscreen;
+document.getElementById('bNext').onclick = () => proxCena(true);
+addEventListener('keydown', e => { if (e.key === 'n' || e.key === 'N') proxCena(true); });
 
-// "fantasmas": pincéis invisíveis que vagam ao acaso — o laço nunca para de se alimentar
-const nz = [0, 1, 2, 3, 4, 5, 6, 7].map(smoothNoise);
+// ---- cenas: conjuntos de ajustes que se transformam devagar uns nos outros ----
+const CHAVES = ['zoom', 'rot', 'decay', 'sym', 'tap2', 'z2', 'a2', 'contr', 'thr', 'sharp', 'hue', 'warp', 'split'];
+const CENAS = [
+  ['Mandala',        [1.02, 0.010, 0.970, 6, 0.80, 0.55, 0.50, 0.60, 0.45, 0.6, 0.020, 0.3, 1.0]],
+  ['Fractal',        [0.99, 0.030, 0.975, 0, 0.90, 0.50, 2.10, 0.50, 0.50, 0.8, 0.010, 0.2, 0.6]],
+  ['Corredor',       [1.05, 0.004, 0.985, 2, 0.55, 1.25, 3.14, 0.30, 0.50, 0.3, 0.030, 0.8, 1.5]],
+  ['Células',        [1.005, 0.004, 0.985, 0, 0.60, 0.92, 0.30, 0.70, 0.50, 0.7, 0.005, 0.9, 0.4]],
+  ['Coral',          [1.015, -0.020, 0.975, 4, 0.70, 0.70, -1.20, 0.60, 0.45, 0.6, -0.020, 0.6, 0.8]],
+  ['Flor de gelo',   [0.985, 0.020, 0.985, 8, 0.85, 0.62, 0.39, 0.85, 0.55, 1.2, 0.008, 0.1, 0.3]],
+  ['Espiral dupla',  [1.03, 0.045, 0.975, 3, 0.75, 0.80, -2.40, 0.55, 0.45, 0.7, 0.025, 0.5, 1.2]],
+  ['Espelho quebrado',[1.01, -0.006, 0.980, 5, 0.65, 1.40, 1.05, 0.70, 0.35, 1.6, -0.012, 1.1, 2.0]],
+];
+const el = (id) => document.getElementById(id);
+const mostra = (id) => { const r = el(id), o = r.parentElement.querySelector('output'); if (o) o.textContent = (+r.value).toFixed(r.step < 0.01 ? 4 : r.step < 1 ? 2 : 0); };
+let cenaI = 0, alvo = null, proxTroca = 0;
+function proxCena(manual) {
+  let i; do { i = Math.floor(Math.random() * CENAS.length); } while (i === cenaI && CENAS.length > 1);
+  cenaI = i; alvo = {}; CENAS[i][1].forEach((v, k) => { alvo[CHAVES[k]] = v; });
+  el('cena').textContent = 'Cena: ' + CENAS[i][0];
+  proxTroca = (performance.now() - t0) / 1000 + 22 + Math.random() * 18;
+  if (manual) faisca();
+}
+// mexer num controle desliga as cenas automáticas (o que você ajustou fica)
+CHAVES.forEach((k) => el(k).addEventListener('input', () => { if (auto) { auto = false; el('bAuto').classList.remove('on'); } alvo = null; }));
+function andaCena(t, dt) {
+  if (auto && t > proxTroca) proxCena();
+  if (!alvo) return;
+  const kk = 1 - Math.exp(-dt / 2.2); let resta = 0;
+  for (const k of CHAVES) { const r = el(k); let v = +r.value + (alvo[k] - +r.value) * kk;
+    if (k === 'sym') v = Math.abs(alvo[k] - +r.value) < 0.6 ? alvo[k] : Math.round(v + Math.sign(alvo[k] - v) * 0.5);
+    resta += Math.abs(alvo[k] - v); r.value = v; mostra(k); }
+  if (resta < 1e-3) alvo = null;
+}
+
+// ---- faíscas: formas que entram no laço (sozinhas, no toque e nos ataques do som) ----
+const ST = { stamp: [.5, .5, .1, 0], col: [1, 1, 1], k: 0, prox: 0.3 };
+function faisca(x, y) {
+  const tipo = [0, 1, 2, 3, 4, 5, 6][Math.floor(Math.random() * 7)];
+  ST.stamp = [x ?? .5 + (Math.random() - .5) * .5, y ?? .5 + (Math.random() - .5) * .5, .03 + Math.random() * .14, tipo];
+  ST.col = hsv(Math.random(), .75, 1.3); ST.k = 1;
+}
+let toqueT = 0;
+cv.addEventListener('pointerdown', (e) => { const p = uvOf(e); toqueT = performance.now(); faisca(p[0], p[1]); });
+
+const nz = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(smoothNoise);
 const ghostPts = [0, 1].map(i => ({ x: .5, y: .5, px: .5, py: .5, hue: i * .5 }));
 const t0 = performance.now();
+let tAnt = 0, nivelAnt = 0;
+proxCena();
+CHAVES.forEach((k) => { el(k).value = alvo[k]; mostra(k); }); alvo = null;   // começa já na primeira cena
 function frame() {
-  const t = (performance.now() - t0) / 1000;
+  const t = (performance.now() - t0) / 1000, dt = Math.min(0.1, Math.max(0.001, t - tAnt)); tAnt = t;
   const a = readAudio(val('gain')); updateCam();
-  let zoom = val('zoom'), rot = val('rot'), hue = val('hue') * 0.05, warp = val('warp');
-  let ctr = [.5, .5];
+  andaCena(t, dt); medir(dt);
+  if (EX.vazio > 1.5) { EX.vazio = 0; faisca(); faisca(); }   // tela apagou: reacende
+  // faíscas: sozinhas e nos ataques do som
+  const taxa = val('sparks');
+  if (taxa > 0 && t > ST.prox) { faisca(); ST.prox = t + 60 / taxa * (0.4 + Math.random() * 1.2); }
+  if (a.on && a.level - nivelAnt > 0.12) faisca();
+  nivelAnt = a.level;
+  let zoom = val('zoom'), rot = val('rot'), hue = val('hue') * 0.05, warp = val('warp'), a2 = val('a2'), z2 = val('z2');
+  let ctr = [.5, .5], off2 = [0, 0];
   if (drift) {
-    zoom += (nz[0](t * .07) - .5) * 0.03; rot += (nz[1](t * .05) - .5) * 0.03;
-    hue += (nz[2](t * .04) - .5) * 0.004; warp *= 0.4 + nz[3](t * .06) * 1.2;
-    ctr = [.5 + (nz[4](t * .03) - .5) * .25, .5 + (nz[5](t * .03) - .5) * .25];
+    zoom += (nz[0](t * .07) - .5) * 0.02; rot += (nz[1](t * .05) - .5) * 0.02;
+    hue += (nz[2](t * .04) - .5) * 0.004; warp *= 0.5 + nz[3](t * .06);
+    ctr = [.5 + (nz[4](t * .03) - .5) * .12, .5 + (nz[5](t * .03) - .5) * .12];
+    a2 += (nz[8](t * .05) - .5) * 0.6; z2 *= 0.95 + nz[9](t * .04) * 0.1;
+    off2 = [(nz[6](t * .04) - .5) * .12, (nz[7](t * .04) - .5) * .12];
   }
   ghostPts.forEach((g, i) => { g.x = .5 + (nz[6 + i](t * .25) - .5) * .9; g.y = .5 + (nz[(i * 3 + 1) % 8](t * .21 + 40) - .5) * .9; });
-  const pu = pointerUniforms(ghosts ? ghostPts.map(g => Object.assign(g, { col: hsv((t * .03 + g.hue) % 1, .8, .9 + a.level) })) : []);
+  const pu = pointerUniforms([...(ghosts ? ghostPts.map(g => Object.assign(g, { col: hsv((t * .03 + g.hue) % 1, .8, .9 + a.level) })) : [])]);
   use(pFb, { prev: pp.a.tex, cam: cam.tex || blackTex(), camPrev: cam.prev || blackTex(), t, zoom, rot, decay: val('decay'), hue, warp,
     split: val('split'), asp: W / H, lvl: a.level, low: a.low, high: a.high, camOn: cam.on ? 1 : 0, ctr,
+    sym: val('sym'), tap2: val('tap2'), z2, a2, contr: val('contr'), thr: val('thr'), expo: EX.g, sharp: val('sharp'), off2, px: [1 / W, 1 / H],
+    stamp: ST.stamp, stampCol: ST.col, stampK: ST.k,
     segs: pu.segs, cols: pu.cols, nseg: pu.n }, pp.b);
+  ST.k = 0;
   pp.swap();
   use(pShow, { src: pp.a.tex }, null);
   requestAnimationFrame(frame);

@@ -411,6 +411,8 @@ class Engine {
 
     this.effects(st, n, spq);
 
+    // proteção: um valor inválido nunca pode calar o instrumento para sempre (contaminaria delay e reverb)
+    for (let i = 0; i < n; i++) if (!isFinite(L[i]) || !isFinite(R[i])) { this.panic(); L.fill(0, 0, n); R.fill(0, 0, n); this.limGain = 1; break; }
     const ceil = 0.966;
     for (let i = 0; i < n; i++) {
       let l = L[i] * st.master, r = R[i] * st.master;
@@ -554,7 +556,9 @@ class Engine {
   panic() {
     for (const vs of this.voices) for (const v of vs) v.active = false;
     for (const v of this.chordV) v.active = false;
-    this.bass.active = false; this.prevSlide = false;
+    this.bass.active = false; this.prevSlide = false; this.bass.lf = this.bass.lt = 0; this.bass.f1.reset(); this.bass.f2.reset();
+    for (const v of this.chordV) v.filt.reset();
+    for (const vs of this.voices) for (const v of vs) v.filt.reset();
     this.kick.aenv = 0; this.snare.benv = this.snare.nenv = 0; this.hat.env = 0;
     this.md[0].reset(); this.md[1].reset(); this.pp[0].reset(); this.pp[1].reset(); this.reverb.reset(); this.ppLP[0] = this.ppLP[1] = 0;
   }
@@ -571,6 +575,7 @@ function normalize(st) {
   st.osc = st.osc || [];
   for (let i = st.osc.length; i < NO; i++) st.osc.push(off());
   if (!st.acorde) st.acorde = { on: false, tipo: 0, abertura: 0, strum: 0, rGrau: 0, rInv: 0, rTipo: 0, som: off() };
+  if (st.baixo && !(st.baixo.pan >= -1 && st.baixo.pan <= 1)) st.baixo.pan = 0; // o baixo não tem controle de pan (igual ao plugin)
   if (!st.baixo) st.baixo = { on: false, passos: 16, gates: new Array(STEPS).fill(false), wave: 0, oct: -1, sub: 0, glide: 60, drive: 0, level: 0, pan: 0,
     cutoff: 400, res: 0, envMod: 0, decay: 200, accent: 0, dur: 0.5, rNota: 0, rSalto: 0, rAcento: 0, rSlide: 0, mut: 0, segue: false };
   return st;

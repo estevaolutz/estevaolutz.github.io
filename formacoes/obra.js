@@ -57,6 +57,8 @@
     else if(k==='i'){if(info.dataset.pin){delete info.dataset.pin;}else info.dataset.pin=1;}
     else return;
     setInfo(cur);flash();wake();});
+  // setas laterais ‹ › (lib/setas.js, 01/12/2026)
+  if(window.Setas)Setas({anterior:()=>{prev();setInfo(cur);flash();wake();},proxima:()=>{next();setInfo(cur);flash();wake();}});
   let tapT=0,lastTap=0,tx=0;
   addEventListener('pointerdown',ev=>{acorda();if(ev.target.closest&&ev.target.closest('.ui'))return;tx=ev.clientX;});
   addEventListener('pointerup',ev=>{if(ev.target.closest&&ev.target.closest('.ui'))return;wake();const dx=ev.clientX-tx;if(Math.abs(dx)>60){dx<0?next():prev();setInfo(cur);flash();return;}

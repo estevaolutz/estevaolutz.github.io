@@ -21,3 +21,5 @@ H painel · Espaço nova composição · F tela cheia · S som. As teclas da obr
 - Qualquer alteração: commit e push direto (GitHub Pages publica sozinho).
 
 - Botão "Voltar" para a página principal: vem de `/lib/voltar.js` (script no <head>). Não tirar; página nova → `python3 tools/voltar.py` na raiz do repositório.
+
+- Setas laterais ‹ › (01/12/2026, pedido do Estevão): `/lib/setas.js` põe botões semitransparentes à esquerda e à direita da figura para a imagem anterior/próxima, sem tocar na imagem (o toque nelas não chega à obra). Script no <head> e chamada `Setas({anterior, proxima, alvo})`. Histórico das composições (`HIST`, até 60) para ← / → e para as setas; Espaço continua sendo nova composição.

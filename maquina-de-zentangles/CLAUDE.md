@@ -18,3 +18,5 @@ Gerador de zentangles (dez/2026). Publicado em https://estevaolutz.github.io/maq
 ## Regras
 - Botão Voltar via `/lib/voltar.js` (rodar `python3 tools/voltar.py`).
 - Qualquer alteração: commit e push direto.
+
+- Setas laterais ‹ › (01/12/2026, pedido do Estevão): `/lib/setas.js` põe botões semitransparentes à esquerda e à direita da figura para a imagem anterior/próxima, sem tocar na imagem (o toque nelas não chega à obra). Script no <head> e chamada `Setas({anterior, proxima, alvo})`. Histórico das sementes (`HIST`, até 80) para ← / → e para as setas; mudar forma/complexidade redesenha a mesma semente sem entrar no histórico.

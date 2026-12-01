@@ -36,3 +36,5 @@ Pedido do Estevão: aplicar a estética das pranchas da Máquina de Flores em Aq
 ## Regras
 - O núcleo de desenho fica entre `/*CORE*/` e `/*END CORE*/` (sem DOM) para dar para testar em Node com `@napi-rs/canvas`.
 - Botão Voltar vem de `/lib/voltar.js`.
+
+- Setas laterais ‹ › (01/12/2026, pedido do Estevão): `/lib/setas.js` põe botões semitransparentes à esquerda e à direita da figura para a imagem anterior/próxima, sem tocar na imagem (o toque nelas não chega à obra). Script no <head> e chamada `Setas({anterior, proxima, alvo})`. Usam as mesmas `prev`/`next` dos botões ‹ › da barra.

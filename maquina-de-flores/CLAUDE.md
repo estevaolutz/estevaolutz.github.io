@@ -15,3 +15,5 @@ Nova prancha (N/espaço), Salvar imagem (S), Automático 10 s/30 s/1 min, Pintur
 
 ## Regras
 - Botão Voltar vem de `/lib/voltar.js` (`python3 tools/voltar.py`).
+
+- Setas laterais ‹ › (01/12/2026, pedido do Estevão): `/lib/setas.js` põe botões semitransparentes à esquerda e à direita da figura para a imagem anterior/próxima, sem tocar na imagem (o toque nelas não chega à obra). Script no <head> e chamada `Setas({anterior, proxima, alvo})`. Histórico das pranchas da visita (`HIST`, até 80) para ← / → e para as setas.

@@ -43,6 +43,7 @@ input[type=color]{width:44px;height:34px;border:1px solid #333;border-radius:6px
 @media (prefers-reduced-motion:reduce){#panel{transition:none}}
 </style>
 <script src="/lib/voltar.js" defer></script>
+<script src="/lib/setas.js"></script>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -50,7 +51,7 @@ input[type=color]{width:44px;height:34px;border:1px solid #333;border-radius:6px
 <aside id="panel" class="semproj">
   <button id="close" aria-label="Fechar painel">Fechar</button>
   <h1>Moiré</h1>
-  <p class="hint">Camadas de retícula em movimento: o desenho que você vê não existe em nenhuma delas. H painel · Espaço nova composição · F tela cheia · S som · Shift+R grava MP4 · Shift+P projeção</p>
+  <p class="hint">Camadas de retícula em movimento: o desenho que você vê não existe em nenhuma delas. H painel · Espaço ou → nova composição · ← anterior · F tela cheia · S som · Shift+R grava MP4 · Shift+P projeção</p>
   <div class="row">
     <button id="bNew">Nova composição</button>
     <button id="bFull">Tela cheia</button>
@@ -172,11 +173,17 @@ function randomComp() {
 
 const S = { mode: 'xor', speed: 1, auto: true, layers: [], sel: 0, fade: 0, fadeDir: 1, pending: null, cycle: 0, nextDrift: 10 };
 
+// histórico das composições, para as setas ‹ › e as teclas ←/→ (01/12/2026)
+const HIST = []; let HI = -1, NAV = -1;
+const copia = c => JSON.parse(JSON.stringify(c, (k, v) => (k === 'path' || k === 'key' || k === 'stroke' || k === 'lw') ? undefined : v));
 function apply(c) {
+  if (NAV >= 0) { HI = NAV; NAV = -1; } else { HIST.push(copia(c)); if (HIST.length > 60) HIST.shift(); HI = HIST.length - 1; }
   S.mode = c.mode; S.layers = c.layers; S.sel = 0;
   $('mode').value = S.mode; renderTabs(); renderLayer();
 }
-function newComp(c) { S.pending = c || randomComp(); S.fadeDir = -1; }
+function newComp(c) { NAV = -1; S.pending = c || randomComp(); S.fadeDir = -1; }
+function compAnterior() { if (HI > 0) { S.pending = copia(HIST[HI - 1]); NAV = HI - 1; S.fadeDir = -1; } }
+function compProxima() { if (HI < HIST.length - 1) { S.pending = copia(HIST[HI + 1]); NAV = HI + 1; S.fadeDir = -1; } else newComp(); }
 
 function drift() {
   for (const l of S.layers) {
@@ -353,10 +360,12 @@ addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (k === 'h') togglePanel();
   else if (k === 'f') fullscreen();
-  else if (k === ' ') { e.preventDefault(); newComp(); }
+  else if (k === ' ' || k === 'arrowright') { e.preventDefault(); compProxima(); }
+  else if (k === 'arrowleft') { e.preventDefault(); compAnterior(); }
   else if (k === 's') toggleSound();
 });
 let idleT;
+if (window.Setas) Setas({ anterior: () => { compAnterior(); wake(); }, proxima: () => { compProxima(); wake(); } });
 const wake = () => { document.body.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => { if (!panel.classList.contains('open')) document.body.classList.add('idle'); }, 2500); };
 addEventListener('pointermove', wake); addEventListener('pointerdown', wake);
 addEventListener('resize', resize);

@@ -36,7 +36,9 @@ def npm_arquivo(pkg, ver, caminho):
     base = os.path.join(d, 'package')
     caminho = caminho.lstrip('/')
     nome = os.path.basename(caminho)
-    for c in (caminho, 'dist/' + caminho, 'build/' + caminho, 'dist/' + nome, 'build/' + nome, nome):
+    sem_min = nome.replace('.min.', '.')  # o npm às vezes só traz a versão não minificada
+    for c in (caminho, 'dist/' + caminho, 'build/' + caminho, 'dist/' + nome, 'build/' + nome, nome,
+              'dist/' + sem_min, sem_min):
         f = os.path.join(base, c)
         if os.path.isfile(f):
             return open(f, 'rb').read()
@@ -62,6 +64,38 @@ TOQUE = """() => { const re = /^\\s*[▶►]?\\s*(come[cç]ar|entrar|iniciar|toc
   if (bt) { const r = bt.getBoundingClientRect(); return [r.left + r.width/2, r.top + r.height/2]; }
   return [innerWidth/2, innerHeight/2]; }"""
 
+# Preparo por projeto (id ou prefixo de id terminado em '*'):
+#   toque: False = não clica no "toque para começar" (páginas de lista, onde o
+#          clique no centro abriria outro projeto)
+#   clica: seletores clicados depois do toque, em ordem (ex.: modo "Ver exemplo")
+#   js: código rodado na página depois dos cliques (botões escondidos em painéis)
+#   espera: segundos extras de espera (obras que nascem do preto devagar)
+#   limiar: desvio mínimo para aceitar a foto (obras escuras por natureza)
+# espera a partida carregar (SEQ) e pinta a partida inteira
+PINTA = """() => new Promise(r => { let n = 0; const t = setInterval(() => {
+  let ok = false; try { ok = SEQ.length > 0; } catch (e) {}
+  if (ok || ++n > 80) { clearInterval(t); document.getElementById('bAll').click(); r(); } }, 250); })"""
+PREPARO = {
+    'conjecturas': {'toque': False},
+    'conjecturas--*': {'espera': 18, 'limiar': 2},
+    'xadrez-sonoro': {'toque': False, 'js': PINTA, 'espera': 6},
+    'go-sonoro': {'toque': False, 'js': PINTA, 'espera': 6},
+    'libras': {'toque': False},
+}
+EXEMPLO = {'clica': ['#kit-demo'], 'espera': 20}
+for _id in ('camara-de-nuvens', 'grade', 'harpa-de-ar', 'interferencia', 'neurografico', 'voxel'):
+    PREPARO[_id] = EXEMPLO
+PREPARO['poeira-sonora'] = {'toque': False, 'clica': ['button[data-src=demo]'], 'espera': 12}
+
+
+def preparo(pid):
+    if pid in PREPARO:
+        return PREPARO[pid]
+    for k, v in PREPARO.items():
+        if k.endswith('*') and pid.startswith(k[:-1]):
+            return v
+    return {}
+
 
 async def principal():
     ap = argparse.ArgumentParser()
@@ -80,9 +114,21 @@ async def principal():
     os.makedirs(saida, exist_ok=True)
     vistos, feitos, lisos = set(), 0, []
     async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path=a.chrome, args=[
-            '--no-sandbox', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream',
-            '--autoplay-policy=no-user-gesture-required', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'])
+        # câmera falsa preta: sem ela o Chrome mostra um desenho de teste verde
+        # que aparece por trás das obras de câmera transparente
+        args = ['--no-sandbox', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream',
+                '--autoplay-policy=no-user-gesture-required', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader']
+        preto = os.path.join(CACHE, 'camera-preta.y4m')
+        if not os.path.exists(preto):
+            os.makedirs(CACHE, exist_ok=True)
+            try:
+                subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=black:s=640x480:r=15',
+                                '-t', '2', '-pix_fmt', 'yuv420p', preto], check=True)
+            except Exception:
+                preto = None
+        if preto:
+            args.append('--use-file-for-fake-video-capture=' + preto)
+        b = await p.chromium.launch(executable_path=a.chrome, args=args)
         ctx = await b.new_context(viewport={'width': 1280, 'height': 720}, device_scale_factor=1)
 
         async def rota(route):
@@ -110,22 +156,36 @@ async def principal():
             async with sem:
                 pg = await ctx.new_page()
                 try:
-                    await pg.goto(a.base + pr['href'], wait_until='load', timeout=25000)
+                    await pg.goto(a.base + pr['href'], wait_until='load', timeout=40000)
                 except Exception:
                     pass
+                pp = preparo(pr['id'])
                 await pg.wait_for_timeout(1500)
-                try:
-                    x, y = await pg.evaluate(TOQUE)
-                    await pg.mouse.click(x, y)
-                except Exception:
-                    pass
-                await pg.wait_for_timeout(a.espera * 1000)
+                if pp.get('toque', True):
+                    try:
+                        x, y = await pg.evaluate(TOQUE)
+                        await pg.mouse.click(x, y)
+                    except Exception:
+                        pass
+                for sel in pp.get('clica', []):
+                    await pg.wait_for_timeout(800)
+                    try:
+                        await pg.click(sel, timeout=5000)
+                    except Exception:
+                        pass
+                if pp.get('js'):
+                    await pg.wait_for_timeout(1500)
+                    try:
+                        await pg.evaluate(pp['js'])
+                    except Exception:
+                        pass
+                await pg.wait_for_timeout((a.espera + pp.get('espera', 0)) * 1000)
                 try:
                     png = await pg.screenshot(type='png', timeout=15000)
                     im = Image.open(io.BytesIO(png)).convert('RGB')
                     desvio = sum(ImageStat.Stat(im.resize((64, 36))).stddev) / 3
                     f = os.path.join(saida, pr['id'] + '.webp')
-                    if desvio < 4:
+                    if desvio < pp.get('limiar', 4):
                         lisos.append(pr['id'])
                         if os.path.exists(f):
                             os.remove(f)

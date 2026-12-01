@@ -32,7 +32,13 @@ input[type=range]{accent-color:var(--acc);width:90px}
 input[type=checkbox]{accent-color:var(--acc);width:16px;height:16px}
 .legend{color:var(--mut);font-size:13px;padding:6px 16px 20px;text-align:center;min-height:24px;max-width:900px}
 .legend b{color:var(--ink);font-weight:500}
-#varN{color:var(--ink);min-width:1ch}
+.padroes{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 10px;padding:12px 16px 2px;max-width:1100px}
+.padroes>span{font-size:14px;color:var(--ink)}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-width:42px;padding:8px 10px;background:var(--btn);border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true]{background:var(--acc);color:#19140c;font-weight:600}
+.aviso{font-size:12px;color:var(--mut);width:100%;text-align:center;min-height:16px}
 #toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:#2a2620;border:1px solid var(--acc);color:var(--ink);padding:10px 18px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:30}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 #gal,#view{position:fixed;inset:0;background:rgba(14,13,11,.97);z-index:20;overflow:auto;padding:20px max(4vw,16px)}
@@ -55,6 +61,7 @@ body.fs #cv{width:min(96vh,96vw);height:min(96vh,96vw)}
 <body>
 <header><h1>Máquina de <i>Zentangles</i></h1><span class="seed" id="seed"></span></header>
 <main><canvas id="cv" title="Clique para gerar outro"></canvas></main>
+<div class="padroes" role="group" aria-label="Padrões por página"><span>Padrões por página</span><div class="seg" id="seg"></div><div class="aviso" id="aviso"></div></div>
 <div class="bar">
   <button class="pri" id="novo">Novo zentangle</button>
   <select id="forma" aria-label="Formato">
@@ -62,7 +69,6 @@ body.fs #cv{width:min(96vh,96vw);height:min(96vh,96vw)}
     <option value="c">Zendala (círculo)</option>
   </select>
   <label>Complexidade <input type="range" id="cplx" min="1" max="6" value="3"></label>
-  <label>Tangles por desenho <input type="range" id="var" min="1" max="8" value="3"><span id="varN">3</span></label>
   <select id="fixo" aria-label="Tangle principal"><option value="">Tangles sorteados</option></select>
   <select id="auto" aria-label="Automático">
     <option value="0">Automático: desligado</option>
@@ -94,7 +100,8 @@ const S=1200,K=S/1000;
 const INK='#191715',PAPER='#f3eee2';
 const cv=document.getElementById('cv');cv.width=cv.height=S;const ctx=cv.getContext('2d');
 const $=id=>document.getElementById(id);
-const forma=$('forma'),cplx=$('cplx'),autoSel=$('auto'),animChk=$('anim'),sombChk=$('somb'),varEl=$('var'),fixoSel=$('fixo');
+const forma=$('forma'),cplx=$('cplx'),autoSel=$('auto'),animChk=$('anim'),sombChk=$('somb'),fixoSel=$('fixo');
+const OPC=[1,2,3,4,5,6,8,10,12,0];let nPad=3;try{const v=localStorage.getItem('zentangles-padroes');if(v!==null&&OPC.includes(+v))nPad=+v}catch(e){}
 
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 let R=Math.random;
@@ -328,7 +335,7 @@ function renderRegion(rg,pat){const pad=2,bx=rg.x0-pad,by=rg.y0-pad,bw=rg.x1-rg.
   c.setTransform(1,0,0,1,0,0);c.globalCompositeOperation='destination-in';c.drawImage(mc,0,0);
   return{canvas:rc,x:bx,y:by,pat}}
 
-function build(seed){
+function build(seed,extra=0){
   R=mulberry32(seed);
   const circ=forma.value==='c',m=64*K;
   const tile=new Path2D();
@@ -336,7 +343,7 @@ function build(seed){
   const inner=()=>{if(circ){const a=R()*6.2832,r=Math.sqrt(R())*(S/2-m-50*K);return[S/2+Math.cos(a)*r,S/2+Math.sin(a)*r]}
     return[rnd(m+50*K,S-m-50*K),rnd(m+50*K,S-m-50*K)]};
   const edge=a=>[S/2+Math.cos(a)*S*.62,S/2+Math.sin(a)*S*.62];
-  const strP=new Path2D(),nStr=+cplx.value;
+  const strP=new Path2D(),nStr=+cplx.value+extra;
   for(let i=0;i<nStr;i++){const pts=[],a0=R()*6.2832;pts.push(edge(a0));const k=ri(2,4);for(let j=0;j<k;j++)pts.push(inner());pts.push(edge(a0+rnd(1.2,5)));crPath(strP,pts,false)}
   if(R()<.55){const c0=inner(),rr=rnd(90,200)*K,n=ri(4,6),pts=[];for(let j=0;j<n;j++){const a=j/n*6.2832+rnd(-.3,.3),r=rr*rnd(.6,1.2);pts.push([c0[0]+Math.cos(a)*r,c0[1]+Math.sin(a)*r])}crPath(strP,pts,true)}
 
@@ -352,7 +359,7 @@ function build(seed){
     regs.push({id,area,x0,y0,x1,y1})}
 
   // padrões
-  const A=S*S,out=[],nv=+varEl.value,fixo=fixoSel.value;
+  const A=S*S,out=[],nv=nPad||ri(2,6),fixo=fixoSel.value;
   let pal=shuffle(PATS.slice());
   if(fixo!==''){const f=PATS[+fixo];pal=[f].concat(pal.filter(p=>p!==f))}
   pal=pal.slice(0,nv);
@@ -378,7 +385,8 @@ function build(seed){
   sx.translate(-S,0);sx.strokeStyle='#000';sx.lineWidth=16*K;sx.stroke(strP);sx.stroke(tile);sx.restore();
 
   const names=[...new Set(out.filter(o=>!o.pat.hide).map(o=>o.pat.name))];
-  return{base,shade,regs:out,names};
+  const falta=nv>names.length?nv-names.length:0;
+  return{base,shade,regs:out,names,nv,falta};
 }
 
 let raf=0,cur=null,seedNow=0;
@@ -399,8 +407,9 @@ function novo(seed){
   seedNow=seed??(Math.random()*1e9|0);
   $('seed').textContent='nº '+seedNow;
   try{history.replaceState(null,'','#z'+seedNow)}catch(e){}
-  setTimeout(()=>{cur=build(seedNow);
+  setTimeout(()=>{cur=build(seedNow);for(let e=1;cur.falta&&e<=5;e++)cur=build(seedNow,e);
     $('legend').innerHTML=cur.names.length?'Tangles deste ladrilho: <b>'+cur.names.join('</b> · <b>')+'</b>':'';
+    $('aviso').textContent=cur.falta?'Este desenho só tem áreas para '+cur.names.length+' padrões — aumente a Complexidade para caber '+cur.nv+'.':'';
     show(cur)},10);
 }
 
@@ -413,8 +422,8 @@ sombChk.onchange=()=>{if(cur)frame(cur,1e9,1)};
 let timer=0;
 autoSel.onchange=()=>{clearInterval(timer);const v=+autoSel.value;if(v)timer=setInterval(()=>novo(),v*1000)};
 PATS.map((p,i)=>[p.name,i]).sort((a,b)=>a[0].localeCompare(b[0],'pt')).forEach(([nm,i])=>{const o=document.createElement('option');o.value=i;o.textContent='Destaque: '+nm;fixoSel.appendChild(o)});
-varEl.oninput=()=>{$('varN').textContent=varEl.value};
-varEl.onchange=()=>novo(seedNow);
+function segUI(){const g=$('seg');g.textContent='';for(const v of OPC){const b=document.createElement('button');b.textContent=v||'Sorteio';b.title=v?(v===1?'Um padrão só no desenho todo':v+' padrões diferentes'):'Sorteia de 2 a 6 a cada desenho';b.setAttribute('aria-pressed',v===nPad);b.onclick=()=>{nPad=v;try{localStorage.setItem('zentangles-padroes',v)}catch(e){}segUI();novo(seedNow)};g.appendChild(b)}}
+segUI();
 fixoSel.onchange=()=>novo(seedNow);
 
 /* ---------- salvar (galeria no navegador) e baixar ---------- */

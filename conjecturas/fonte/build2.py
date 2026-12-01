@@ -96,6 +96,7 @@ def main():
                             painel=parte(src, 'painel'), imagem=parte(src, 'imagem'), dica=parte(src, 'dica'),
                             nucleo=NUCLEO, js=parte(src, 'js'), banco=BANCO, vista3d=VISTA3D if 'Vista3D(' in src else '')
         pasta = os.path.join(REPO, fora[0]) if fora else os.path.join(DESTINO, slug); os.makedirs(pasta, exist_ok=True)
+        if 'lib/voltar.js' not in html: html = html.replace('</head>', '<script src="/lib/voltar.js" defer></script>\n</head>', 1)  # botão Voltar (tools/voltar.py)
         open(os.path.join(pasta, 'index.html'), 'w').write(html)
         man = {"name": nome, "short_name": nome, "description": desc, "lang": "pt-BR", "start_url": "./", "scope": "./",
                "display": "standalone", "orientation": "any", "background_color": "#000000", "theme_color": "#000000",

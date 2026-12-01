@@ -19,3 +19,5 @@ H painel · Espaço nova composição · F tela cheia · S som. As teclas da obr
 
 ## Regras
 - Qualquer alteração: commit e push direto (GitHub Pages publica sozinho).
+
+- Botão "Voltar" para a página principal: vem de `/lib/voltar.js` (script no <head>). Não tirar; página nova → `python3 tools/voltar.py` na raiz do repositório.

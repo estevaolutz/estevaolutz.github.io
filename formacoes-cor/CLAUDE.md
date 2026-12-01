@@ -13,3 +13,5 @@ Versão colorida da [Formações](../formacoes/): uma imagem nova a cada 10, 5 o
 
 ## Regras
 - Qualquer alteração: commit e push direto (GitHub Pages publica sozinho).
+
+- Botão "Voltar" para a página principal: vem de `/lib/voltar.js` (script no <head>). Não tirar; página nova → `python3 tools/voltar.py` na raiz do repositório.

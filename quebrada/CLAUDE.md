@@ -18,3 +18,5 @@ Bateria eletrônica (trip hop / trap / jungle) controlada pelo Korg nanoPAD2, co
 
 ## Regras
 - Qualquer alteração: commit e push direto (GitHub Pages publica sozinho).
+
+- Botão "Voltar" para a página principal: vem de `/lib/voltar.js` (script no <head>). Não tirar; página nova → `python3 tools/voltar.py` na raiz do repositório.

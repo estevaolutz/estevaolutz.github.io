@@ -18,3 +18,5 @@ Rolo de tule de 10 m × 2,4 m; painéis sugeridos de 1,2 × 1 m. Projetor portá
 ## Ideias pendentes
 - Modo com uma saída por projetor (paralelo com conteúdo diferente em cada tela).
 - Cenas reativas ao microfone (não funcionam no artefato do Claude, só no GitHub Pages).
+
+- Botão "Voltar" para a página principal: vem de `/lib/voltar.js` (script no <head>). Não tirar; página nova → `python3 tools/voltar.py` na raiz do repositório.

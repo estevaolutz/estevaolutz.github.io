@@ -99,6 +99,7 @@ def main():
         src = open(os.path.join(AQUI, slug + '.html')).read()
         html = src.replace('/*CORE_CSS*/', CSS).replace('<!--SOM-->', SOM).replace('//CORE_JS', JS).replace('//BANCO_JS', BANCO).replace('<!--VISTA3D-->', VISTA3D)
         if 'src="../../lib/motor-knick.js"' not in html: html = html.replace('<head>', '<head><script src="../../lib/projecao.js"></script><script src="../../lib/gravacao.js"></script><script src="../../lib/motor-knick.js"></script><script src="../../lib/explica.js"></script>', 1)
+        if 'lib/voltar.js' not in html: html = html.replace('</head>', '<script src="/lib/voltar.js" defer></script>\n</head>', 1)  # botão Voltar (tools/voltar.py)
         pasta = os.path.join(DESTINO, slug); os.makedirs(pasta, exist_ok=True)
         open(os.path.join(pasta, 'index.html'), 'w').write(html)
         man = {"name": nome, "short_name": nome, "description": desc, "lang": "pt-BR", "start_url": "./", "scope": "./",

@@ -15,3 +15,5 @@ Versão web (para telefone) do plugin Acaso Synth, publicada em https://estevaol
 
 ## Regras
 - Qualquer alteração: commit e push direto (GitHub Pages publica sozinho).
+
+- Botão "Voltar" para a página principal: vem de `/lib/voltar.js` (script no <head>). Não tirar; página nova → `python3 tools/voltar.py` na raiz do repositório.

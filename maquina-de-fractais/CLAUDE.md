@@ -21,3 +21,5 @@ Painel (H), 1–6 fractal, N outro fractal e outra cor, espaço liga/desliga o C
 
 ## Regras
 - Qualquer alteração: commit e push direto (GitHub Pages publica sozinho).
+
+- Botão "Voltar" para a página principal: vem de `/lib/voltar.js` (script no <head>). Não tirar; página nova → `python3 tools/voltar.py` na raiz do repositório.

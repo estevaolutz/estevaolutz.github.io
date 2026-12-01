@@ -36,3 +36,5 @@ Espaço/→ próxima · ← anterior · P pausa · T troca o tempo (10 → 5 →
 ## Regras
 - A versão colorida `../formacoes-cor/` usa os mesmos `algoritmos.js` e `obra.js` daqui: algoritmo novo ou mudança de controle vale para as duas automaticamente; só o `makeEnv` (cores) é de cada página. Algoritmo novo precisa funcionar nos dois ambientes (testar com `e.mono`).
 - Qualquer alteração: commit e push direto (GitHub Pages publica sozinho).
+
+- Botão "Voltar" para a página principal: vem de `/lib/voltar.js` (script no <head>). Não tirar; página nova → `python3 tools/voltar.py` na raiz do repositório.

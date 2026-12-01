@@ -9,6 +9,9 @@ Publicados em https://estevaolutz.github.io
 - `panorama/` — Panorama: Constelação (D3; cada projeto é um ponto agrupado pela aba e ligado aos motores de `lib/` que usa), Som × Imagem (plano estimado pelas etiquetas), Linha do tempo (dia em que cada projeto entrou no site) e Manutenção (tabela ordenável com última mudança, commits, tamanho; alerta parados há 10+ dias e acima de 20 MB). Lê `projetos.json`.
 - `exposicao/` — Modo exposição: escolhe abas e obras (por padrão Obras audiovisuais, Natureza e Conjecturas, só as que rodam sem câmera/microfone/controle), tempo de cada uma, ordem, título e QR code; roda em tela cheia com fusão entre dois iframes e dá sozinho o "toque para começar" de cada obra. Teclas → ← espaço T Q Esc. Ajustes no localStorage `exposicao-v1`.
 
+- `opcoes/` — três propostas de página inicial (dez/2026), para o Estevão escolher: `vitrine/` (destaque + fileiras por família), `mosaico/` (muro de imagens) e `indice/` (sumário em texto). Todas usam `lib/familias.js`, que junta as 15 abas em 6 famílias (Obras, Conjecturas, Instrumentos, Mapas e livros, Casa e jogos, Brasil em dados; Testes = Laboratório no rodapé).
+- `miniaturas/<id>.webp` — foto 480×270 de cada projeto, tirada por `tools/miniaturas.py` (Playwright: dá o "toque para começar", câmera/microfone falsos, descarta imagem lisa). Para refazer uma: `python3 -m http.server 8765 &` e `python3 tools/miniaturas.py --so <id>`; depois `python3 tools/projetos.py` (o projetos.json lista quais têm miniatura). Sem miniatura, as páginas mostram uma capa de texto. Foram apagadas à mão as fotos ruins das obras de câmera (a câmera falsa do Chrome não serve).
+
 ## Organização
 
 Cada app fica numa pasta própria e abre em `https://estevaolutz.github.io/<pasta>/`.

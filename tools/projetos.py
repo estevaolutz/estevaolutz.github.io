@@ -248,6 +248,8 @@ def principal():
         'abas': list(dict.fromkeys(a for x in projetos for a in x['abas'])),
         'projetos': projetos,
         'ligacoes': ligacoes,
+        'miniaturas': sorted(f[:-5] for f in os.listdir(os.path.join(RAIZ, 'miniaturas')) if f.endswith('.webp'))
+        if os.path.isdir(os.path.join(RAIZ, 'miniaturas')) else [],
     }
     with open(os.path.join(RAIZ, 'projetos.json'), 'w', encoding='utf-8') as f:
         json.dump(saida, f, ensure_ascii=False, indent=1)

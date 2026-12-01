@@ -21,8 +21,17 @@ Obra visual (01/dez/2026): pranchas de entomologia de insetos que não existem, 
 - Inverter agora é um `difference` sobre a imagem pronta (`INV`), as cores de desenho são sempre preto/branco internamente.
 - Desfoque: `ctx.filter` quando o navegador tem; senão redução e ampliação (Safari antigo).
 
+## Caderno de campo (01/dez/2026, modo padrão)
+Pedido do Estevão: aplicar a estética das pranchas da Máquina de Flores em Aquarela (`/maquina-de-flores/`) aos insetos. Modo `cad` em `composeCad()`:
+- Papel envelhecido (`oldPaper`), moldura dupla sépia, cabeçalho "Prancha N" + nome em latim + "Lutz, 2026 · “nome popular”" + "Expedição a <planeta> · dia N" (o planeta vem do localStorage `flores-expedicao`, o mesmo da Máquina de Flores).
+- fig. 1 vista dorsal grande com barra de escala em mm (1 mm ≈ 22 unidades do desenho); figs. 2–5 em medalhões ampliados: cabeça, asa anterior (ou tórax), perna posterior, antena (quando é vistosa) ou fim do abdome.
+- `paintSpec()`: aquarela colorida em camada `multiply` — desenha o inseto 3 vezes (traço P&B, silhueta inteira, silhueta só do corpo, sem asas) e pinta: aguada do corpo (cor `field(g).col[0]`), aguada clara das asas (vívida em borboleta/mariposa), veladura mais escura nas áreas de tinta chapada, flor/backrun, granulação, borda que seca mais escura, linha sépia por cima.
+- `field(g)`: cores, nome popular, latitude e notas de campo (habitat, comportamento, textura, aviso), determinísticos pela semente.
+- Horizontal: espécime à esquerda, medalhões 2×2 e notas à direita; vertical: espécime em cima, 4 medalhões numa fileira, notas em duas colunas.
+- No caderno a técnica é sempre a aquarela colorida (o seletor Técnica fica desativado). O modo Alternar também passa pelo caderno (a cada 4: espécime, caderno, espécime, prancha).
+
 ## Controles
-‹ › / setas / espaço · P pausa · M modo · T técnica · I inverter (branco sobre preto) · S salvar na coleção (localStorage `insetos-imaginarios-colecao`, guarda só as sementes) · D baixar PNG · C coleção · F tela cheia. Controles somem após 3 s parados.
+‹ › / setas / espaço · P pausa · M modo (Caderno de campo → Alternar → Espécime → Prancha) · T técnica · I inverter (branco sobre preto) · S salvar na coleção (localStorage `insetos-imaginarios-colecao`, guarda só as sementes) · D baixar PNG · C coleção · F tela cheia. Controles somem após 3 s parados.
 
 ## Regras
 - O núcleo de desenho fica entre `/*CORE*/` e `/*END CORE*/` (sem DOM) para dar para testar em Node com `@napi-rs/canvas`.

@@ -2,14 +2,20 @@
 
 Publicados em https://estevaolutz.github.io
 
+## Página inicial e como pôr um projeto novo (dez/2026)
+
+- `index.html` — página inicial **Vitrine** (escolhida pelo Estevão em 01/12/2026): destaque grande que troca sozinho, fileira "Mexidos por último" e uma fileira por família, busca (tecla /). Lê `projetos.json` e `miniaturas/`, monta as famílias com `lib/familias.js`. Não tem cartões escritos à mão.
+- `abas/index.html` — **Lista completa por abas** (a antiga página inicial, com `<base href="../">`). É a **fonte** dos projetos: cada projeto novo ganha um cartão aqui, na aba certa e em ordem alfabética.
+- Projeto novo, passo a passo: (1) cartão em `abas/index.html`; (2) `python3 tools/projetos.py`; (3) miniatura: `python3 -m http.server 8765 &` e `python3 tools/miniaturas.py --so <id>` (o id é a pasta, com `--` no lugar de `/`), depois `python3 tools/projetos.py` de novo; (4) commit de tudo junto. Aba nova precisa entrar numa família em `lib/familias.js`, senão cai no Laboratório.
+- As propostas Mosaico e Índice e a página de comparação estão no branch `backup-paginas-iniciais-2026-12-01`.
+
 ## Organização transversal (dez/2026)
 
-- `projetos.json` — etiquetas de todos os projetos (abas, entradas como câmera/microfone/MIDI/mãos/joystick, técnica como som/3D/mapa/projeção, aparelhos, estado, datas e commits do git, tamanho, bibliotecas de `lib/` que usa). **Gerado** por `python3 tools/projetos.py` a partir dos cartões do `index.html` e do código de cada pasta — nunca editar à mão. Rodar o script depois de criar, mudar ou mover qualquer cartão/projeto, e fazer commit do `projetos.json` junto. O GitHub Actions (`.github/workflows/projetos.yml`) também roda uma vez por dia e na hora em Actions → "Projetos — atualizar projetos.json".
-- Página inicial: o script fica em `lib/indice.js` (busca, abas lembradas, filtros por etiqueta combináveis, selos nos cartões — NOVO para os últimos 7 dias, ícones de entrada/projetor/3D — e a vista "Recentes", ordenada pela última mudança). Os cartões continuam escritos à mão no `index.html`, em ordem alfabética.
+- `projetos.json` — etiquetas de todos os projetos (abas, entradas como câmera/microfone/MIDI/mãos/joystick, técnica como som/3D/mapa/projeção, aparelhos, estado, datas e commits do git, tamanho, bibliotecas de `lib/` que usa). **Gerado** por `python3 tools/projetos.py` a partir dos cartões de `abas/index.html` e do código de cada pasta — nunca editar à mão. Rodar o script depois de criar, mudar ou mover qualquer cartão/projeto, e fazer commit do `projetos.json` junto. O GitHub Actions (`.github/workflows/projetos.yml`) também roda uma vez por dia e na hora em Actions → "Projetos — atualizar projetos.json".
+- Lista completa: o script fica em `lib/indice.js` (busca, abas lembradas, selos nos cartões — NOVO para os últimos 7 dias, ícones de entrada/projetor/3D).
 - `panorama/` — Panorama: Constelação (D3; cada projeto é um ponto agrupado pela aba e ligado aos motores de `lib/` que usa), Som × Imagem (plano estimado pelas etiquetas), Linha do tempo (dia em que cada projeto entrou no site) e Manutenção (tabela ordenável com última mudança, commits, tamanho; alerta parados há 10+ dias e acima de 20 MB). Lê `projetos.json`.
 - `exposicao/` — Modo exposição: escolhe abas e obras (por padrão Obras audiovisuais, Natureza e Conjecturas, só as que rodam sem câmera/microfone/controle), tempo de cada uma, ordem, título e QR code; roda em tela cheia com fusão entre dois iframes e dá sozinho o "toque para começar" de cada obra. Teclas → ← espaço T Q Esc. Ajustes no localStorage `exposicao-v1`.
 
-- `opcoes/` — três propostas de página inicial (dez/2026), para o Estevão escolher: `vitrine/` (destaque + fileiras por família), `mosaico/` (muro de imagens) e `indice/` (sumário em texto). Todas usam `lib/familias.js`, que junta as 15 abas em 6 famílias (Obras, Conjecturas, Instrumentos, Mapas e livros, Casa e jogos, Brasil em dados; Testes = Laboratório no rodapé).
 - `miniaturas/<id>.webp` — foto 480×270 de cada projeto, tirada por `tools/miniaturas.py` (Playwright: dá o "toque para começar", câmera/microfone falsos, descarta imagem lisa). Para refazer uma: `python3 -m http.server 8765 &` e `python3 tools/miniaturas.py --so <id>`; depois `python3 tools/projetos.py` (o projetos.json lista quais têm miniatura). Sem miniatura, as páginas mostram uma capa de texto. Foram apagadas à mão as fotos ruins das obras de câmera (a câmera falsa do Chrome não serve).
 
 ## Organização

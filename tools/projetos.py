@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Gera projetos.json a partir dos cartões da página inicial (index.html).
+"""Gera projetos.json a partir dos cartões da Lista completa (abas/index.html).
 
-A página inicial continua sendo a fonte: para pôr um projeto novo no site,
-basta criar o cartão no index.html. Este script lê os cartões, olha o código
+A Lista completa é a fonte: para pôr um projeto novo no site, crie o cartão
+em abas/index.html (os links são relativos à raiz, por causa do <base>). Este script lê os cartões, olha o código
 de cada pasta e o histórico do git e escreve projetos.json com as etiquetas
 (tecnologia, entradas, aparelhos, estado, datas, ligações).
 
@@ -162,7 +162,7 @@ def datas(pasta):
 
 def principal():
     p = Cartoes()
-    with open(os.path.join(RAIZ, 'index.html'), encoding='utf-8') as f:
+    with open(os.path.join(RAIZ, 'abas', 'index.html'), encoding='utf-8') as f:
         p.feed(f.read())
 
     pastas_todas = sorted(d for d in os.listdir(RAIZ) if os.path.isdir(os.path.join(RAIZ, d)) and not d.startswith('.'))

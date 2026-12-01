@@ -5,7 +5,7 @@ Versão web (para telefone) do plugin Acaso Synth, publicada em https://estevaol
 ## Arquivos
 - `dsp.js` — motor em AudioWorklet: tradução direta de `lutz-audio-plugins/plugins/AcasoSynth/Source/dsp/AcasoSynthDSP.h` (dez fontes de acaso, 4 osciladores com polyBLEP/hard sync/SVF, acordes por graus da escala, sequenciador de baixo de 16 passos com mutação/acento/slide, kick/snare/hi-hat, delay mod, ping-pong, reverb Freeverb igual ao juce::Reverb, limitador). Também exporta `Engine` para teste no Node.
 - `index.html` — interface: tabela de parâmetros espelha `Params.h` (mesmos ids, faixas, skew e escala). Ao mudar um parâmetro no plugin, mudar aqui também.
-- `manifest.webmanifest`, `sw.js`, ícones — instala na tela inicial e funciona offline (rede primeiro, cache de reserva; mudar `CACHE` no sw.js a cada versão).
+- `manifest.webmanifest`, `sw.js`, ícones — instala na tela inicial e funciona offline (rede primeiro, cache de reserva; mudar `CACHE` no sw.js a cada versão). O index carrega `dsp.js?v=VERSAO`: **a cada mudança no dsp.js, subir `VERSAO` no index.html, `CACHE` e o `dsp.js?v=` do sw.js juntos** — página antiga com motor novo travava o worklet em silêncio (dez/2026). O worklet também completa ajustes faltando (`normalize`) e, se der erro, avisa a página (mensagem `erro`) em vez de ficar mudo.
 
 ## Comportamento
 - Partes: índice do motor = ordem de criação (o1 o2 k s h o3 o4 ac b, igual ao enum Consumer do plugin); `PARTS` no index.html guarda a ordem da tela e o `idx` do motor. Eventos do worklet: 5 números por golpe (parte, nota, vel, posição, extra = tipo do acorde / acento do baixo) e `bs` (passo do baixo, posição).

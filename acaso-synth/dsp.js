@@ -560,15 +560,31 @@ class Engine {
   }
 }
 
+// completa ajustes que vierem de uma página de versão anterior (sem as partes novas): parte que falta fica desligada
+function normalize(st) {
+  if (!st) return st;
+  const src = () => ({ modo: 0, div: 3, desloc: 0, chance: 0, laco: 0 });
+  st.cons = st.cons || [];
+  for (let i = st.cons.length; i < NC; i++) st.cons.push({ propria: true, densidade: 1, src: src() });
+  const off = () => ({ on: false, wave: 0, oct: 0, pitch: 0, detune: 0, sync: false, syncAmt: 0, level: 0, pan: 0, att: 5, dec: 100, sus: 0, rel: 100,
+    ftype: 0, cutoff: 1000, res: 0, fenv: 0, fdec: 100, rNota: 0, rSalto: 0, rVel: 0, dur: 1, rDur: 0, rFiltro: 0, rPan: 0 });
+  st.osc = st.osc || [];
+  for (let i = st.osc.length; i < NO; i++) st.osc.push(off());
+  if (!st.acorde) st.acorde = { on: false, tipo: 0, abertura: 0, strum: 0, rGrau: 0, rInv: 0, rTipo: 0, som: off() };
+  if (!st.baixo) st.baixo = { on: false, passos: 16, gates: new Array(STEPS).fill(false), wave: 0, oct: -1, sub: 0, glide: 60, drive: 0, level: 0, pan: 0,
+    cutoff: 400, res: 0, envMod: 0, decay: 200, accent: 0, dur: 0.5, rNota: 0, rSalto: 0, rAcento: 0, rSlide: 0, mut: 0, segue: false };
+  return st;
+}
+
 if (typeof AudioWorkletProcessor !== 'undefined') {
   class AcasoSynthProcessor extends AudioWorkletProcessor {
     constructor(options) {
       super();
       this.engine = new Engine(sampleRate);
-      this.st = (options && options.processorOptions && options.processorOptions.st) || null; this.notes = [];
+      this.st = normalize((options && options.processorOptions && options.processorOptions.st) || null); this.notes = []; this.failed = false;
       this.port.onmessage = (ev) => {
         const m = ev.data;
-        if (m.type === 'settings') this.st = m.st;
+        if (m.type === 'settings') { this.st = normalize(m.st); this.failed = false; }
         else if (m.type === 'note') this.notes.push(m.note);
         else if (m.type === 'panic') this.engine.panic();
         else if (m.type === 'novoBaixo') this.engine.bassNotes.fill(NO_STEP); // o acaso reescreve o padrão na próxima volta
@@ -579,7 +595,13 @@ if (typeof AudioWorkletProcessor !== 'undefined') {
       if (!this.st) { L.fill(0); if (R !== L) R.fill(0); return true; }
       const n = L.length;
       const notes = this.notes; this.notes = [];
-      this.engine.process(L, R === L ? new Float32Array(n) : R, n, this.st, notes);
+      try {
+        this.engine.process(L, R === L ? new Float32Array(n) : R, n, this.st, notes);
+      } catch (err) { // nunca ficar mudo em silêncio: avisa a página uma vez
+        L.fill(0); if (R !== L) R.fill(0); this.engine.events = []; this.engine.steps = [];
+        if (!this.failed) { this.failed = true; this.port.postMessage({ erro: String(err && err.message || err) }); }
+        return true;
+      }
       const ev = this.engine.events;
       const bs = this.engine.steps;
       if (ev.length || bs.length) { this.port.postMessage({ ev, bs, t: currentTime }); this.engine.events = []; this.engine.steps = []; }
@@ -588,4 +610,4 @@ if (typeof AudioWorkletProcessor !== 'undefined') {
   }
   registerProcessor('acaso-synth', AcasoSynthProcessor);
 }
-if (typeof module !== 'undefined') module.exports = { Engine, quantize, HarmScale };
+if (typeof module !== 'undefined') module.exports = { Engine, quantize, HarmScale, normalize };

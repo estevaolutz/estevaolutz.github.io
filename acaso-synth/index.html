@@ -173,6 +173,15 @@ select{flex:1;appearance:none;-webkit-appearance:none;background:#2a2f36 url("da
 
 <script>
 'use strict';
+const VERSAO = '3'; // subir junto com CACHE no sw.js a cada mudança do dsp.js
+let motorErro = false;
+function motorFalhou(msg){
+  motorErro = true;
+  console.error('Acaso Synth: motor parou —', msg);
+  const h = document.getElementById('hint');
+  h.innerHTML = 'O som parou por um erro no motor. <button id="recarregar" style="color:var(--ac);text-decoration:underline">Recarregar a página</button>';
+  document.getElementById('recarregar').onclick = () => location.reload();
+}
 // ------------------------------------------------------------------ parâmetros (espelho de Params.h do plugin)
 const DIVS = ['1/1','1/2','1/4','1/8','1/16','1/32','1/4T','1/8T','1/16T','1/4.','1/8.'];
 const NOTAS = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
@@ -621,7 +630,7 @@ function refreshPads(){
   });
   const anyOn = PARTS.some(pt => V[pt.id + '_on']);
   const anyMidi = usedSources().some(s => V[s + '_modo'] === 1);
-  hintEl.textContent = !anyOn ? 'Toque numa parte para ligá-la — uma de cada vez.'
+  if (!motorErro) hintEl.textContent = !anyOn ? 'Toque numa parte para ligá-la — uma de cada vez.'
     : !running && !anyMidi ? 'Toque ▶ para o acaso começar a tocar.' : '';
   document.getElementById('kbHint').classList.toggle('show', !anyMidi);
 }
@@ -665,10 +674,10 @@ async function ensureAudio(){
     a.loop = true; a.setAttribute('playsinline', ''); a.play().catch(() => {});
   } catch (e) {}
   ctx = new (window.AudioContext || window.webkitAudioContext)({latencyHint:'interactive'});
-  await ctx.audioWorklet.addModule('dsp.js');
+  await ctx.audioWorklet.addModule('dsp.js?v=' + VERSAO); // versão casada com esta página (evita juntar página antiga com motor novo)
   node = new AudioWorkletNode(ctx, 'acaso-synth', {numberOfInputs:0, numberOfOutputs:1, outputChannelCount:[2], processorOptions:{st:buildSettings()}});
   node.connect(ctx.destination);
-  node.port.onmessage = e => onEvents(e.data);
+  node.port.onmessage = e => { if (e.data.erro) motorFalhou(e.data.erro); else onEvents(e.data); };
   node.port.postMessage({type:'settings', st:buildSettings()});
   if (ctx.state !== 'running') await ctx.resume();
   document.addEventListener('visibilitychange', () => { if (!document.hidden && ctx.state !== 'running') ctx.resume(); });

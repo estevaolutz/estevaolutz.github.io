@@ -2,6 +2,13 @@
 
 Publicados em https://estevaolutz.github.io
 
+## Organização transversal (dez/2026)
+
+- `projetos.json` — etiquetas de todos os projetos (abas, entradas como câmera/microfone/MIDI/mãos/joystick, técnica como som/3D/mapa/projeção, aparelhos, estado, datas e commits do git, tamanho, bibliotecas de `lib/` que usa). **Gerado** por `python3 tools/projetos.py` a partir dos cartões do `index.html` e do código de cada pasta — nunca editar à mão. Rodar o script depois de criar, mudar ou mover qualquer cartão/projeto, e fazer commit do `projetos.json` junto. O GitHub Actions (`.github/workflows/projetos.yml`) também roda uma vez por dia e na hora em Actions → "Projetos — atualizar projetos.json".
+- Página inicial: o script fica em `lib/indice.js` (busca, abas lembradas, filtros por etiqueta combináveis, selos nos cartões — NOVO para os últimos 7 dias, ícones de entrada/projetor/3D — e a vista "Recentes", ordenada pela última mudança). Os cartões continuam escritos à mão no `index.html`, em ordem alfabética.
+- `panorama/` — Panorama: Constelação (D3; cada projeto é um ponto agrupado pela aba e ligado aos motores de `lib/` que usa), Som × Imagem (plano estimado pelas etiquetas), Linha do tempo (dia em que cada projeto entrou no site) e Manutenção (tabela ordenável com última mudança, commits, tamanho; alerta parados há 10+ dias e acima de 20 MB). Lê `projetos.json`.
+- `exposicao/` — Modo exposição: escolhe abas e obras (por padrão Obras audiovisuais, Natureza e Conjecturas, só as que rodam sem câmera/microfone/controle), tempo de cada uma, ordem, título e QR code; roda em tela cheia com fusão entre dois iframes e dá sozinho o "toque para começar" de cada obra. Teclas → ← espaço T Q Esc. Ajustes no localStorage `exposicao-v1`.
+
 ## Organização
 
 Cada app fica numa pasta própria e abre em `https://estevaolutz.github.io/<pasta>/`.

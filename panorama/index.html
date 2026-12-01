@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panorama · Estevão Lutz</title>
+<style>
+:root{--bg:#0b0d12;--card:#151922;--line:#262c38;--tx:#e9ecf2;--mut:#8b93a3;--ac:#e8b04a}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px;background:linear-gradient(var(--bg) 70%,transparent)}
+header a.v{color:var(--mut);text-decoration:none;font-size:14px}
+header a.v:hover{color:var(--tx)}
+h1{font-size:18px;margin:0 8px 0 4px;font-weight:600}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav button{background:transparent;border:1px solid var(--line);border-radius:999px;color:var(--mut);font:inherit;font-size:13px;padding:5px 12px;cursor:pointer}
+nav button.on{background:var(--ac);border-color:var(--ac);color:var(--bg)}
+#leg{position:fixed;left:8px;bottom:8px;z-index:4;background:rgba(11,13,18,.88);border:1px solid var(--line);border-radius:10px;padding:6px 10px;display:flex;flex-wrap:wrap;gap:4px 10px;max-width:min(680px,calc(100% - 24px));font-size:12px;color:var(--mut)}
+#leg span{display:inline-flex;align-items:center;gap:5px;cursor:pointer;user-select:none}
+#leg span.off{opacity:.3}
+#leg i{width:9px;height:9px;border-radius:50%;display:inline-block}
+svg{display:block;width:100vw;height:100vh}
+.vw{display:none}.vw.on{display:block}
+#tip{position:fixed;z-index:6;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;max-width:280px;font-size:13px;display:none}
+#tip b{display:block;font-size:15px}#tip .m{color:var(--mut)}#tip .ab{color:var(--ac);font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+.eixo{fill:var(--mut);font-size:12px}
+.lbl{fill:var(--tx);font-size:11px;pointer-events:none;paint-order:stroke;stroke:var(--bg);stroke-width:3px}
+.hub{fill:var(--mut);font-size:11px;font-style:italic}
+#tabela{padding:76px 16px 80px;max-width:1200px;margin:0 auto}
+#tabela .res{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 16px}
+#tabela .res div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-width:120px}
+#tabela .res b{display:block;font-size:22px}#tabela .res span{color:var(--mut);font-size:12px}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--mut);font-weight:500;cursor:pointer;position:sticky;top:0;background:var(--bg)}
+th.s{color:var(--ac)}
+td a{color:var(--tx);text-decoration:none}td a:hover{color:var(--ac)}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+.ok{color:#6fcf97}.al{color:#eb5757}.at{color:var(--ac)}
+#nota{color:var(--mut);font-size:12px;margin:14px 0 0}
+</style>
+</head>
+<body>
+<header>
+<a class="v" href="../">← Início</a>
+<h1>Panorama</h1>
+<nav id="tabs">
+<button data-t="const" class="on">Constelação</button>
+<button data-t="plano">Som × Imagem</button>
+<button data-t="tempo">Linha do tempo</button>
+<button data-t="tabela">Manutenção</button>
+</nav>
+</header>
+<svg id="const" class="vw on"></svg>
+<svg id="plano" class="vw"></svg>
+<svg id="tempo" class="vw"></svg>
+<div id="tabela" class="vw"></div>
+<div id="leg"></div>
+<div id="tip"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script>
+(async function(){
+const D = await (await fetch('../projetos.json',{cache:'no-cache'})).json();
+// um nó por endereço (o mesmo cartão em duas abas vira um só)
+const vistos = {}, P = D.projetos.filter(p => vistos[p.href] ? 0 : (vistos[p.href] = 1));
+const ABAS = D.abas;
+const COR = d3.scaleOrdinal(ABAS, ['#e8b04a','#7aa2f7','#9ece6a','#bb9af7','#f7768e','#2ac3de','#ff9e64','#c0caf5','#73daca','#e0af68','#b4f9f8','#f6c177','#ea9a97','#9ccfd8','#a9b1d6','#565f89']);
+const desligadas = new Set();
+const tip = document.getElementById('tip');
+const url = p => '../' + p.href;
+const tem = (p, k) => p.tecnica.includes(k) || p.entradas.includes(k);
+
+function mostrarTip(e, p){
+  const ic = {camera:'📷',microfone:'🎤',maos:'✋',midi:'🎹',joystick:'🎮'};
+  tip.innerHTML = `<span class="ab">${p.abas.join(' · ')}</span><b>${p.titulo}</b><div class="m">${p.descricao}</div>` +
+    `<div class="m" style="margin-top:6px">${p.entradas.map(x=>ic[x]).join(' ')} ${p.criado ? 'criado ' + p.criado.split('-').reverse().join('/') : ''}</div>`;
+  tip.style.display = 'block';
+  const x = Math.min(e.clientX + 14, innerWidth - 300), y = Math.min(e.clientY + 14, innerHeight - tip.offsetHeight - 8);
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
+}
+const esconder = () => tip.style.display = 'none';
+
+// legenda (clique liga e desliga a aba em todas as vistas)
+const leg = document.getElementById('leg');
+ABAS.forEach(a => {
+  const s = document.createElement('span');
+  s.innerHTML = `<i style="background:${COR(a)}"></i>${a}`;
+  s.onclick = () => { desligadas.has(a) ? desligadas.delete(a) : desligadas.add(a); s.classList.toggle('off'); atualizar(); };
+  leg.appendChild(s);
+});
+const visivel = p => p.abas.some(a => !desligadas.has(a));
+
+// ---------- Constelação: projetos ligados às bibliotecas (motores) que usam ----------
+const svgC = d3.select('#const'), gC = svgC.append('g');
+svgC.call(d3.zoom().scaleExtent([.3, 4]).on('zoom', e => gC.attr('transform', e.transform)));
+const NOMELIB = {'motor-knick':'Motor Knick','motor-natureza':'Motor Natureza','camera':'Câmera','projecao':'Projeção','gravacao':'Gravação','espacial':'Som espacial','explica':'Explicação','leitura':'Leitura','audio-arquivo':'Áudio de arquivo','obra-base':'Base de obra','colecoes-sync':'Sincronia'};
+const nos = P.map(p => ({id: p.id, p, r: 4 + Math.min(10, Math.sqrt(p.commits || 1) * 1.6)}));
+const libsUsadas = [...new Set(P.flatMap(p => p.libs))];
+libsUsadas.forEach(l => nos.push({id: 'lib:' + l, hub: NOMELIB[l] || l, r: 3}));
+const idx = Object.fromEntries(nos.map(n => [n.id, n]));
+const arestas = [];
+P.forEach(p => p.libs.forEach(l => arestas.push({source: p.id, target: 'lib:' + l, k: 'lib'})));
+D.ligacoes.forEach(l => idx[l.de] && idx[l.para] && arestas.push({source: l.de, target: l.para, k: 'usa'}));
+// centros por aba, num círculo
+let W = innerWidth, H = innerHeight;
+const centro = {};
+ABAS.forEach((a, i) => { const t = i / ABAS.length * Math.PI * 2; centro[a] = [Math.cos(t), Math.sin(t)]; });
+const R = () => Math.min(W, H) * .32;
+const sim = d3.forceSimulation(nos)
+  .force('link', d3.forceLink(arestas).id(d => d.id).distance(d => d.k === 'lib' ? 90 : 40).strength(d => d.k === 'lib' ? .04 : .3))
+  .force('charge', d3.forceManyBody().strength(d => d.hub ? -260 : -36))
+  .force('x', d3.forceX(d => W/2 + (d.p ? centro[d.p.abas[0]][0] * R() : 0)).strength(d => d.hub ? .02 : .14))
+  .force('y', d3.forceY(d => H/2 + (d.p ? centro[d.p.abas[0]][1] * R() : 0)).strength(d => d.hub ? .02 : .14))
+  .force('col', d3.forceCollide(d => d.r + 2));
+const linha = gC.append('g').selectAll('line').data(arestas).join('line')
+  .attr('stroke', d => d.k === 'lib' ? '#ffffff' : 'var(--ac)').attr('stroke-opacity', d => d.k === 'lib' ? .06 : .6).attr('stroke-width', d => d.k === 'lib' ? .7 : 1.5);
+const nosC = gC.append('g').selectAll('g').data(nos).join('g').style('cursor', d => d.p ? 'pointer' : 'default');
+nosC.filter(d => d.hub).append('circle').attr('r', 3).attr('fill', 'var(--mut)');
+nosC.filter(d => d.hub).append('text').attr('class', 'hub').attr('x', 7).attr('y', 4).text(d => '◇ ' + d.hub);
+nosC.filter(d => d.p).append('circle').attr('r', d => d.r).attr('fill', d => COR(d.p.abas[0])).attr('fill-opacity', .85)
+  .attr('stroke', d => d.p.abas.length > 1 ? COR(d.p.abas[1]) : 'none').attr('stroke-width', 2.5);
+nosC.filter(d => d.p).append('text').attr('class', 'lbl').attr('x', d => d.r + 3).attr('y', 4).text(d => d.p.titulo).style('opacity', .0);
+nosC.filter(d => d.p)
+  .on('mousemove', (e, d) => { mostrarTip(e, d.p); realce(d); })
+  .on('mouseleave', () => { esconder(); realce(null); })
+  .on('click', (e, d) => location.href = url(d.p));
+nosC.call(d3.drag().on('start', (e, d) => { if (!e.active) sim.alphaTarget(.2).restart(); d.fx = d.x; d.fy = d.y; })
+  .on('drag', (e, d) => { d.fx = e.x; d.fy = e.y; }).on('end', (e, d) => { if (!e.active) sim.alphaTarget(0); d.fx = d.fy = null; }));
+// rótulos das abas
+const rotAba = gC.append('g').selectAll('text').data(ABAS).join('text').attr('text-anchor', 'middle')
+  .attr('fill', d => COR(d)).attr('font-size', 12).attr('letter-spacing', '.12em').attr('opacity', .9).text(d => d.toUpperCase());
+function posAbas(){
+  rotAba.attr('x', d => { const ns = nos.filter(n => n.p && n.p.abas[0] === d); return d3.mean(ns, n => n.x); })
+    .attr('y', d => { const ns = nos.filter(n => n.p && n.p.abas[0] === d); return d3.min(ns, n => n.y - n.r) - 10; });
+}
+sim.on('tick', () => {
+  linha.attr('x1', d => d.source.x).attr('y1', d => d.source.y).attr('x2', d => d.target.x).attr('y2', d => d.target.y);
+  nosC.attr('transform', d => `translate(${d.x},${d.y})`);
+  posAbas();
+});
+function realce(d){
+  const viz = new Set();
+  if (d) { viz.add(d.id); arestas.forEach(a => { if (a.source.id === d.id) viz.add(a.target.id); if (a.target.id === d.id) viz.add(a.source.id); }); }
+  nosC.select('text.lbl').style('opacity', n => d && viz.has(n.id) ? 1 : 0);
+  linha.attr('stroke-opacity', a => d ? (a.source.id === d.id || a.target.id === d.id ? .7 : .02) : (a.k === 'lib' ? .06 : .6));
+}
+
+// ---------- Som × Imagem ----------
+// estimativa a partir das etiquetas: quanto som, quanta imagem; quanto pede do público
+function eixos(p){
+  let s = 0, i = 0, a = 0;
+  if (tem(p,'som')) s += 2; if (tem(p,'plugin')) s += 4; if (tem(p,'midi')) s += 1; if (tem(p,'microfone')) s += 1;
+  if (p.abas.includes('Instrumentos sonoros')) s += 2;
+  if (tem(p,'webgl')) i += 1; if (tem(p,'3d')) i += 1; if (tem(p,'mapa')) i += 2; if (tem(p,'camera')) i += 1; if (tem(p,'projecao')) i += 1;
+  if (['Mapas e atlas','Política e dados','Literatura','Estudos','Coleções','Oráculos'].some(x => p.abas.includes(x))) i += 3;
+  a += p.entradas.length * 1.2;
+  if (['Jogos','Ferramentas','Estudos','Coleções','Oráculos','Instrumentos sonoros'].some(x => p.abas.includes(x))) a += 2;
+  if (p.abas.includes('Mapping')) a += 1;
+  return {x: (i - s) / (i + s + 1), y: Math.min(1, a / 6)};
+}
+function hash(s){ let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return (h >>> 0) / 4294967295; }
+const svgP = d3.select('#plano');
+function desenharPlano(){
+  svgP.selectAll('*').remove();
+  const m = {t: 80, r: 40, b: 130, l: 40}, w = W - m.l - m.r, h = H - m.t - m.b;
+  const x = d3.scaleLinear([-1, 1], [m.l, m.l + w]), y = d3.scaleLinear([0, 1], [m.t + h, m.t]);
+  const g = svgP.append('g');
+  g.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y1', m.t).attr('y2', m.t + h).attr('stroke', 'var(--line)');
+  g.append('line').attr('x1', m.l).attr('x2', m.l + w).attr('y1', y(.5)).attr('y2', y(.5)).attr('stroke', 'var(--line)');
+  g.append('text').attr('class', 'eixo').attr('x', m.l).attr('y', y(.5) - 8).text('← mais som');
+  g.append('text').attr('class', 'eixo').attr('x', m.l + w).attr('y', y(.5) - 8).attr('text-anchor', 'end').text('mais imagem →');
+  g.append('text').attr('class', 'eixo').attr('x', x(0) + 8).attr('y', m.t + 4).text('↑ pede o público (câmera, mãos, toque, jogo)');
+  g.append('text').attr('class', 'eixo').attr('x', x(0) + 8).attr('y', m.t + h).text('↓ contemplativa (roda sozinha)');
+  const pts = P.map(p => { const e = eixos(p); return {p, x: x(e.x) + (hash(p.id) - .5) * 40, y: y(e.y) + (hash(p.id + '!') - .5) * 40}; });
+  // espalha sem sobrepor
+  const s2 = d3.forceSimulation(pts).force('x', d3.forceX(d => d.x).strength(.3)).force('y', d3.forceY(d => d.y).strength(.3)).force('c', d3.forceCollide(8)).stop();
+  for (let i = 0; i < 120; i++) s2.tick();
+  g.selectAll('circle').data(pts).join('circle').attr('cx', d => d.x).attr('cy', d => d.y).attr('r', 6)
+    .attr('fill', d => COR(d.p.abas[0])).attr('opacity', d => visivel(d.p) ? .9 : .06).style('cursor', 'pointer')
+    .on('mousemove', (e, d) => mostrarTip(e, d.p)).on('mouseleave', esconder).on('click', (e, d) => location.href = url(d.p));
+  g.append('text').attr('class', 'eixo').attr('x', m.l).attr('y', m.t - 20).style('font-size', '11px')
+    .text('Posição estimada pelas etiquetas do código (som, câmera, mapa, 3D…) — passe o dedo ou o mouse para ver cada projeto.');
+}
+
+// ---------- Linha do tempo ----------
+const svgT = d3.select('#tempo');
+function desenharTempo(){
+  svgT.selectAll('*').remove();
+  const ps = P.filter(p => p.criado).map(p => ({p, d: new Date(p.criado + 'T12:00')}));
+  const m = {t: 90, r: 30, b: 130, l: 30};
+  const ext = d3.extent(ps, d => d.d); ext[0] = d3.timeDay.offset(ext[0], -1); ext[1] = d3.timeDay.offset(ext[1], 1);
+  const x = d3.scaleTime(ext, [m.l, W - m.r]);
+  const dias = d3.groups(ps, d => d.p.criado).sort((a, b) => a[0].localeCompare(b[0]));
+  const maxN = d3.max(dias, d => d[1].length);
+  const passo = Math.min(14, (H - m.t - m.b) / maxN);
+  const g = svgT.append('g'), base = H - m.b;
+  g.append('g').attr('transform', `translate(0,${base + 8})`).call(d3.axisBottom(x).ticks(d3.timeDay.every(W < 700 ? 3 : 1)).tickFormat(d3.timeFormat('%d/%m')))
+    .call(s => { s.selectAll('text').attr('fill', 'var(--mut)'); s.selectAll('line,path').attr('stroke', 'var(--line)'); });
+  dias.forEach(([dia, lista]) => {
+    lista.sort((a, b) => ABAS.indexOf(a.p.abas[0]) - ABAS.indexOf(b.p.abas[0]));
+    lista.forEach((d, i) => { d.cx = x(d.d); d.cy = base - i * passo - passo / 2; });
+    g.append('text').attr('class', 'eixo').attr('x', x(lista[0].d)).attr('y', base - lista.length * passo - 6).attr('text-anchor', 'middle').text(lista.length);
+  });
+  g.selectAll('rect').data(ps).join('rect').attr('x', d => d.cx - 5).attr('y', d => d.cy - passo / 2 + 1).attr('width', 10).attr('height', Math.max(2, passo - 2)).attr('rx', 2)
+    .attr('fill', d => COR(d.p.abas[0])).attr('opacity', d => visivel(d.p) ? .9 : .06).style('cursor', 'pointer')
+    .on('mousemove', (e, d) => mostrarTip(e, d.p)).on('mouseleave', esconder).on('click', (e, d) => location.href = url(d.p));
+  g.append('text').attr('class', 'eixo').attr('x', m.l).attr('y', m.t - 16).text(`${ps.length} projetos desde ${d3.timeFormat('%d/%m/%Y')(ext[0])} · cada bloco é um projeto, no dia em que entrou no site`);
+}
+
+// ---------- Manutenção ----------
+const fmtB = b => b > 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.round(b / 1e3) + ' kB';
+const hojeD = new Date();
+const diasDesde = s => s ? Math.round((hojeD - new Date(s + 'T12:00')) / 864e5) : null;
+let ordem = {k: 'atualizado', d: -1};
+const COLS = [
+  ['titulo','Projeto'],['aba','Aba'],['criado','Criado'],['atualizado','Mexido'],['commits','Commits'],['bytes','Tamanho'],['arquivos','Arquivos'],['entradas','Pede'],['aparelhos','Aparelhos']
+];
+function desenharTabela(){
+  const el = document.getElementById('tabela');
+  const lista = P.filter(visivel).map(p => Object.assign({aba: p.abas.join(', ')}, p));
+  lista.sort((a, b) => { let va = a[ordem.k], vb = b[ordem.k]; if (Array.isArray(va)) { va = va.length; vb = vb.length; } return (va > vb ? 1 : va < vb ? -1 : 0) * ordem.d; });
+  const tot = P.reduce((s, p) => s + p.bytes, 0);
+  const parados = P.filter(p => diasDesde(p.atualizado) > 10).length;
+  const pesados = P.filter(p => p.bytes > 20e6).length;
+  const ic = {camera:'📷',microfone:'🎤',maos:'✋',midi:'🎹',joystick:'🎮'};
+  el.innerHTML = `<div class="res">
+    <div><b>${P.length}</b><span>projetos</span></div>
+    <div><b>${fmtB(tot)}</b><span>no site</span></div>
+    <div><b>${P.filter(p => diasDesde(p.atualizado) <= 7).length}</b><span>mexidos nesta semana</span></div>
+    <div><b class="${parados ? 'at' : 'ok'}">${parados}</b><span>parados há 10+ dias</span></div>
+    <div><b class="${pesados ? 'at' : 'ok'}">${pesados}</b><span>acima de 20 MB</span></div>
+    <div><b>${P.filter(p => p.estado === 'teste').length}</b><span>em teste</span></div>
+  </div>
+  <div class="tw"><table><thead><tr>${COLS.map(c => `<th data-k="${c[0]}" class="${ordem.k === c[0] ? 's' : ''}">${c[1]}${ordem.k === c[0] ? (ordem.d > 0 ? ' ↑' : ' ↓') : ''}</th>`).join('')}</tr></thead><tbody>
+  ${lista.map(p => `<tr>
+    <td><a href="${url(p)}">${p.titulo}</a></td><td style="color:${COR(p.abas[0])}">${p.aba}</td>
+    <td>${p.criado ? p.criado.split('-').reverse().join('/') : '—'}</td>
+    <td class="${diasDesde(p.atualizado) > 10 ? 'at' : ''}">${p.atualizado ? p.atualizado.split('-').reverse().join('/') : '—'}</td>
+    <td class="n">${p.commits}</td><td class="n ${p.bytes > 20e6 ? 'at' : ''}">${fmtB(p.bytes)}</td><td class="n">${p.arquivos}</td>
+    <td>${p.entradas.map(x => ic[x]).join(' ')}</td><td>${p.aparelhos.map(x => ({computador:'💻',celular:'📱',projetor:'📽️'})[x]).join(' ')}</td>
+  </tr>`).join('')}</tbody></table></div>
+  <p id="nota">Dados de ${D.gerado ? new Date(D.gerado).toLocaleString('pt-BR') : '—'}, tirados do código e do histórico do GitHub por tools/projetos.py. Toque no título de uma coluna para ordenar.</p>`;
+  el.querySelectorAll('th').forEach(th => th.onclick = () => { const k = th.dataset.k; ordem = {k, d: ordem.k === k ? -ordem.d : -1}; desenharTabela(); });
+}
+
+// ---------- abas da página ----------
+let atual = 'const';
+function atualizar(){
+  nosC.style('opacity', d => d.p ? (visivel(d.p) ? 1 : .07) : 1);
+  if (atual === 'plano') desenharPlano();
+  if (atual === 'tempo') desenharTempo();
+  if (atual === 'tabela') desenharTabela();
+}
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
+  atual = b.dataset.t;
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.vw').forEach(v => v.classList.toggle('on', v.id === atual));
+  history.replaceState(null, '', '#' + atual);
+  esconder(); atualizar();
+});
+addEventListener('resize', () => { W = innerWidth; H = innerHeight; sim.alpha(.3).restart(); atualizar(); });
+const h = location.hash.slice(1); if (h) { const b = document.querySelector(`#tabs button[data-t="${h}"]`); if (b) b.click(); }
+})();
+</script>
+</body>
+</html>

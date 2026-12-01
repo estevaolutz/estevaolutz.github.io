@@ -102,14 +102,14 @@ input[type=checkbox]{accent-color:var(--acc);width:18px;height:18px}
   <label class="r">Tempo<input type="range" id="tempo" min="40" max="400" step="5"><output id="tempoo"></output></label>
   <label class="r">Volume<input type="range" id="vol" min="0" max="1" step="0.01"><output id="volo"></output></label>
 
-  <h2>Ciclo sem fim</h2>
-  <p class="note" style="margin-top:0">A câmera escolhe um ponto da borda e mergulha nele. No fundo, sobe um pouco devagar, desliza para outro ponto da borda ali perto e mergulha de novo — sempre no mesmo fractal, sem cortes, até você mandar parar. Mexer na tela pausa; depois de 12 s parado ele continua de onde você deixou.</p>
+  <h2>Zoom sem fim</h2>
+  <p class="note" style="margin-top:0">Só zoom para dentro, para sempre. A câmera mira um ponto da borda onde o fractal se repete em escala (ponto de Misiurewicz no Mandelbrot e no Multibrot, ponto periódico no Julia e no Newton) e mergulha nele sem parar, sem cortes e sem voltar. Burning Ship e Tricorn não se repetem: neles o mergulho vai até o limite, cerca de 1 trilhão de vezes. Mexer na tela pausa; depois de 12 s ele continua de onde você deixou.</p>
   <label class="r">Velocidade<input type="range" id="vel" min="0.3" max="3" step="0.05"><output id="velo"></output></label>
   <button id="prox" style="width:100%;margin-top:6px">Outro fractal e outra cor (N)</button>
 
   <h2>Ações</h2>
   <div class="acts">
-    <button id="voy">Ciclo sem fim (espaço)</button>
+    <button id="voy">Zoom sem fim (espaço)</button>
     <button id="reset">Recomeçar (R)</button>
     <button id="toJ" data-only="mandel">Julia daqui (J)</button>
     <button id="shot">Foto</button>
@@ -153,7 +153,7 @@ const PALS=[
  ['Lava',[.6,.3,.2],[.4,.3,.2],[1,1,1],[0,.1,.2]],
  ['Preto e branco',[.5,.5,.5],[.5,.5,.5],[1,1,1],[0,0,0]]];
 
-const st={t:0,cx:-0.6,cy:0,s:1.25,n:300,auto:true,p:3,jx:-0.8,jy:0.156,janim:false,pal:0,den:1,cyc:0.15,shift:0,tool:'nav',scale:0,ciclo:true,vel:1,tempo:120,vol:0.6,q:1,ui:true};
+const st={t:0,cx:-0.6,cy:0,s:1.25,n:300,auto:true,p:3,jx:-0.8,jy:0.156,janim:false,pal:0,den:1,cyc:0.15,shift:0,tool:'nav',scale:0,ciclo:true,rot:0,vel:1,tempo:120,vol:0.6,q:1,ui:true};
 try{Object.assign(st,JSON.parse(localStorage.getItem('fractais')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('fractais',JSON.stringify(st))}catch(e){}};
 
@@ -161,36 +161,51 @@ if(!gl){document.body.innerHTML='<div id="err"><p>Este navegador não abriu o We
 
 const VS='attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
 const FS=`precision highp float;
-uniform vec2 R,C,J;uniform float S,P,SH,DEN,RL;uniform int N,T,PT;uniform vec3 PA,PB,PC,PD;uniform sampler2D RT;
+uniform vec2 R,C,J;uniform float S,P,SH,DEN,RL,BASE,ROT;uniform int N,T,PT;uniform vec3 PA,PB,PC,PD;uniform sampler2D RT;
 vec3 pal(float t){return PA+PB*cos(6.2831853*(PC*t+PD));}
 vec2 cm(vec2 a,vec2 b){return vec2(a.x*b.x-a.y*b.y,a.x*b.y+a.y*b.x);}
 vec2 cd(vec2 a,vec2 b){return vec2(a.x*b.x+a.y*b.y,a.y*b.x-a.x*b.y)/dot(b,b);}
 vec2 cp(vec2 z,float p){float r=length(z);if(r<1e-20)return vec2(0.);float a=atan(z.y,z.x)*p;return pow(r,p)*vec2(cos(a),sin(a));}
-vec3 cor(vec2 z,float k,float pw){float sm=max(k+1.-log(log(length(z)))/log(pw),0.);return pal(sqrt(sm)*.12*DEN+SH)*(1.-exp(-sm*.09));}
+// BASE = menor tempo de escape da vista (medido no JS): as cores acompanham a profundidade e não lavam no zoom sem fim
+vec3 cor(vec2 z,float k,float pw){float sm=max(k+1.-log(log(length(z)))/log(pw)-BASE,0.);return pal(sqrt(sm)*.12*DEN+SH)*(1.-exp(-sm*.09));}
 vec2 ref(float n){return texture2D(RT,vec2((mod(n,1024.)+.5)/1024.,(floor(n/1024.)+.5)/4.)).xy;}
 float dabs(float X,float x){if(X>=0.){if(X+x>=0.)return x;return -(2.*X+x);}if(X+x>0.)return 2.*X+x;return -x;}
 // perturbação: a órbita de referência (centro da tela, em precisão dupla no JS) vem na textura RT; aqui só a diferença d
 vec3 pert(vec2 dc){
+ vec2 z=vec2(0.);float n=0.,k=0.;bool esc=false;
+ if(T==1){vec2 d=dc;bool ab=false;
+  for(int i=0;i<3000;i++){if(i>=N)break;
+   if(ab){if(dot(z,z)>1e4){esc=true;break;}z=cm(z,z)+J;k+=1.;continue;}
+   vec2 Z=ref(n);z=Z+d;
+   if(dot(z,z)>1e4){esc=true;break;}
+   if(n>=RL-1.){ab=true;z=cm(z,z)+J;k+=1.;continue;}
+   d=2.*cm(Z,d)+cm(d,d);n+=1.;k+=1.;}
+  if(!esc)return vec3(0.);
+  return cor(z,k,2.);}
  if(T==2)dc.y=-dc.y;
- vec2 d=vec2(0.),z=vec2(0.);float n=0.,k=0.;bool esc=false;
+ vec2 d=vec2(0.);int dd=int(P+.5);
  for(int i=0;i<3000;i++){if(i>=N)break;
   vec2 Z=ref(n);z=Z+d;
   if(dot(z,z)>1e4){esc=true;break;}
   if(dot(z,z)<dot(d,d)||n>=RL-1.){d=z;n=0.;Z=vec2(0.);}
   if(T==2){float a=abs(Z.x+d.x),b=abs(Z.y+d.y),A=abs(Z.x),da=dabs(Z.x,d.x),db=dabs(Z.y,d.y),B=abs(Z.y);
    d=vec2(da*(a+A)-db*(b+B),2.*(da*b+A*db))+dc;}
+  else if(T==4){vec2 zz=Z+d,zp=vec2(1.,0.),s=vec2(1.,0.);
+   for(int j=1;j<8;j++){if(j>=dd)break;zp=cm(zp,zz);s=cm(s,Z)+zp;}
+   d=cm(d,s)+dc;}
   else{d=2.*cm(Z,d)+cm(d,d);if(T==3)d.y=-d.y;d+=dc;}
   n+=1.;k+=1.;}
  if(!esc)return vec3(0.);
- return cor(z,k,2.);}
+ return cor(z,k,T==4?P:2.);}
 vec3 frac(vec2 p){
  if(T==5){vec2 z=p;float k=0.;int root=-1;
-  for(int i=0;i<200;i++){if(i>=N)break;
+  for(int i=0;i<300;i++){if(i>=N)break;
    vec2 z2=cm(z,z);z-=cd(cm(z2,z)-vec2(1.,0.),3.*z2);k+=1.;
    if(length(z-vec2(1.,0.))<1e-3){root=0;break;}
    if(length(z-vec2(-.5,.8660254))<1e-3){root=1;break;}
    if(length(z-vec2(-.5,-.8660254))<1e-3){root=2;break;}}
   if(root<0)return vec3(0.);
+  k=max(k-BASE,0.);
   return pal(float(root)/3.+SH+k*.004*DEN)*(1.-.55*smoothstep(0.,40./DEN,k));}
  vec2 z,c;if(T==1){z=p;c=J;}else{z=vec2(0.);c=p;}
  if(T==2)c.y=-c.y;
@@ -204,22 +219,26 @@ vec3 frac(vec2 p){
  if(!esc)return vec3(0.);
  return cor(z,k,T==4?P:2.);}
 void main(){vec2 uv=(gl_FragCoord.xy-.5*R)/R.y*2.;
- vec3 col=PT==1?pert(uv*S):frac(C+uv*S);
+ float cr=cos(ROT),sr=sin(ROT);vec2 q=vec2(uv.x*cr-uv.y*sr,uv.x*sr+uv.y*cr);
+ vec3 col=PT==1?pert(q*S):frac(C+q*S);
  gl_FragColor=vec4(col,1.);}`;
 function sh(t,src){const s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(s);return s}
 const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(pr);gl.useProgram(pr);
 gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
 gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
-const U={};for(const k of ['R','C','J','S','P','SH','DEN','N','T','PA','PB','PC','PD','RL','PT','RT'])U[k]=gl.getUniformLocation(pr,k);
+const U={};for(const k of ['R','C','J','S','P','SH','DEN','N','T','PA','PB','PC','PD','RL','PT','RT','BASE','ROT'])U[k]=gl.getUniformLocation(pr,k);
 
-// órbita de referência para o zoom profundo (Mandelbrot, Burning Ship, Tricorn)
+// órbita de referência para o zoom profundo (Mandelbrot, Julia, Burning Ship, Tricorn, Multibrot de potência inteira)
 const PERT=!!gl.getExtension('OES_texture_float'),REF=new Float32Array(1024*4*4);
 const rtex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,rtex);
 for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
-const pertOK=()=>PERT&&(st.t==0||st.t==2||st.t==3);
-function refOrbit(N){const T=st.t,cx=st.cx,cy=T==2?-st.cy:st.cy;let X=0,Y=0,L=0;
+const pertOK=()=>PERT&&(st.t<=3||(st.t==4&&Math.abs(st.p-Math.round(st.p))<1e-9));
+function refOrbit(N){const T=st.t,D=Math.round(st.p);let X,Y,cx,cy,L=0;
+ if(T==1){X=st.cx;Y=st.cy;cx=st.jx;cy=st.jy}else{X=0;Y=0;cx=st.cx;cy=T==2?-st.cy:st.cy}
  while(L<4096&&L<=N){REF[L*4]=X;REF[L*4+1]=Y;L++;if(X*X+Y*Y>1e4)break;
-  if(T==2){X=Math.abs(X);Y=Math.abs(Y)}if(T==3)Y=-Y;const x=X*X-Y*Y+cx;Y=2*X*Y+cy;X=x}
+  if(T==2){X=Math.abs(X);Y=Math.abs(Y)}if(T==3)Y=-Y;
+  if(T==4){let px=1,py=0;for(let i=0;i<D;i++){const t=px*X-py*Y;py=px*Y+py*X;px=t}X=px+cx;Y=py+cy}
+  else{const x=X*X-Y*Y+cx;Y=2*X*Y+cy;X=x}}
  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1024,4,0,gl.RGBA,gl.FLOAT,REF);return L}
 // menor meia-altura que a GPU desenha sem pixelizar (perturbação: limite da precisão dupla do JS)
 function minS(x,y){if(pertOK())return 2e-12;const m=Math.max(Math.abs(x),Math.abs(y),1e-3);return Math.pow(2,Math.floor(Math.log2(m))-23)*(cv.height||800)*1.2}
@@ -229,18 +248,18 @@ function resize(){W=innerWidth;H=innerHeight;const d=devicePixelRatio||1;dpr=[.5
  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);ov.width=Math.round(W*Math.min(d,2));ov.height=Math.round(H*Math.min(d,2));
  gl.viewport(0,0,cv.width,cv.height);dirty=true}
 addEventListener('resize',resize);
-const effN=()=>st.t==5?Math.min(200,Math.round(st.n/6)+20):st.auto?Math.min(3000,Math.round(st.n+70*Math.max(0,Math.log2(1.25/st.s)))):st.n;
+const effN=()=>CY.loop?CY.N:st.t==5?Math.min(300,Math.round(st.n/6)+20+Math.round(8*Math.max(0,Math.log2(1.5/st.s)))):st.auto?Math.min(3000,Math.round(st.n+70*Math.max(0,Math.log2(1.25/st.s)))):st.n;
 function render(){const P=PALS[st.pal];
  gl.uniform2f(U.R,cv.width,cv.height);gl.uniform2f(U.C,st.cx,st.cy);gl.uniform2f(U.J,st.jx,st.jy);
- gl.uniform1f(U.S,st.s);gl.uniform1f(U.P,st.p);gl.uniform1f(U.SH,st.shift);gl.uniform1f(U.DEN,st.den);
+ gl.uniform1f(U.S,st.s);gl.uniform1f(U.ROT,st.rot);gl.uniform1f(U.BASE,BASE.v);gl.uniform1f(U.P,st.p);gl.uniform1f(U.SH,st.shift);gl.uniform1f(U.DEN,st.den);
  const N=effN();gl.uniform1i(U.N,N);gl.uniform1i(U.T,st.t);
  if(pertOK()){gl.uniform1f(U.RL,refOrbit(N));gl.uniform1i(U.PT,1)}else gl.uniform1i(U.PT,0);
  gl.uniform3fv(U.PA,P[1]);gl.uniform3fv(U.PB,P[2]);gl.uniform3fv(U.PC,P[3]);gl.uniform3fv(U.PD,P[4]);
  gl.drawArrays(gl.TRIANGLES,0,3);hud()}
 
 // coordenadas
-const toC=(x,y)=>[st.cx+(x-W/2)/H*2*st.s,st.cy-(y-H/2)/H*2*st.s];
-const toS=(re,im)=>[W/2+(re-st.cx)/st.s*H/2,H/2-(im-st.cy)/st.s*H/2];
+const toC=(x,y)=>{const u=(x-W/2)/H*2,v=-(y-H/2)/H*2,c=Math.cos(st.rot),s=Math.sin(st.rot);return[st.cx+(u*c-v*s)*st.s,st.cy+(u*s+v*c)*st.s]};
+const toS=(re,im)=>{const dx=(re-st.cx)/st.s,dy=(im-st.cy)/st.s,c=Math.cos(st.rot),s=Math.sin(st.rot);return[W/2+(dx*c+dy*s)*H/2,H/2-(-dx*s+dy*c)*H/2]};
 function zoomAt(x,y,f){const [re,im]=toC(x,y);st.s*=f;st.cx=re-(re-st.cx)*f;st.cy=im-(im-st.cy)*f;dirty=true}
 
 // órbita
@@ -303,19 +322,24 @@ cv.addEventListener('pointermove',e=>{
  if(Math.abs(dx)+Math.abs(dy)>1)moved=true;
  if(ptr.size==2){const [a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)zoomAt((a[0]+b[0])/2,(a[1]+b[1])/2,pinch/d);pinch=d;return}
  if(st.tool=='orb'){setOrbit(e.clientX,e.clientY);return}
- st.cx-=dx/H*2*st.s;st.cy+=dy/H*2*st.s;dirty=true});
+ {const u=dx/H*2,v=-dy/H*2,c=Math.cos(st.rot),s=Math.sin(st.rot);st.cx-=(u*c-v*s)*st.s;st.cy-=(u*s+v*c)*st.s}dirty=true});
 const up=e=>{ptr.delete(e.pointerId);if(ptr.size<2)pinch=0;save()};
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 cv.addEventListener('wheel',e=>{e.preventDefault();mexeu();zoomAt(e.clientX,e.clientY,Math.exp(e.deltaY*(e.deltaMode?0.05:0.0015)));save()},{passive:false});
 cv.addEventListener('dblclick',e=>{if(st.tool=='nav'){zoomAt(e.clientX,e.clientY,.4);save()}});
 
-// ciclo sem fim
-const CY={ph:'in',T:[0,0],c0:[0,0],s0:1,t:0,lim:1e-5,up:1,v:0,ate:0,pausado:false};
-function mexeu(){if(!st.ciclo)return;CY.ate=performance.now()+12000;CY.pausado=true;CY.ph='in';CY.v=0}
-const nAt=s=>st.t==5?Math.min(200,Math.round(st.n/6)+20):Math.min(3000,Math.round(st.n+70*Math.max(0,Math.log2(1.25/s))));
+// zoom sem fim: só para a frente, para sempre
+// O truque é a autossemelhança: perto de um ponto de Misiurewicz (Mandelbrot, Multibrot) ou de um ponto periódico
+// repulsor (Julia, Newton), o fractal ampliado λ vezes (λ = multiplicador do ciclo, um número complexo) é o mesmo
+// fractal girado de arg λ, e cada ampliação acrescenta p iterações. Quando a câmera chega ao fundo da janela,
+// ela pula para a escala |λ|^k vezes maior, gira k·arg λ e desconta k·p das cores: a imagem é idêntica, e o zoom segue.
+const CY={T:[0,0],c0:[0,0],s0:1,t:0,v:0,ate:0,pausado:false,loop:false,lam:[1,0],per:1,k:1,sLow:1e-9,lim:2e-12,N:300};
+const BASE={v:0,alvo:0};
+function mexeu(){if(!st.ciclo)return;CY.ate=performance.now()+12000;CY.pausado=true;CY.v=0;CY.loop=false}
+const nAt=s=>st.t==5?Math.min(300,Math.round(st.n/6)+20+Math.round(8*Math.max(0,Math.log2(1.5/s)))):Math.min(3000,Math.round(st.n+70*Math.max(0,Math.log2(1.25/s))));
 function esc(re,im,N){const T=st.t;let zx,zy,cx,cy;
- if(T==5){zx=re;zy=im;for(let i=0;i<Math.min(N,200);i++){const ax=zx*zx-zy*zy,ay=2*zx*zy,nx=ax*zx-ay*zy-1,ny=ax*zy+ay*zx,dx=3*ax,dy=3*ay,d=dx*dx+dy*dy;if(d<1e-14)return -1;zx-=(nx*dx+ny*dy)/d;zy-=(ny*dx-nx*dy)/d;
-   if((zx-1)**2+zy**2<1e-6||(zx+.5)**2+(zy-.8660254)**2<1e-6||(zx+.5)**2+(zy+.8660254)**2<1e-6)return i}return -1}
+ if(T==5){zx=re;zy=im;for(let i=0;i<Math.min(N,300);i++){const ax=zx*zx-zy*zy,ay=2*zx*zy,nx=ax*zx-ay*zy-1,ny=ax*zy+ay*zx,dx=3*ax,dy=3*ay,d=dx*dx+dy*dy;if(d<1e-14)return -1;zx-=(nx*dx+ny*dy)/d;zy-=(ny*dx-nx*dy)/d;
+   if((zx-1)**2+zy**2<1e-6||(zx+.5)**2+(zy-.8660254)**2<1e-6||(zx+.5)**2+(zy+.8660254)**2<1e-6)return i+1}return -1}
  if(T==1){zx=re;zy=im;cx=st.jx;cy=st.jy}else{zx=0;zy=0;cx=re;cy=im}
  if(T==2)cy=-cy;
  for(let i=0;i<N;i++){
@@ -323,7 +347,7 @@ function esc(re,im,N){const T=st.t;let zx,zy,cx,cy;
   if(T==3)zy=-zy;
   if(T==4){const r=Math.hypot(zx,zy),a=Math.atan2(zy,zx)*st.p,rp=Math.pow(r,st.p);zx=rp*Math.cos(a)+cx;zy=rp*Math.sin(a)+cy}
   else{const x=zx*zx-zy*zy+cx;zy=2*zx*zy+cy;zx=x}
-  const m=zx*zx+zy*zy;if(m>256)return i+1-Math.log2(Math.log(m)*.5)}
+  const m=zx*zx+zy*zy;if(m>1e4)return i+2-Math.log2(Math.log(m)*.5)}
  return -1}
 // perto de (x,y), o ponto que mais demora a escapar: é ali que fica a borda
 // a nota é o pior dos 4 vizinhos: evita a "poeira" (ponto lento cercado de pontos rápidos, que vira chuvisco na tela)
@@ -331,24 +355,87 @@ function pick(x,y,r,N){let best=null,bk=-1;const e=r*.03,v=(a,b)=>{const k=esc(a
  for(let tent=0;tent<3&&bk<0;tent++,r*=3)for(let i=0;i<200;i++){const a=Math.random()*6.2832,d=r*Math.sqrt(Math.random()),px=x+d*Math.cos(a),py=y+d*Math.sin(a),k=esc(px,py,N);
   if(k<=bk)continue;const m=Math.min(k,v(px+e,py),v(px-e,py),v(px,py+e),v(px,py-e));if(m>bk){bk=m;best=[px,py]}}
  return best||[x,y]}
-// escolhe UM alvo para o mergulho: refina a borda de 4 em 4 vezes até a profundidade final,
-// então o ponto continua na borda em todas as escalas e a câmera não muda de ideia no caminho
+// complexos
+const cmul=(a,b)=>[a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0]],cdiv=(a,b)=>{const d=b[0]*b[0]+b[1]*b[1];return[(a[0]*b[0]+a[1]*b[1])/d,(a[1]*b[0]-a[0]*b[1])/d]};
+const cpw=(a,n)=>{let r=[1,0];for(let i=0;i<n;i++)r=cmul(r,a);return r};
+// ponto de Misiurewicz perto de c0: f^(m+p)(0) = f^m(0), pelo método de Newton em c (Mandelbrot e Multibrot inteiro)
+function misiurewicz(c0,D){const out=[];
+ for(let m=1;m<=56;m++)for(let p=1;p<=6;p++){let c=[c0[0],c0[1]],ok=false;
+  for(let it=0;it<40&&!ok;it++){let z=[0,0],dz=[0,0],zm,dm,bad=false;
+   for(let n=1;n<=m+p;n++){const zd1=cpw(z,D-1);dz=cmul([D*zd1[0],D*zd1[1]],dz);dz[0]+=1;z=cmul(zd1,z);z[0]+=c[0];z[1]+=c[1];
+    if(z[0]*z[0]+z[1]*z[1]>1e8){bad=true;break}if(n==m){zm=z;dm=dz}}
+   if(bad)break;const st_=cdiv([z[0]-zm[0],z[1]-zm[1]],[dz[0]-dm[0],dz[1]-dm[1]]);
+   if(!isFinite(st_[0])||!isFinite(st_[1]))break;c=[c[0]-st_[0],c[1]-st_[1]];
+   if(st_[0]*st_[0]+st_[1]*st_[1]<1e-30)ok=true}
+  if(!ok)continue;
+  const zs=[[0,0]];for(let n=1;n<=m+p;n++){const z=cmul(cpw(zs[n-1],D-1),zs[n-1]);zs.push([z[0]+c[0],z[1]+c[1]])}
+  const a=zs[m],b=zs[m+p];if(Math.hypot(a[0]-b[0],a[1]-b[1])>1e-9*(1+Math.hypot(a[0],a[1])))continue;
+  let lam=[1,0];for(let j=m;j<m+p;j++){const w=cpw(zs[j],D-1);lam=cmul(lam,[D*w[0],D*w[1]])}
+  if(Math.hypot(lam[0],lam[1])<1.05)continue;
+  out.push({P:c,lam,per:p})}
+ return out}
+// ponto periódico repulsor perto de z0: f^p(z) = z (Julia: z²+c; Newton: N(z) = z − (z³−1)/(3z²))
+function periodico(z0,newton){const out=[];const J=[st.jx,st.jy];
+ const f=z=>newton?(()=>{const z2=cmul(z,z),z3=cmul(z2,z);return[z[0]-cdiv([z3[0]-1,z3[1]],[3*z2[0],3*z2[1]])[0],z[1]-cdiv([z3[0]-1,z3[1]],[3*z2[0],3*z2[1]])[1]]})():(()=>{const w=cmul(z,z);return[w[0]+J[0],w[1]+J[1]]})();
+ const df=z=>newton?(()=>{const z3=cmul(cmul(z,z),z);const q=cdiv([2*(z3[0]-1),2*z3[1]],[3*z3[0],3*z3[1]]);return q})():[2*z[0],2*z[1]];
+ for(let p=newton?2:1;p<=(newton?9:14);p++){let z=[z0[0],z0[1]],ok=false,lam=[1,0];
+  for(let it=0;it<50&&!ok;it++){let w=z,d=[1,0],bad=false;
+   for(let n=0;n<p;n++){d=cmul(d,df(w));w=f(w);if(!isFinite(w[0])||w[0]*w[0]+w[1]*w[1]>1e8){bad=true;break}}
+   if(bad)break;const s_=cdiv([w[0]-z[0],w[1]-z[1]],[d[0]-1,d[1]]);if(!isFinite(s_[0])||!isFinite(s_[1]))break;
+   z=[z[0]-s_[0],z[1]-s_[1]];lam=d;if(s_[0]*s_[0]+s_[1]*s_[1]<1e-30)ok=true}
+  if(!ok)continue;
+  let w=z,d=[1,0];for(let n=0;n<p;n++){d=cmul(d,df(w));w=f(w)}
+  if(Math.hypot(w[0]-z[0],w[1]-z[1])>1e-9||Math.hypot(d[0],d[1])<1.05)continue;
+  out.push({P:z,lam:d,per:p})}
+ return out}
+// escolhe o alvo do zoom sem fim a partir da vista atual
+function candidatos(T){
+ if(st.t==0||(st.t==4&&pertOK()))return misiurewicz(T,st.t==4?Math.round(st.p):2);
+ if(st.t==1)return periodico(T,false);
+ if(st.t==5)return periodico(T,true);
+ return[]}
 function alvo(){
- let lim=Math.min(Math.pow(10,-(pertOK()?4.5+Math.random()*6:3.6+Math.random()*1.2)),st.s/300),T=[st.cx,st.cy],r=st.s*.8;
- while(r>lim){T=pick(T[0],T[1],r,nAt(r));r/=4}
- CY.T=T;CY.lim=Math.max(lim,minS(T[0],T[1]));CY.c0=[st.cx,st.cy];CY.s0=st.s;CY.t=0;CY.ph='in'}
+ CY.loop=false;CY.c0=[st.cx,st.cy];CY.s0=st.s;CY.t=0;
+ const fim=st.s*1e-3;let T0=null,esc_=null;
+ for(let tent=0;tent<(st.t==5?12:6)&&!esc_;tent++){
+  // um ponto da borda perto do centro (nas outras tentativas, em outro canto da vista), refinado até mil vezes mais fundo
+  const a=Math.random()*6.2832,o=tent?st.s*.5*Math.sqrt(Math.random()):0;
+  let T=[st.cx+o*Math.cos(a),st.cy+o*Math.sin(a)],r=st.s*(tent?.3:.6);
+  // no Newton o ponto mais lento é o polo em 0 (e suas pré-imagens): lá a busca não converge; parte de um ponto qualquer da vista
+  if(st.t==5){const b=Math.random()*6.2832,d=st.s*.7*Math.sqrt(Math.random());T=[st.cx+d*Math.cos(b),st.cy+d*Math.sin(b)]}
+  else while(r>fim){T=pick(T[0],T[1],r,nAt(r));r/=4}
+  if(!T0)T0=T;
+  // perto da vista; entre eles, o que amplia mais rápido por iteração (zoom fundo com menos iterações)
+  const cs=candidatos(T).filter(c=>Math.hypot(c.P[0]-st.cx,c.P[1]-st.cy)<st.s*1.2&&Math.log(Math.hypot(c.lam[0],c.lam[1]))/c.per>.05);
+  cs.sort((x,y)=>Math.log(Math.hypot(y.lam[0],y.lam[1]))/y.per-Math.log(Math.hypot(x.lam[0],x.lam[1]))/x.per);
+  if(cs.length)esc_=cs[0]}
+ if(esc_){const a=esc_,L=Math.hypot(a.lam[0],a.lam[1]),k=Math.max(1,Math.ceil(Math.log(pertOK()?1500:120)/Math.log(L)));
+  CY.T=a.P;CY.lam=cpw(a.lam,k);CY.per=a.per*k;CY.F=Math.pow(L,k);
+  // fundo da janela: o mais fundo que a precisão deixa, mas sem passar de ~2500 iterações (senão a GPU pesa e a imagem fica preta)
+  let sl=Math.max(minS(a.P[0],a.P[1])*4,pertOK()?2e-11:0),mx=0;
+  for(let g=0;g<12;g++){let ok=0;mx=0;for(let i=0;i<8;i++){const q=i*.785,k_=esc(a.P[0]+sl*.7*Math.cos(q),a.P[1]+sl*.7*Math.sin(q),3000);if(k_>=0){ok++;mx=Math.max(mx,k_)}}
+   if(ok>=(st.t==5?3:6)&&mx<2500)break;sl*=CY.F}
+  CY.sLow=sl;CY.Nmin=Math.ceil(mx*1.15)+60;CY.semFim=true}
+ else{// Burning Ship e Tricorn não se repetem (nem Multibrot de potência quebrada): mergulho até o limite
+  let T=T0||[st.cx,st.cy],rr=fim;const lim=minS(T[0],T[1])*2;while(rr>lim){T=pick(T[0],T[1],rr,nAt(rr));rr/=4}
+  CY.T=T;CY.lim=lim;CY.semFim=false}}
 const rnd=a=>a[Math.floor(Math.random()*a.length)];
 // só quando a pessoa pede (botão ou tecla N): outro fractal e outra cor
 function cena(){
  const pool=[0,0,1,1,2,2,3,3,4,5];let t=rnd(pool);while(t==st.t)t=rnd(pool);
  st.t=t;
  if(t==1){if(Math.random()<.5){const p=rnd(PLACES.julia);st.jx=p[1];st.jy=p[2]}else{st.t=0;const c=pick(-.6,0,1.3,400);st.t=1;st.jx=+c[0].toFixed(5);st.jy=+c[1].toFixed(5)}st.janim=false}
- if(t==4)st.p=rnd([2.5,3,3,4,5,6,7]);
+ if(t==4)st.p=rnd([3,3,4,5,6,7]);
  {let p=Math.floor(Math.random()*PALS.length);if(p==st.pal)p=(p+1)%PALS.length;st.pal=p}
- const h=TYPES[t].home;st.cx=h[0];st.cy=h[1];st.s=homeS();
+ const h=TYPES[t].home;st.cx=h[0];st.cy=h[1];st.s=homeS();st.rot=0;BASE.v=0;CY.acum=1;
+ if(t==4)st.p=Math.round(st.p);
  setType(t,true);CY.v=0;CY.ate=0;CY.pausado=false;alvo()}
 const proxima=()=>{cv.style.opacity=0;setTimeout(()=>{cena();cv.style.opacity=1},700)};
 
+// menor tempo de escape numa grade 3×3 da vista: base das cores
+function medeBase(dt){let m=1/0;const N=effN();
+ for(const u of [-.8,0,.8])for(const v of [-.8,0,.8]){const c=toC(W/2+u*W/2,H/2+v*H/2),k=esc(c[0],c[1],N);if(k>=0&&k<m)m=k}
+ if(isFinite(m))BASE.alvo=Math.max(0,m-2);BASE.v+=(BASE.alvo-BASE.v)*Math.min(1,dt/2)}
 // animação
 let ang=Math.atan2(st.jy,st.jx),lt=performance.now(),sync=0;
 function frame(now){const dt=Math.min(.1,(now-lt)/1000);lt=now;
@@ -357,30 +444,32 @@ function frame(now){const dt=Math.min(.1,(now-lt)/1000);lt=now;
  const pausa=now<CY.ate;
  if(CY.pausado&&!pausa&&st.ciclo){CY.pausado=false;alvo()}
  if(st.ciclo&&!pausa){
-  // velocidade do zoom (em log) muda devagar: a câmera freia, para e inverte, nunca dá tranco
-  CY.t+=dt;const vt=(CY.ph=='in'?-.3:.22)*st.vel;CY.v+=(vt-CY.v)*Math.min(1,dt/1.8);st.s*=Math.exp(CY.v*dt);
-  if(CY.ph=='in'){
-   // o alvo fica parado na tela e escorrega devagar para o centro enquanto tudo cresce a partir dele
-   const f=Math.min(1,st.s/CY.s0)*Math.exp(-CY.t/7);st.cx=CY.T[0]+(CY.c0[0]-CY.T[0])*f;st.cy=CY.T[1]+(CY.c0[1]-CY.T[1])*f;
-   // chegou ao fundo: sobe de 30 a 10 mil vezes (sem passar da vista inteira) e depois mergulha num ponto vizinho
-   if(st.s<CY.lim){CY.ph='out';CY.up=Math.min(homeS()*.7,st.s*Math.pow(10,1.5+Math.random()*2.5))}}
-  else if(st.s>=CY.up)alvo();
+  // só zoom para dentro; a velocidade começa devagar e chega à de cruzeiro sem tranco
+  CY.t+=dt;CY.v+=(-.3*st.vel-CY.v)*Math.min(1,dt/1.8);st.s*=Math.exp(CY.v*dt);
+  // o alvo fica parado na tela e escorrega devagar para o centro enquanto tudo cresce a partir dele
+  const f=Math.min(1,st.s/CY.s0)*Math.exp(-CY.t/7);st.cx=CY.T[0]+(CY.c0[0]-CY.T[0])*f;st.cy=CY.T[1]+(CY.c0[1]-CY.T[1])*f;
+  if(CY.semFim){
+   if(!CY.loop&&st.s<CY.sLow*CY.F){const n0=effN();CY.N=Math.min(st.t==5?300:3000,Math.max(n0,CY.Nmin));CY.loop=true}
+   if(st.s<CY.sLow){// pulo invisível: mesma imagem, escala |λ|^k maior, girada de k·arg λ
+    const o=cmul(CY.lam,[st.cx-CY.T[0],st.cy-CY.T[1]]);st.s*=CY.F;st.rot=(st.rot+Math.atan2(CY.lam[1],CY.lam[0]))%(2*Math.PI);
+    st.cx=CY.T[0]+o[0];st.cy=CY.T[1]+o[1];CY.c0=[st.cx,st.cy];CY.s0=st.s;CY.t=0;BASE.v-=CY.per;BASE.alvo-=CY.per;CY.pulos=(CY.pulos||0)+1;CY.acum=(CY.acum||1)*CY.F}}
+  else if(st.s<CY.lim){st.s=CY.lim;if(st.t==0||st.t==1||st.t==5||st.t==4)alvo()}// tenta de novo achar um ponto que se repete
   dirty=true}
- if(dirty){render();dirty=false;if(now-sync>150){sync=now;syncUI(true)}}
+ if(dirty){medeBase(dt);render();dirty=false;if(now-sync>150){sync=now;syncUI(true)}}
  drawOv();requestAnimationFrame(frame)}
 
 // HUD
 const fmt=(v,d)=>v.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
-function hud(){const z=homeS()/st.s,zs=z<1000?fmt(z,1):z<1e6?fmt(z/1000,1)+' mil':fmt(z/1e6,2)+' mi';
+function hud(){const z=homeS()/st.s*(CY.acum||1),e=Math.floor(Math.log10(z)),sup=n=>String(n).replace(/\d/g,d=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[d]),zs=z<1000?fmt(z,1):z<1e6?fmt(z/1000,1)+' mil':z<1e9?fmt(z/1e6,2)+' mi':fmt(z/10**e,1)+' · 10'+sup(e);
  const d=Math.max(4,Math.ceil(-Math.log10(st.s))+3);
- $('#hud').innerHTML=`Re <b>${fmt(st.cx,d)}</b> · Im <b>${fmt(st.cy,d)}</b> · zoom <b>${zs}×</b> · <b>${effN()}</b> it.`+(st.s<minS(st.cx,st.cy)?' · <span class="warn">limite de precisão</span>':'')+(st.ciclo?(performance.now()<CY.ate?' · ciclo em pausa':' · ciclo'):'')}
+ $('#hud').innerHTML=`Re <b>${fmt(st.cx,d)}</b> · Im <b>${fmt(st.cy,d)}</b> · zoom <b>${zs}×</b> · <b>${effN()}</b> it.`+(st.s<minS(st.cx,st.cy)?' · <span class="warn">limite de precisão</span>':'')+(st.ciclo?(performance.now()<CY.ate?' · em pausa':CY.loop?' · zoom sem fim':' · zoom'):'')}
 
 // interface
 $('#types').innerHTML=TYPES.map((t,i)=>`<button data-t="${i}">${t.nome}</button>`).join('');
 $('#pals').innerHTML=PALS.map((p,i)=>{const cs=[0,.25,.5,.75].map(t=>'rgb('+[0,1,2].map(k=>Math.round(255*Math.max(0,Math.min(1,p[1][k]+p[2][k]*Math.cos(6.2832*(p[3][k]*t+p[4][k])))))).join(',')+')');
  return `<button data-p="${i}" title="${p[0]}" aria-label="${p[0]}" style="background:linear-gradient(90deg,${cs.join(',')})"></button>`}).join('');
 const homeS=()=>TYPES[st.t].home[2]*Math.max(1,H/W*1.15);
-function setType(i,keep){st.t=i;if(!keep){const h=TYPES[i].home;st.cx=h[0];st.cy=h[1];st.s=homeS();if(st.ciclo){CY.v=0;alvo()}}orb=null;
+function setType(i,keep){st.t=i;if(!keep){const h=TYPES[i].home;st.cx=h[0];st.cy=h[1];st.s=homeS();st.rot=0;BASE.v=0;CY.acum=1;if(st.ciclo){CY.v=0;alvo()}}orb=null;
  const pl=PLACES[TYPES[i].id];$('#places').innerHTML='<option value="">Escolha um lugar…</option>'+pl.map((p,k)=>`<option value="${k}">${p[0]}</option>`).join('');
  syncUI();dirty=true;save()}
 function setTool(t){st.tool=t;$('#tNav').classList.toggle('on',t=='nav');$('#tOrb').classList.toggle('on',t=='orb');cv.classList.toggle('orb',t=='orb');if(t=='nav')orb=null;save()}

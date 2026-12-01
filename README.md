@@ -4,10 +4,10 @@ Publicados em https://estevaolutz.github.io
 
 ## Página inicial e como pôr um projeto novo (dez/2026)
 
-- `index.html` — página inicial **Vitrine** (escolhida pelo Estevão em 01/12/2026): destaque grande que troca sozinho, fileira "Mexidos por último" e uma fileira por família, busca (tecla /). Lê `projetos.json` e `miniaturas/`, monta as famílias com `lib/familias.js`. Não tem cartões escritos à mão.
+- `index.html` — página inicial **Vitrine** (escolhida pelo Estevão em 01/12/2026): destaque grande que troca sozinho e uma fileira por família (a fileira "Mexidos por último" saiu em 01/12/2026), busca (tecla /). Lê `projetos.json` e `miniaturas/`, monta as famílias com `lib/familias.js`. Não tem cartões escritos à mão.
 - `abas/index.html` — **Lista completa por abas** (a antiga página inicial, com `<base href="../">`). É a **fonte** dos projetos: cada projeto novo ganha um cartão aqui, na aba certa e em ordem alfabética.
 - Projeto novo, passo a passo: (1) cartão em `abas/index.html`; (2) `python3 tools/projetos.py`; (3) miniatura: `python3 -m http.server 8765 &` e `python3 tools/miniaturas.py --so <id>` (o id é a pasta, com `--` no lugar de `/`), depois `python3 tools/projetos.py` de novo; (4) commit de tudo junto. Aba nova precisa entrar numa família em `lib/familias.js`, senão cai no Laboratório.
-- **Abas de bastidor** (01/12/2026, pedido do Estevão): Feedback, Mapping, Plugins de áudio e Testes não ganham destaque na Vitrine — ficam fora do destaque grande, de "Mexidos por último" e das fileiras; aparecem só na busca e numa fileira "Nas abas" com um cartão por aba, que abre `abas/#<aba>` já aberta. A lista fica em `DISCRETAS`, em `lib/familias.js`; para tirar ou pôr uma aba de bastidor, mexer só ali.
+- **Abas de bastidor** (01/12/2026, pedido do Estevão): Feedback, Mapping, Plugins de áudio e Testes não ganham destaque na Vitrine — ficam fora do destaque grande, de "Mexidos por último" e das fileiras; aparecem só na busca e numa fileira "Nas abas" com um cartão por aba, que abre `abas/#<aba>` já aberta. Plugins (`plugins/…`) nunca ganham destaque, nem o Acaso Synth, que também está em Instrumentos sonoros. A lista fica em `DISCRETAS`, em `lib/familias.js`; para tirar ou pôr uma aba de bastidor, mexer só ali.
 - Aba **Feedback** (01/12/2026): reúne Feedback Analógico, Feedback das Mãos, Feedback Digital, Feedback Joystick e os estudos Reação-Difusão, Rios de Tinta e Túnel de Espelhos (saíram de Obras audiovisuais).
 - As propostas Mosaico e Índice e a página de comparação estão no branch `backup-paginas-iniciais-2026-12-01`.
 

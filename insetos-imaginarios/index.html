@@ -492,49 +492,84 @@ function blurData(L,r){
     x.imageSmoothingQuality='high';x.drawImage(src,0,0,w,h)}
   return x.getImageData(0,0,w,h).data;
 }
+function grayCanvas(arr,w,h){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d'),im=x.createImageData(w,h),d=im.data;
+  for(let i=0,j=0;i<arr.length;i++,j+=4){const v=255-Math.max(0,Math.min(1,arr[i]))*255;d[j]=d[j+1]=d[j+2]=v;d[j+3]=255}x.putImageData(im,0,0);return c}
 function texture(L,tech,mn,seed,S){
   const w=L.width,h=L.height,ctx=L.getContext('2d',{willReadFrequently:true}),img=ctx.getImageData(0,0,w,h),d=img.data;
-  const R=mulberry32((seed^0x7e57a1)>>>0),nA=makeNoise(R),nB=makeNoise(R),nC=makeNoise(R),nD=makeNoise(R),u=Math.max(.35,mn/1000);
-  let B1=null,B2=null;
-  if(tech!=='vetor'){B1=blurData(L,Math.max(.7,1.5*u));B2=blurData(L,Math.max(2,(tech==='aquarela'?10:tech==='grafite'?4:3)*u))}
-  let SR=null,SB=null;if(S){SR=S.getContext('2d').getImageData(0,0,w,h).data;SB=blurData(S,Math.max(3,7*u))}
-  const ink=tech==='grafite'?[46,47,53]:tech==='aquarela'?[24,25,30]:[12,12,13];
-  const th=R()*Math.PI,ct=Math.cos(th),st=Math.sin(th),hp=Math.max(2.4,3.4*u),om=TAU/hp*.5;
-  const cs=1/(22*u),ls=1/(70*u),ms=1/(12*u),gs=tech==='grafite'?.9:.6;
-  for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
-    const D=1-d[i]/255,g=nA(x*gs,y*gs),fib=nB(x*cs,y*cs*1.6);
-    let pap=1-.018*fib-.014*g,a;
-    if(tech==='vetor')a=D;
-    else{
-      const b1=1-B1[i]/255,b2=1-B2[i]/255,nl=nC(x*ls,y*ls),nm=nD(x*ms,y*ms);
-      if(tech==='nanquim'){
-        let e=ss(.36,.6,b1+(nm-.5)*.34+(g-.5)*.12);
-        a=Math.max(e,D*.75);
-        a*=1-.45*ss(.78,.97,g)*ss(.7,1,b2);       // pincel seco: o papel aparece no preto
-        a*=.9+.1*nl;
-        a=Math.min(1,a+ss(.55,1,b2)*.04*(1-a));    // leve sangrado
-      }else if(tech==='grafite'){
-        const tooth=ss(.18,.78,g*.65+fib*.35);
-        const h1=.5+.5*Math.sin((x*ct+y*st)*om+nm*5);
-        let s=D*(.3+.7*ss(.3,.7,h1));
-        if(D>.75){const h2=.5+.5*Math.sin((x*st-y*ct)*om*1.1+nl*6);s=Math.max(s,(D-.3)*ss(.35,.7,h2))}
-        const edge=Math.min(1,Math.abs(D-b1)*2.8);
-        a=Math.max(s*.85,edge)*(.5+.5*tooth)+b2*.07*(.5+nl);
-        a=Math.min(.9,a);
-        pap-=.025*g;
-      }else{ // aquarela
-        const gate=ss(.02,.3,b2),pig=.25+.5*nC(x*ls*2.3+40,y*ls*2.3);
-        let wsh=gate*ss(.05,.6,b2+(nl-.5)*.3)*pig*(.8+.4*g);
-        const bloom=ss(.6,.65,nl)*(1-ss(.65,.72,nl));
-        wsh*=1+bloom*.6;
-        const rim=Math.max(0,b1-b2)*1.4,line=Math.max(0,D-b2)*1.1,core=D*(.22+.3*nm);
-        a=Math.min(.88,wsh+rim*.5+line*.55+core);
-        if(SR){const sil=1-SB[i]/255,sr=1-SR[i]/255,body=ss(.3,.75,sil+(nl-.5)*.4+(nm-.5)*.15)*(.12+.3*pig)*(.85+.3*g)*(1+bloom*.8),edgeS=Math.max(0,sr-sil)*.55*pig;a=Math.min(.9,a+(body+edgeS)*(1-a))}
-        pap-=.02*nl;
-      }
-    }
-    a=Math.max(0,Math.min(1,a));
-    d[i]=245*pap*(1-a)+ink[0]*a;d[i+1]=244*pap*(1-a)+ink[1]*a;d[i+2]=239*pap*(1-a)+ink[2]*a;d[i+3]=255;
+  const R=mulberry32((seed^0x7e57a1)>>>0),nA=makeNoise(R),nB=makeNoise(R),nC=makeNoise(R),nD=makeNoise(R),nE=makeNoise(R),u=Math.max(.35,mn/1000);
+  const cs=1/(22*u),ls=1/(70*u),ms=1/(12*u);
+  const out=(a,pap,ink0,ink1,i)=>{a=Math.max(0,Math.min(1,a));const r=ink0[0]+(ink1[0]-ink0[0])*a,g=ink0[1]+(ink1[1]-ink0[1])*a,b=ink0[2]+(ink1[2]-ink0[2])*a;
+    d[i]=245*pap*(1-a)+r*a;d[i+1]=244*pap*(1-a)+g*a;d[i+2]=239*pap*(1-a)+b*a;d[i+3]=255};
+  if(tech==='vetor'||tech==='nanquim'){
+    let B1,B2;if(tech==='nanquim'){B1=blurData(L,Math.max(.7,1.5*u));B2=blurData(L,Math.max(2,3*u))}
+    const K=[12,12,13];
+    for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+      const D=1-d[i]/255,g=nA(x*.6,y*.6),fib=nB(x*cs,y*cs*1.6),pap=1-.018*fib-.014*g;let a;
+      if(tech==='vetor')a=D;
+      else{const b1=1-B1[i]/255,b2=1-B2[i]/255,nl=nC(x*ls,y*ls),nm=nD(x*ms,y*ms);
+        a=Math.max(ss(.36,.6,b1+(nm-.5)*.34+(g-.5)*.12),D*.75);
+        a*=1-.45*ss(.78,.97,g)*ss(.7,1,b2);a*=.9+.1*nl;a=Math.min(1,a+ss(.55,1,b2)*.04*(1-a))}
+      out(a,pap,K,K,i)}
+    ctx.putImageData(img,0,0);return;
+  }
+  const B1=blurData(L,Math.max(.7,1.4*u)),B2=blurData(L,Math.max(2,4*u));
+  if(tech==='grafite'){
+    const B3=blurData(L,Math.max(5,14*u));
+    // --- traços de hachura desenhados um a um ---
+    const K=document.createElement('canvas');K.width=w;K.height=h;const k=K.getContext('2d',{willReadFrequently:true});k.lineCap='round';
+    const SG=blurData(S,Math.max(2,4.5*u));
+    const b2at=(x,y)=>{x=x|0;y=y|0;if(x<0||y<0||x>=w||y>=h)return 0;const q=(y*w+x)*4,si=1-SG[q]/255;if(si<.62)return 0;return .24+.76*(1-B2[q]/255)};
+    const AL=[.18,.3,.42,.55,.68,.8],WD=[.55,.9,1.3].map(v=>v*Math.max(.75,u*.85)),paths=AL.map(()=>WD.map(()=>new Path2D()));
+    const th=R()*Math.PI*.4+Math.PI*.12,sp=Math.max(2.2,3.1*u),stp=Math.max(1,1.6*u),diag=Math.hypot(w,h)/2,cx0=w/2,cy0=h/2;
+    const passes=[[th,.2],[th+1.15,.55],[th-.42,.82]];
+    for(const[ang,thr]of passes){const c=Math.cos(ang),sn=Math.sin(ang),spp=sp*(1+R()*.1);
+      for(let o=-diag;o<diag;o+=spp*(.85+R()*.3)){
+        let on=false,sx=0,sy=0,acc=0,cnt=0,maxL=0,len=0,jit=(R()-.5)*spp*.35;
+        for(let t=-diag;t<diag;t+=stp){
+          const x=cx0+c*t-sn*(o+jit),y=cy0+sn*t+c*(o+jit),tn=b2at(x,y);
+          if(!on){if(tn>thr&&R()<.35){on=true;sx=x;sy=y;acc=0;cnt=0;len=0;maxL=(10+R()*28)*u}}
+          else{acc+=tn;cnt++;len+=stp;
+            if(tn<thr*.75||len>maxL){const m=acc/Math.max(1,cnt),ai=Math.min(5,Math.max(0,Math.floor((m*.85+R()*.2)*6))),wi=Math.floor(R()*3),P=paths[ai][wi],bow=(R()-.5)*.06;
+              P.moveTo(sx,sy);P.quadraticCurveTo((sx+x)/2-(y-sy)*bow,(sy+y)/2+(x-sx)*bow,x,y);
+              on=false;jit=(R()-.5)*spp*.35;t+=stp*(1+R()*4)}}
+        }}}
+    AL.forEach((al,ai)=>WD.forEach((wd,wi)=>{k.strokeStyle=`rgba(0,0,0,${al})`;k.lineWidth=wd;k.stroke(paths[ai][wi])}));
+    const KD=k.getImageData(0,0,w,h).data;
+    const light=[78,79,86],dark=[34,35,41];
+    for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+      const D=1-d[i]/255,b1=1-B1[i]/255,b2=1-B2[i]/255,b3=1-B3[i]/255;
+      const g=nA(x*.95,y*.95),g2=nE(x*.45,y*.45),bump=nB(x*cs,y*cs),nl=nC(x*ls,y*ls);
+      const tooth=ss(.12,.72,g*.62+g2*.38);
+      const thin=D*(1-ss(.42,.86,b2)),edge=Math.min(1,Math.abs(D-b1)*2.1)*ss(.45,.8,b2),press=.62+.38*nC(x*ms*.7+9,y*ms*.7);
+      const lineA=Math.max(thin*.92,edge*.82)*press,hatch=KD[i+3]/255,smudge=b3*.13*(.5+nl);
+      let a=1-(1-lineA*(.42+.58*tooth))*(1-hatch*(.35+.65*tooth))*(1-smudge*(.8+.2*tooth));
+      out(Math.min(.9,a),1-.022*bump-.03*(1-g)*.5,light,dark,i)}
+    ctx.putImageData(img,0,0);return;
+  }
+  // --- aquarela: camadas de aguada, borda que seca escura, granulação, flores ---
+  const SB=blurData(S,Math.max(2.5,6*u)),n=w*h,M1=new Float32Array(n),M2=new Float32Array(n);
+  const ox=Math.round((R()-.5)*8*u),oy=Math.round((R()-.5)*8*u);
+  for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){
+    const f=1-SB[i*4]/255,nl=nC(x*ls,y*ls),nm=nD(x*ms,y*ms);
+    M1[i]=ss(.4,.47,f+(nl-.5)*.5+(nm-.5)*.2);
+    const xx=Math.min(w-1,Math.max(0,x-ox)),yy=Math.min(h-1,Math.max(0,y-oy)),b2=1-B2[(yy*w+xx)*4]/255;
+    M2[i]=ss(.46,.53,b2+(nE(x*ls*1.7,y*ls*1.7)-.5)*.4+(nm-.5)*.15);
+  }
+  const E1=blurData(grayCanvas(M1,w,h),Math.max(2,7*u)),E2=blurData(grayCanvas(M2,w,h),Math.max(1.5,5*u)),B4=blurData(L,Math.max(1.5,2.5*u));
+  const c1=.55+R()*.1,ink=[36,38,44];
+  for(let y=0,i=0,j=0;y<h;y++)for(let x=0;x<w;x++,i++,j+=4){
+    const D=1-d[j]/255,b1=1-B1[j]/255,b2=1-B2[j]/255;
+    const g=nA(x*.55,y*.55),bump=nB(x/(4.5*u),y/(4.5*u)),nl=nC(x*ls,y*ls),nl2=nE(x*ls*1.3+20,y*ls*1.3),nm=nD(x*ms,y*ms);
+    const gm=nA(x/(2.6*u)+77,y/(2.6*u)),gran=.8+.4*ss(.25,.85,gm*.55+(1-bump)*.45)+(g-.5)*.08;
+    const ring=ss(c1-.025,c1,nl)*(1-ss(c1,c1+.03,nl)),inner=ss(c1,c1+.03,nl);
+    const m1=M1[i],e1=Math.max(0,m1-(1-E1[j]/255))*2;
+    let a1=m1*(.16+.32*nl2)*gran*(1-.5*inner)+m1*ring*.4+e1*.5;
+    const m2=M2[i],e2=Math.max(0,m2-(1-E2[j]/255))*2.6;
+    const a2=m2*(.26+.34*nm)*gran+e2*.5;
+    const b4=1-B4[j]/255,a3=ss(.15,.85,b4)*(1-ss(.6,.95,b2)*.4)*(.3+.2*nl)*gran;
+    const thin=D*(1-ss(.42,.86,b2)),line=thin*.42*(.6+.4*nm);
+    const a=1-(1-a1)*(1-a2)*(1-a3)*(1-line);
+    out(Math.min(.9,a),1-.035*bump-.01*g,ink,ink,j);
   }
   ctx.putImageData(img,0,0);
 }
@@ -560,7 +595,7 @@ function compose(cv,v,W,H,thumb){
   }
   l.restore();
   let S=null;
-  if(tech==='aquarela'){S=document.createElement('canvas');S.width=lw;S.height=lh;const sc=S.getContext('2d',{willReadFrequently:true});sc.fillStyle='#fff';sc.fillRect(0,0,lw,lh);sc.scale(f,f);INK=PAPER='#000';
+  if(tech==='aquarela'||tech==='grafite'){S=document.createElement('canvas');S.width=lw;S.height=lh;const sc=S.getContext('2d',{willReadFrequently:true});sc.fillStyle='#fff';sc.fillRect(0,0,lw,lh);sc.scale(f,f);INK=PAPER='#000';
     if(v.mode==='esp'){const cap=thumb?0:mn*.11;place(sc,genome(v.seeds[0]),m,m,W-2*m,H-2*m-cap,true,px,tech)}
     else{let cols=v.cols,rows=v.rows;if((W>=H)!==(cols>=rows))[cols,rows]=[rows,cols];const top=thumb?m*.5:mn*.07,cw=(W-2*m)/cols,ch=(H-top-m)/rows;
       v.seeds.forEach((sd,i)=>{const cx=m+(i%cols)*cw,cy=top+Math.floor(i/cols)*ch,cap=thumb?0:Math.min(ch*.16,mn*.05),pad=Math.min(cw,ch)*.08;place(sc,genome(sd),cx+pad,cy+pad,cw-2*pad,ch-2*pad-cap,false,px*.8,tech)})}

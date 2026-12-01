@@ -1,6 +1,7 @@
 // Acaso Synth — motor (AudioWorklet). Tradução direta de lutz-audio-plugins/plugins/AcasoSynth/Source/dsp/AcasoSynthDSP.h
-// Seis fontes de acaso (Geral + uma própria por parte). A cada passo da grade (ou nota do teclado/MIDI) a fonte sorteia
-// se dispara (chance) e oito números; cada parte traduz o sorteio em nota, velocidade, duração, filtro, pan, tom e decay.
+// Dez fontes de acaso (Geral + uma própria por parte). A cada passo da grade (ou nota do teclado/MIDI) a fonte sorteia
+// se dispara (chance) e catorze números; cada parte (Osc 1–4, Acordes, Baixo, Kick, Snare, Hi-hat) traduz o sorteio em nota,
+// acorde, passo do baixo, velocidade, duração, filtro, pan, tom e decay.
 
 const SQ2 = Math.SQRT2, TAU = Math.PI * 2;
 const DIVQ = [4, 2, 1, 0.5, 0.25, 0.125, 2 / 3, 1 / 3, 1 / 6, 1.5, 0.75];
@@ -9,8 +10,16 @@ const SCALES = [
   [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], [0, 2, 4, 5, 7, 9, 11], [0, 2, 3, 5, 7, 8, 10], [0, 2, 3, 5, 7, 9, 10],
   [0, 1, 3, 5, 7, 8, 10], [0, 2, 4, 5, 7, 9, 10], [0, 2, 4, 7, 9], [0, 3, 5, 7, 10], [0, 3, 5, 6, 7, 10], [0, 2, 4, 6, 8, 10]
 ].map(a => a.reduce((m, b) => m | (1 << b), 0));
-const NC = 5, NS = 6; // consumidores (Osc1, Osc2, Kick, Snare, Hat) e fontes (Geral + 5)
-const R_NOTA = 0, R_VEL = 1, R_DUR = 2, R_FILT = 3, R_PAN = 4, R_TOM = 5, R_DEC = 6, R_SALTO = 7;
+// consumidores na ordem de criação (igual ao enum Consumer do plugin) e fontes (Geral + 9)
+const C_O1 = 0, C_O2 = 1, C_KICK = 2, C_SNARE = 3, C_HAT = 4, C_O3 = 5, C_O4 = 6, C_CHORD = 7, C_BASS = 8;
+const NC = 9, NS = 10, NR = 14, NO = 4, STEPS = 16;
+const R_NOTA = 0, R_VEL = 1, R_DUR = 2, R_FILT = 3, R_PAN = 4, R_TOM = 5, R_DEC = 6, R_SALTO = 7,
+      R_GRAU = 8, R_INV = 9, R_TIPO = 10, R_ACENTO = 11, R_SLIDE = 12, R_MUT = 13;
+const OSC_OF = [0, 1, -1, -1, -1, 2, 3, -1, -1]; // parte -> oscilador
+const ORDER_FIRE = [C_CHORD, C_O1, C_O2, C_O3, C_O4, C_BASS, C_KICK, C_SNARE, C_HAT]; // acordes antes do baixo
+const CHORD_DEG = [[0, 2, 4], [0, 2, 4, 6], [0, 2, 4, 6, 8], [0, 1, 4], [0, 3, 4], [0, 3, 6, 9]];
+const NO_STEP = -100000;
+const u01 = r => r * 0.5 + 0.5;
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -22,6 +31,21 @@ function quantize(note, tonica, scale) {
       if (m & (1 << ((((n - tonica) % 12) + 12) % 12))) return n;
     }
   return note;
+}
+
+// escala da harmonia (acordes e baixo andam por graus): a Cromática vira Maior
+class HarmScale {
+  constructor(scale) {
+    const m = SCALES[scale === 0 ? 1 : clamp(scale, 0, 9)];
+    this.pcs = []; for (let i = 0; i < 12; i++) if (m & (1 << i)) this.pcs.push(i);
+    this.n = this.pcs.length;
+  }
+  semis(deg) { const o = Math.floor(deg / this.n); return this.pcs[deg - o * this.n] + 12 * o; }
+  degreeOf(note, tonica) {
+    const rel = note - (48 + tonica), o = Math.floor(rel / 12), pc = rel - 12 * o;
+    let best = 0; for (let i = 0; i < this.n; i++) if (Math.abs(this.pcs[i] - pc) < Math.abs(this.pcs[best] - pc)) best = i;
+    return best + o * this.n;
+  }
 }
 
 class Noise {
@@ -68,7 +92,7 @@ function polyBlep(t, dt) {
 class Source {
   constructor(seed) {
     this.rng = seed | 0;
-    this.hist = Array.from({ length: 16 }, () => ({ fired: false, r: new Float32Array(8), dens: new Float32Array(NC) }));
+    this.hist = Array.from({ length: 16 }, () => ({ fired: false, r: new Float32Array(NR), dens: new Float32Array(NC) }));
     this.w = 0; this.filled = 0; this.ls = 0;
   }
   uni() { // mulberry32
@@ -86,7 +110,7 @@ class Source {
     this.ls = 0;
     const e = this.hist[this.w];
     e.fired = this.uni() < st.chance;
-    for (let i = 0; i < 8; i++) e.r[i] = this.uni() * 2 - 1;
+    for (let i = 0; i < NR; i++) e.r[i] = this.uni() * 2 - 1;
     for (let i = 0; i < NC; i++) e.dens[i] = this.uni();
     this.w = (this.w + 1) % 16; this.filled = Math.min(16, this.filled + 1);
     return e;
@@ -109,11 +133,12 @@ function wave(w, t, dt) {
 
 class OscVoice {
   constructor() {
-    this.active = false; this.age = 0; this.freq = 220; this.vel = 1; this.cutMul = 1; this.panL = 1; this.panR = 1;
+    this.active = false; this.age = 0; this.wait = 0; this.freq = 220; this.vel = 1; this.cutMul = 1; this.panL = 1; this.panR = 1;
     this.gate = 0; this.pm = [0, 0]; this.ps = [0, 0]; this.stage = 0; this.env = 0; this.fenv = 0; this.filt = new SVF(); this.ctr = 0;
   }
-  start(f, v, gate, cm, pan, age) {
-    if (!this.active) { this.filt.reset(); this.pm[0] = this.pm[1] = this.ps[0] = this.ps[1] = 0; this.env = 0; }
+  start(f, v, gate, cm, pan, age, wait = 0) {
+    this.wait = Math.max(0, wait | 0);
+    if (!this.active || this.wait > 0) { this.filt.reset(); this.pm[0] = this.pm[1] = this.ps[0] = this.ps[1] = 0; this.env = 0; }
     this.freq = f; this.vel = v; this.gate = Math.max(1, gate); this.cutMul = cm; this.age = age; this.active = true;
     this.stage = 0; this.fenv = 1; this.ctr = 0;
     const p = (clamp(pan, -1, 1) + 1) * Math.PI * 0.25;
@@ -121,6 +146,7 @@ class OscVoice {
   }
   render(o, k, fs, acc) {
     if (!this.active) return;
+    if (this.wait > 0) { this.wait--; return; }
     if (this.gate > 0 && --this.gate === 0) this.stage = 3;
     switch (this.stage) {
       case 0: this.env += k.atk; if (this.env >= 1) { this.env = 1; this.stage = 1; } break;
@@ -146,6 +172,41 @@ class OscVoice {
     x /= k.nSub;
     if ((this.ctr++ & 7) === 0) this.filt.set(o.cutoff * this.cutMul * Math.pow(2, o.fenv * this.fenv * 6), o.res, fs);
     x = this.filt.process(x, o.ftype) * this.env * this.vel * o.level;
+    acc.l += x * this.panL; acc.r += x * this.panR;
+  }
+}
+
+// ---------------------------------------------------------------- baixo (monofônico, com slide e acento)
+class BassVoice {
+  constructor() {
+    this.active = false; this.accent = false; this.lf = 0; this.lt = 0; this.ph = 0; this.phs = 0; this.env = 0; this.fenv = 0;
+    this.vel = 1; this.panL = 1; this.panR = 1; this.gate = 0; this.ctr = 0; this.rel = false; this.f1 = new SVF(); this.f2 = new SVF();
+  }
+  note(freq, v, gate, acc, legato, pan) {
+    const l = Math.log2(Math.max(10, freq)), glide = legato && this.active && !this.rel;
+    if (!glide) { this.lf = l; if (!this.active) { this.ph = this.phs = 0; this.f1.reset(); this.f2.reset(); this.env = 0; } this.fenv = 1; }
+    this.lt = l; this.vel = v; this.accent = acc; this.gate = Math.max(1, gate); this.rel = false; this.active = true;
+    const p = (clamp(pan, -1, 1) + 1) * Math.PI * 0.25; this.panL = Math.cos(p) * SQ2; this.panR = Math.sin(p) * SQ2;
+  }
+  held() { return this.active && !this.rel; }
+  render(b, fs, k, acc) {
+    if (!this.active) return;
+    if (this.gate > 0 && --this.gate === 0) this.rel = true;
+    if (this.rel) { this.env *= k.rel; if (this.env < 1e-4) { this.active = false; return; } }
+    else this.env = Math.min(1, this.env + k.atk);
+    this.lf = this.lt + k.glide * (this.lf - this.lt);
+    this.fenv *= k.fdec;
+    const inc = Math.min(0.45, Math.pow(2, this.lf) / fs);
+    this.ph += inc; if (this.ph >= 1) this.ph -= 1;
+    this.phs += inc * 0.5; if (this.phs >= 1) this.phs -= 1;
+    let x = wave(b.wave === 0 ? 2 : 3, this.ph, inc) + b.sub * wave(3, this.phs, inc * 0.5);
+    if ((this.ctr++ & 3) === 0) {
+      const accAmt = this.accent ? b.accent : 0, cut = b.cutoff * Math.pow(2, b.envMod * (1 + accAmt) * this.fenv * 5);
+      this.f1.set(cut, b.res * 0.85, fs); this.f2.set(cut, 0, fs);
+    }
+    x = this.f2.process(this.f1.process(x, 0), 0);
+    const drv = 1 + b.drive * 6;
+    x = Math.tanh(x * drv) / Math.tanh(drv) * this.env * this.vel * b.level * (this.accent ? 1 + 0.5 * b.accent : 1);
     acc.l += x * this.panL; acc.r += x * this.panR;
   }
 }
@@ -259,7 +320,12 @@ class Engine {
     this.fs = fs;
     const seed = (Date.now() ^ (Math.random() * 4294967296)) | 0;
     this.sources = Array.from({ length: NS }, (_, i) => new Source((seed * 7919 + i * 104729 + 1) | 0));
-    this.voices = [Array.from({ length: 6 }, () => new OscVoice()), Array.from({ length: 6 }, () => new OscVoice())];
+    this.voices = Array.from({ length: NO }, () => Array.from({ length: 6 }, () => new OscVoice()));
+    this.chordV = Array.from({ length: 16 }, () => new OscVoice());
+    this.bass = new BassVoice(); this.bk = { glide: 0, fdec: 0, rel: 0, atk: 0 };
+    this.bassStep = -1; this.chordRoot = 0; this.prevSlide = false;
+    this.bassNotes = new Int32Array(STEPS).fill(NO_STEP); this.bassAcc = new Uint8Array(STEPS); this.bassSlide = new Uint8Array(STEPS);
+    this.steps = []; // [passo, posição] para a interface
     this.age = 0;
     this.kick = new Kick(); this.snare = new Snare(); this.hat = new Hat();
     this.ticks = Array.from({ length: 512 }, () => ({ pos: 0, src: 0, note: 0, stepQ: 0 })); this.nt = 0;
@@ -269,7 +335,7 @@ class Engine {
     this.reverb = new Reverb(fs); this.rvKey = '';
     this.limGain = 1; this.limRel = 1 - Math.exp(-1 / (0.12 * fs));
     this.ppq = 0; this.wasRunning = false;
-    this.k = [0, 1].map(() => ({ atk: 0, decK: 0, relK: 0, fdK: 0, nSub: 1, cm: [1, 1], ratio: 1 }));
+    this.k = [0, 1, 2, 3, 4].map(() => ({ atk: 0, decK: 0, relK: 0, fdK: 0, nSub: 1, cm: [1, 1], ratio: 1 }));
     this.acc = { l: 0, r: 0 };
     this.events = [];
   }
@@ -286,7 +352,7 @@ class Engine {
     const ppq0 = this.ppq; if (running) this.ppq += n * bpm / 60 / fs;
     const qps = bpm / 60 / fs, spq = 1 / qps, ppq1 = ppq0 + n * qps;
 
-    const used = [false, false, false, false, false, false];
+    const used = new Array(NS).fill(false);
     for (let c = 0; c < NC; c++) used[st.cons[c].propria ? c + 1 : 0] = true;
 
     this.nt = 0;
@@ -308,8 +374,8 @@ class Engine {
     const tk = this.ticks;
     for (let i = 1; i < this.nt; i++) { const t = tk[i]; let j = i - 1; while (j >= 0 && tk[j].pos > t.pos) { tk[j + 1] = tk[j]; j--; } tk[j + 1] = t; }
 
-    for (let o = 0; o < 2; o++) {
-      const os = st.osc[o], k = this.k[o];
+    for (let o = 0; o <= NO; o++) { // o último é o timbre dos acordes
+      const os = o < NO ? st.osc[o] : st.acorde.som, k = this.k[o];
       k.atk = 1 / Math.max(1, 0.001 * os.att * fs);
       k.decK = Math.exp(-1 / (0.001 * Math.max(1, os.dec) * fs * 0.25));
       k.relK = Math.exp(-1 / (0.001 * Math.max(1, os.rel) * fs * 0.25));
@@ -318,6 +384,10 @@ class Engine {
       k.cm[0] = k.nSub === 1 ? 1 : Math.pow(2, -0.5 * os.detune / 1200); k.cm[1] = Math.pow(2, 0.5 * os.detune / 1200);
       k.ratio = os.sync ? Math.pow(2, os.syncAmt * 4) : 1;
     }
+    const bs = st.baixo, bk = this.bk;
+    bk.glide = Math.exp(-1 / (0.001 * Math.max(1, bs.glide) * fs * 0.25));
+    bk.fdec = Math.exp(-1 / (0.001 * Math.max(5, bs.decay) * fs * 0.25));
+    bk.rel = Math.exp(-1 / (0.004 * fs)); bk.atk = 1 / (0.002 * fs);
 
     const L = this.L, R = this.R, acc = this.acc;
     const sp = st.snare.pan, hpn = st.hat.pan;
@@ -327,10 +397,13 @@ class Engine {
     for (let i = 0; i < n; i++) {
       while (ti < this.nt && tk[ti].pos <= i) { this.fire(tk[ti], st, spq); ti++; }
       acc.l = 0; acc.r = 0;
-      for (let o = 0; o < 2; o++) {
+      for (let o = 0; o < NO; o++) {
         const vs = this.voices[o], os = st.osc[o], k = this.k[o];
         for (let v = 0; v < 6; v++) vs[v].render(os, k, fs, acc);
       }
+      const cv = this.chordV, cs = st.acorde.som, ck = this.k[NO];
+      for (let v = 0; v < 16; v++) cv[v].render(cs, ck, fs, acc);
+      this.bass.render(bs, fs, bk, acc);
       const kk = this.kick.render(st.kick, fs), sn = this.snare.render(st.snare, fs), hh = this.hat.render(st.hat, fs);
       L[i] = acc.l + kk + sn * sL + hh * hL;
       R[i] = acc.r + kk + sn * sR + hh * hR;
@@ -353,23 +426,30 @@ class Engine {
   fire(t, st, spq) {
     const src = t.src, ss = src === 0 ? st.geral : st.cons[src - 1].src;
     const e = this.sources[src].step(ss);
-    if (!e.fired) return;
-    for (let c = 0; c < NC; c++) {
+    // o sequenciador de baixo anda um passo a cada tique da sua fonte, mesmo quando o sorteio não dispara
+    const bassHere = (st.cons[C_BASS].propria ? C_BASS + 1 : 0) === src;
+    if (bassHere) { this.bassStep = (this.bassStep + 1) % clamp(st.baixo.passos, 1, STEPS); this.steps.push(this.bassStep, t.pos); }
+    if (!e.fired) { if (bassHere) this.prevSlide = false; return; }
+    for (const c of ORDER_FIRE) {
       if ((st.cons[c].propria ? c + 1 : 0) !== src) continue;
       if (e.dens[c] >= st.cons[c].densidade) continue;
-      const range = c <= 1 ? st.osc[c].rVel : c === 2 ? st.kick.rVel : c === 3 ? st.snare.rVel : st.hat.rVel;
+      const oi = OSC_OF[c];
+      const range = oi >= 0 ? st.osc[oi].rVel : c === C_CHORD ? st.acorde.som.rVel : c === C_BASS ? 0
+        : c === C_KICK ? st.kick.rVel : c === C_SNARE ? st.snare.rVel : st.hat.rVel;
       const vel = clamp(1 - range * (e.r[R_VEL] * 0.5 + 0.5), 0.05, 1);
-      let note = -1;
-      if (c <= 1) { if (!st.osc[c].on) continue; note = this.playOsc(c, e, t, st, spq, vel); }
+      let note = -1, extra = 0;
+      if (oi >= 0) { if (!st.osc[oi].on) continue; note = this.playOsc(c, e, t, st, spq, vel); }
+      else if (c === C_CHORD) { if (!st.acorde.on) continue; note = this.playChord(e, t, st, spq, vel); extra = this.chordType; }
+      else if (c === C_BASS) { if (!st.baixo.on) continue; note = this.playBass(e, t, st, spq); if (note < 0) continue; extra = this.bassAcc[this.bassStep] ? 1 : 0; }
       else if (c === 2) { if (!st.kick.on) continue; this.kick.trigger(vel, Math.pow(2, e.r[R_TOM] * st.kick.rTom / 12), Math.pow(2, e.r[R_DEC] * st.kick.rDecay * 1.5)); }
       else if (c === 3) { if (!st.snare.on) continue; this.snare.trigger(vel, Math.pow(2, e.r[R_TOM] * st.snare.rTom / 12), Math.pow(2, e.r[R_DEC] * st.snare.rDecay * 1.5)); }
       else { if (!st.hat.on) continue; this.hat.trigger(vel, Math.pow(2, e.r[R_TOM] * st.hat.rTom / 12), Math.pow(2, e.r[R_DEC] * st.hat.rDecay * 2)); }
-      this.events.push(c, note, vel, t.pos);
+      this.events.push(c, note, vel, t.pos, extra);
     }
   }
 
   playOsc(c, e, t, st, spq, vel) {
-    const o = st.osc[c];
+    const o = st.osc[OSC_OF[c]];
     const center = t.note >= 0 ? t.note : 48 + st.tonica;
     let n = center + Math.round(e.r[R_NOTA] * o.rNota);
     if (e.r[R_SALTO] * 0.5 + 0.5 < o.rSalto) n += e.r[R_DEC] >= 0 ? 12 : -12;
@@ -380,10 +460,62 @@ class Engine {
     const gate = (steps * t.stepQ * spq) | 0;
     const cm = Math.pow(2, e.r[R_FILT] * o.rFiltro * 4);
     const pan = o.pan + e.r[R_PAN] * o.rPan;
-    const vs = this.voices[c];
+    const vs = this.voices[OSC_OF[c]];
     let best = vs[0];
     for (const v of vs) { if (!v.active) { best = v; break; } if (v.age < best.age) best = v; }
     best.start(freq, vel, gate, cm, pan, ++this.age);
+    return n;
+  }
+
+  playChord(e, t, st, spq, vel) {
+    const a = st.acorde, o = a.som, hs = new HarmScale(st.escala);
+    let tipo = clamp(a.tipo, 0, 5);
+    if (u01(e.r[R_TIPO]) < a.rTipo) tipo = clamp((u01(e.r[R_TIPO]) / Math.max(1e-6, a.rTipo) * 6) | 0, 0, 5);
+    const base = t.note >= 0 ? hs.degreeOf(t.note, st.tonica) : 0;
+    const root = base + Math.round(e.r[R_GRAU] * a.rGrau);
+    const notes = CHORD_DEG[tipo].map(d => 48 + st.tonica + hs.semis(root + d));
+    const k0 = notes.length, inv = Math.round(u01(e.r[R_INV]) * a.rInv * (k0 - 1));
+    for (let i = 0; i < inv; i++) { let lo = 0; for (let j = 1; j < notes.length; j++) if (notes[j] < notes[lo]) lo = j; notes[lo] += 12; }
+    notes.sort((x, y) => x - y);
+    if (a.abertura === 1) for (let j = 1; j < notes.length; j += 2) notes[j] += 12;
+    if (a.abertura === 2) notes.push(48 + st.tonica + hs.semis(root) - 12);
+    notes.sort((x, y) => x - y);
+    const rootNote = 48 + st.tonica + hs.semis(root);
+    this.chordRoot = root; this.chordType = tipo;
+    const steps = Math.max(0.02, o.dur * (1 + o.rDur * e.r[R_DUR])), gate = (steps * t.stepQ * spq) | 0;
+    const cm = Math.pow(2, e.r[R_FILT] * o.rFiltro * 4), pan = o.pan + e.r[R_PAN] * o.rPan;
+    const strum = (0.001 * a.strum * this.fs) | 0, k = notes.length;
+    for (let i = 0; i < k; i++) {
+      const freq = 440 * Math.pow(2, (notes[i] + o.oct * 12 + o.pitch - 69) / 12);
+      let best = this.chordV[0];
+      for (const v of this.chordV) { if (!v.active) { best = v; break; } if (v.age < best.age) best = v; }
+      best.start(freq, vel * (k > 3 ? 0.85 : 1), gate, cm, pan + (k > 1 ? (i / (k - 1) - 0.5) * 0.3 : 0), ++this.age, i * strum);
+    }
+    return rootNote;
+  }
+
+  // devolve a nota tocada, ou -1 (passo desligado)
+  playBass(e, t, st, spq) {
+    const b = st.baixo, i = clamp(this.bassStep, 0, STEPS - 1);
+    if (this.bassNotes[i] === NO_STEP || u01(e.r[R_MUT]) < b.mut) {
+      let deg = Math.round(e.r[R_NOTA] * b.rNota);
+      if (u01(e.r[R_SALTO]) < b.rSalto) deg += 1000 * (e.r[R_DEC] >= 0 ? 1 : -1); // marca de salto de oitava
+      this.bassNotes[i] = deg;
+      this.bassAcc[i] = u01(e.r[R_ACENTO]) < b.rAcento ? 1 : 0;
+      this.bassSlide[i] = u01(e.r[R_SLIDE]) < b.rSlide ? 1 : 0;
+    }
+    if (!b.gates[i]) { this.prevSlide = false; return -1; }
+    const hs = new HarmScale(st.escala);
+    let deg = this.bassNotes[i], oj = 0;
+    if (deg >= 500) { deg -= 1000; oj = 12; } else if (deg <= -500) { deg += 1000; oj = -12; }
+    const root = t.note >= 0 ? hs.degreeOf(t.note, st.tonica) : (b.segue && st.acorde.on ? this.chordRoot : 0);
+    const n = 48 + st.tonica + hs.semis(root + deg) + oj;
+    const freq = 440 * Math.pow(2, (n + b.oct * 12 - 69) / 12);
+    const slide = !!this.bassSlide[i];
+    const gate = ((slide ? 1.08 : Math.max(0.05, b.dur)) * t.stepQ * spq) | 0;
+    const legato = this.prevSlide && this.bass.held();
+    this.bass.note(freq, this.bassAcc[i] ? 1 : 0.78, gate, !!this.bassAcc[i], legato, b.pan);
+    this.prevSlide = slide;
     return n;
   }
 
@@ -421,6 +553,8 @@ class Engine {
 
   panic() {
     for (const vs of this.voices) for (const v of vs) v.active = false;
+    for (const v of this.chordV) v.active = false;
+    this.bass.active = false; this.prevSlide = false;
     this.kick.aenv = 0; this.snare.benv = this.snare.nenv = 0; this.hat.env = 0;
     this.md[0].reset(); this.md[1].reset(); this.pp[0].reset(); this.pp[1].reset(); this.reverb.reset(); this.ppLP[0] = this.ppLP[1] = 0;
   }
@@ -437,6 +571,7 @@ if (typeof AudioWorkletProcessor !== 'undefined') {
         if (m.type === 'settings') this.st = m.st;
         else if (m.type === 'note') this.notes.push(m.note);
         else if (m.type === 'panic') this.engine.panic();
+        else if (m.type === 'novoBaixo') this.engine.bassNotes.fill(NO_STEP); // o acaso reescreve o padrão na próxima volta
       };
     }
     process(inputs, outputs) {
@@ -446,10 +581,11 @@ if (typeof AudioWorkletProcessor !== 'undefined') {
       const notes = this.notes; this.notes = [];
       this.engine.process(L, R === L ? new Float32Array(n) : R, n, this.st, notes);
       const ev = this.engine.events;
-      if (ev.length) { this.port.postMessage({ ev, t: currentTime }); this.engine.events = []; }
+      const bs = this.engine.steps;
+      if (ev.length || bs.length) { this.port.postMessage({ ev, bs, t: currentTime }); this.engine.events = []; this.engine.steps = []; }
       return true;
     }
   }
   registerProcessor('acaso-synth', AcasoSynthProcessor);
 }
-if (typeof module !== 'undefined') module.exports = { Engine, quantize };
+if (typeof module !== 'undefined') module.exports = { Engine, quantize, HarmScale };

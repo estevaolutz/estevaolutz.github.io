@@ -605,9 +605,10 @@ function buildWorld() {
     b.setUserData({ type: 'bon', owner: o }); P.body = b; syncCat(P);
   });
   w.on('begin-contact', c => {
-    const ua = c.getFixtureA().getBody().getUserData() || {}, ub = c.getFixtureB().getBody().getUserData() || {};
+    const A = c.getFixtureA().getBody(), B = c.getFixtureB().getBody(), ua = A.getUserData() || {}, ub = B.getUserData() || {};
     if (ua.type === 'ball') ua.pr.ev.push(ub);
     if (ub.type === 'ball') ub.pr.ev.push(ua);
+    if (ua.type === 'block' || ub.type === 'block') boxSound(A, B, ua, ub);
   });
   w.on('pre-solve', c => { // a pedra atravessa tudo no primeiro instante (sai do balde mesmo com caixa caída em cima)
     const ua = c.getFixtureA().getBody().getUserData() || {}, ub = c.getFixtureB().getBody().getUserData() || {};
@@ -624,15 +625,23 @@ function buildWorld() {
       S.boxCool[bon.owner] = S.t + 1.6; const q = bon.owner, from = (S.projs[0] || {}).owner;
       S.pending.push(() => damage(q, .5, from == null ? -1 : from, 1, 'caixa'));
     }
-    if (!bx) { if (n > 3 && S.t - S.lastKnock > .06) { S.lastKnock = S.t; sfx.knock(Math.min(1, n / 25)); } return; }
-    const u = bx.getUserData();
-    if (S.t - (u.snd || -1) < .13) return;
-    if (S.t - (S.boxBurst || 0) > .05) { S.boxBurst = S.t; S.boxCount = 0; }
-    if (++S.boxCount > 5) return;
-    u.snd = S.t;
-    const p = bx.getPosition(), pan = (X(p.x) - VW / 2) / (VW / 2) * .8;
-    sfx.box(Math.min(1, n / 3.5), pan, ua.type === 'ground' || ub.type === 'ground');
+    if (!bx && n > 3 && S.t - S.lastKnock > .06) { S.lastKnock = S.t; sfx.knock(Math.min(1, n / 25)); }
   });
+}
+// som das caixas: só quando a caixa bate em algo vindo de verdade (queda, empurrão, tiro).
+// usa a velocidade de aproximação no instante do contato; caixa só tremendo ou assentando fica em silêncio
+const BOX_SND_MIN = 2.4;
+function boxSound(A, B, ua, ub) {
+  const bx = ua.type === 'block' ? A : B, other = bx === A ? B : A, uo = bx === A ? ub : ua;
+  const va = bx.getLinearVelocity(), vb = other.getLinearVelocity(), rel = Math.hypot(va.x - vb.x, va.y - vb.y);
+  if (rel < BOX_SND_MIN) return;
+  const u = bx.getUserData();
+  if (S.t - (u.snd || -1) < .15) return;
+  if (S.t - (S.boxBurst || 0) > .05) { S.boxBurst = S.t; S.boxCount = 0; }
+  if (++S.boxCount > 5) return; // no máximo 5 batidas a cada 50 ms quando uma torre inteira desaba
+  u.snd = S.t;
+  const p = bx.getPosition(), pan = (X(p.x) - VW / 2) / (VW / 2) * .8;
+  sfx.box(Math.min(1, (rel - BOX_SND_MIN) / 8 + .12), pan, uo.type === 'ground');
 }
 function syncCat(P) { const t = P.tilt || 0; if (P.body) P.body.setTransform(V(P.x - Math.sin(t) * CH, P.y + Math.cos(t) * CH), t); }
 function allSlow() {

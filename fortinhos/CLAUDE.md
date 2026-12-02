@@ -22,5 +22,6 @@ Duelo de catapultas, inspirado de longe no Worms, publicado em https://estevaolu
   - Desafios (`LEVELS`, 12 fases com relevo semeado `rngOf(seed)`, estruturas com caixas e pranchas `tabua`, alvo com 1–2 vidas, munição limitada, estrelas pelo `par`; progresso em localStorage `fortinhos-desafios`).
   - Personalização (`S.look`): 8 cores (`PAL`), 6 carinhas, 6 chapéus; prévia no menu (`drawCat` desenha em qualquer contexto).
 - Robô: `cpuPlan` simula centenas de tiros (inclui vento e terreno) e escolhe o melhor, com erro conforme a dificuldade.
+- Tela cheia (02/12/2026): botão ⛶ / tecla F (`toggleFull`, Fullscreen API com prefixo webkit para o iPad). No iPhone a API não existe: o botão explica Compartilhar → Adicionar à Tela de Início; `manifest.json` (display fullscreen, paisagem) + metas apple-mobile-web-app fazem o jogo abrir sem as barras; ícones `icon-192.png`/`icon-512.png` desenhados com `drawCat`. Instalado (standalone), o botão some.
 - Botão Voltar: `/lib/voltar.js` com `data-voltar="embaixo"` (o canto de cima à esquerda é o placar).
 - Depois de qualquer mudança: commit e push no `main` (GitHub Pages).

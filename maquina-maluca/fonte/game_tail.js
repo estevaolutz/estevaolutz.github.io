@@ -29,7 +29,7 @@ function frame(ts) {
 // ---------- vitória e fases ----------
 function onWin() {
   if (level.livre) return;
-  sfx('vitoria'); spawn('confete');
+  sfx('vitoria'); MUS.abaixar(3); spawn('confete');
   if (!save.done.includes(li)) { save.done.push(li); persist(); }
   const used = placed.length;
   const nv = NIVEIS.find(n => n.id === level.nivel), fimNivel = !LEVELS[li + 1] || LEVELS[li + 1].nivel !== level.nivel;
@@ -82,5 +82,5 @@ fromHash();
 requestAnimationFrame(frame);
 if (document.fonts) { document.fonts.ready.then(() => { renderBin(); layerKey = null; }); Promise.all(['30px "Patrick Hand"', '28px Bangers'].map(f => document.fonts.load(f).catch(() => {}))).then(() => { layerKey = null; }); }
 window.addEventListener('resize', () => { layerKey = null; });
-window.__mm = { get sim() { return sim; }, get placed() { return placed; }, set placed(v) { placed = v; rebuildEdit(); renderBin(); }, startRun, stopRun, loadLevel };
+window.__mm = { get sim() { return sim; }, get placed() { return placed; }, set placed(v) { placed = v; rebuildEdit(); renderBin(); }, startRun, stopRun, loadLevel, get AC() { return AC; } };
 }

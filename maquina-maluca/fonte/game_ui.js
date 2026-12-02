@@ -7,7 +7,7 @@ const cv = $('cv'), ctx = cv.getContext('2d'), stage = $('stage');
 
 
 // ---------- estado ----------
-let save = { done: [], placed: {}, g: 1, ar: 1, som: true };
+let save = { done: [], placed: {}, g: 1, ar: 1, som: true, musica: true };
 try { const s = JSON.parse(localStorage.getItem('maquinaMaluca.v3')); if (s) save = Object.assign(save, s); } catch (e) {}
 const persist = () => { try { localStorage.setItem('maquinaMaluca.v3', JSON.stringify(save)); } catch (e) {} };
 
@@ -22,7 +22,7 @@ function loadLevel(i) {
   sel = -1; winShown = false; showSol = false; tries = 0; layerKey = null; fxList = [];
   const nv = NIVEIS.find(n => n.id === level.nivel);
   $('lvName').textContent = level.livre ? 'Modo livre' : `${nv.nome} · Fase ${i + 1} — ${level.nome}`;
-  document.documentElement.dataset.nivel = level.nivel;
+  document.documentElement.dataset.nivel = level.nivel; MUS.tema(level.nivel);
   $('bSol').hidden = !!level.livre; $('bSol').classList.remove('on');
   $('lvGoal').textContent = level.dica;
   $('phys').classList.toggle('show', !!level.livre);
@@ -229,12 +229,12 @@ function startRun() {
   if (drag) return;
   ensureAudio();
   sim = createSim(level, placed, physOpts());
-  running = true; acc = 0; winShown = false; tries++; fxList = []; showSol = false; $('bSol').classList.remove('on');
+  running = true; MUS.energia(true); acc = 0; winShown = false; tries++; fxList = []; showSol = false; $('bSol').classList.remove('on');
   $('bGo').textContent = '■ Desligar'; $('bGo').classList.add('stop');
   sel = -1; updSel();
 }
 function stopRun() {
-  running = false; sim = null;
+  if (running) MUS.energia(false); running = false; sim = null;
   $('bGo').textContent = '▶ Ligar'; $('bGo').classList.remove('stop');
   updSel();
 }
@@ -248,7 +248,7 @@ $('ra').addEventListener('input', (e) => { save.ar = +e.target.value; $('va').te
 
 // ---------- som ----------
 let AC = null, lastToc = 0;
-function ensureAudio() { if (!save.som) return; try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) { AC = null; } }
+function ensureAudio() { if (!save.som && !save.musica) return; try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) { AC = null; } }
 function env(g, t, a, peak, dec) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec); }
 function noise(dur) { const b = AC.createBuffer(1, AC.sampleRate * dur, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const s = AC.createBufferSource(); s.buffer = b; return s; }
 function sfx(type, v) {
@@ -295,7 +295,7 @@ function sfx(type, v) {
     [523, 659, 784, 1047].forEach((fq, i) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'square'; o.frequency.value = fq; env(g, t + i * 0.11, 0.005, 0.07, 0.2); o.connect(g).connect(out); o.start(t + i * 0.11); o.stop(t + i * 0.11 + 0.3); });
   }
 }
-function updSom() { $('bSom').textContent = save.som ? 'Som: ligado' : 'Som: mudo'; $('bSom').setAttribute('aria-pressed', save.som); }
+function updSom() { $('bSom').textContent = 'Som'; $('bSom').title = save.som ? 'Efeitos sonoros ligados (clique para desligar)' : 'Efeitos sonoros desligados'; $('bSom').setAttribute('aria-pressed', save.som); }
 $('bSom').addEventListener('click', () => { save.som = !save.som; persist(); updSom(); if (save.som) ensureAudio(); });
 updSom();
 

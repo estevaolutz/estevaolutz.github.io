@@ -7,7 +7,7 @@ mpath=p('node_modules/matter-js/build/matter.min.js')
 if not os.path.exists(mpath): mpath=p('matter.min.js')
 t=open(p('template.html')).read()
 m=open(mpath).read(); c=open(p('core.js')).read(); l=open(p('levels.js')).read()
-g=open(p('game_ui.js')).read()+"\n"+open(p('draw.js')).read()+"\n"+open(p('game_tail.js')).read()
+g=open(p('game_ui.js')).read()+"\n"+open(p('draw.js')).read()+"\n"+open(p('music.js')).read()+"\n"+open(p('game_tail.js')).read()
 for name,s in [('m',m),('c',c),('l',l),('g',g)]:
     assert '</script' not in s.lower(), name
 t=t.replace('/*MATTER*/',m).replace('/*CORE*/',c).replace('/*LEVELS*/',l).replace('/*GAME*/',g)

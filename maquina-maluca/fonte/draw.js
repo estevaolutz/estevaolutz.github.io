@@ -1,5 +1,5 @@
 // ---------- desenho: estilo tira de quadrinho (nanquim, retícula, papel) ----------
-const DYN = new Set(['boliche', 'basquete', 'tenis', 'praia', 'gude', 'ferro', 'barril', 'balao', 'caixa', 'domino', 'canhao_bala', 'ovo', 'pena', 'tabua', 'balde', 'dinamite', 'foguete', 'bigorna', 'elevador']);
+const DYN = new Set(['boliche', 'basquete', 'tenis', 'praia', 'gude', 'ferro', 'barril', 'balao', 'caixa', 'domino', 'canhao_bala', 'ovo', 'pena', 'tabua', 'balde', 'dinamite', 'foguete', 'bigorna', 'elevador', 'futebol', 'pino']);
 const ANIM = new Set(['ventilador', 'esteira', 'sino', 'alvo', 'estrela', 'lampada', 'botao', 'portal', 'ima', 'aspirador', 'mola', 'bumper', 'tesoura', 'canhao', 'gangorra_base', 'alavanca_base', 'gancho']);
 const INK = '#1e1b18';
 const COL = { red: '#e23b2e', yel: '#f6c330', blue: '#2d6cdf', green: '#38a35a', orange: '#f08325', wood: '#d6995a', woodD: '#9c6230', steel: '#bfc8d2', steelD: '#7d8894', cream: '#fff4d6', pink: '#ff8fa3', sky: '#9fd3f2' };
@@ -57,6 +57,11 @@ function drawBody(g, b, t, icon, S) {
       g.fillStyle = HT; g.beginPath(); g.arc(8, 8, 24, 0, 7); g.fill(); g.restore();
       g.beginPath(); g.arc(0, 0, 6, 0, 7); fill(g, '#fff'); ink(g, 1.6); g.beginPath(); g.arc(0, 0, 26, 0, 7); ink(g); shine(g, 0, 0, 19); break;
     }
+    case 'futebol': { ball(g, 17, '#fff'); const pent = (cx, cy, r, rot) => { g.beginPath(); for (let i = 0; i < 5; i++) { const an = rot + i * Math.PI * 2 / 5; g.lineTo(cx + Math.cos(an) * r, cy + Math.sin(an) * r); } g.closePath(); fill(g, INK); };
+      g.save(); g.beginPath(); g.arc(0, 0, 17, 0, 7); g.clip(); pent(0, 0, 6, -Math.PI / 2); for (let i = 0; i < 5; i++) { const an = -Math.PI / 2 + i * Math.PI * 2 / 5; pent(Math.cos(an) * 15, Math.sin(an) * 15, 5.5, an + Math.PI); }
+      g.beginPath(); for (let i = 0; i < 5; i++) { const an = -Math.PI / 2 + i * Math.PI * 2 / 5; g.moveTo(Math.cos(an) * 6, Math.sin(an) * 6); g.lineTo(Math.cos(an) * 11, Math.sin(an) * 11); } ink(g, 1.2); g.restore(); g.beginPath(); g.arc(0, 0, 17, 0, 7); ink(g); shine(g, 0, 0, 12); break; }
+    case 'pino': { const pp = () => { g.beginPath(); g.moveTo(0, -20); g.bezierCurveTo(6, -20, 6, -10, 3.2, -6); g.bezierCurveTo(2.6, -3, 8, 2, 7.5, 9); g.bezierCurveTo(7.2, 15, 5, 18, 4.5, 20); g.lineTo(-4.5, 20); g.bezierCurveTo(-5, 18, -7.2, 15, -7.5, 9); g.bezierCurveTo(-8, 2, -2.6, -3, -3.2, -6); g.bezierCurveTo(-6, -10, -6, -20, 0, -20); g.closePath(); };
+      pp(); fill(g, '#fffdf6'); g.save(); pp(); g.clip(); g.fillStyle = COL.red; g.fillRect(-8, -7.5, 16, 2.4); g.fillRect(-8, -4, 16, 2.4); g.fillStyle = HT; g.fillRect(2, -22, 8, 44); g.restore(); pp(); ink(g, 1.8); break; }
     case 'gude': ball(g, 7, '#7fd3e6'); g.beginPath(); g.moveTo(-4, 3); g.quadraticCurveTo(0, -5, 4, 2); g.strokeStyle = COL.blue; g.lineWidth = 1.5; g.stroke(); shine(g, 0, 0, 4.5); break;
     case 'ferro': case 'canhao_bala': ball(g, m.r || 15, '#5d646e'); shine(g, 0, 0, (m.r || 15) * .7); break;
     case 'barril': ball(g, 22, COL.wood); g.beginPath(); g.arc(0, 0, 16, 0, 7); ink(g, 1.4); g.beginPath(); g.arc(0, 0, 9, 0, 7); g.strokeStyle = COL.woodD; g.lineWidth = 1.3; g.stroke(); g.beginPath(); g.arc(0, 0, 22, 0, 7); g.lineWidth = 4; g.strokeStyle = '#6d747d'; g.stroke(); g.beginPath(); g.arc(0, 0, 22, 0, 7); ink(g); g.beginPath(); g.moveTo(-3, -3); g.lineTo(3, 3); ink(g, 1.4); break;
@@ -105,6 +110,13 @@ function drawBody(g, b, t, icon, S) {
       const bp = () => { g.beginPath(); g.moveTo(-5, 2); g.quadraticCurveTo(-8, 4, -9, 18); g.quadraticCurveTo(-11, 30, -17, 33); g.quadraticCurveTo(-18, 35, -15, 35); g.lineTo(15, 35); g.quadraticCurveTo(18, 35, 17, 33); g.quadraticCurveTo(11, 30, 9, 18); g.quadraticCurveTo(8, 4, 5, 2); g.closePath(); };
       bp(); fill(g, COL.yel); g.save(); bp(); g.clip(); g.fillStyle = HT; g.fillRect(2, 0, 20, 40); g.restore(); bp(); ink(g); g.beginPath(); g.arc(0, 38, 4, 0, 7); fill(g, '#8e5f08'); ink(g, 1.6); g.beginPath(); g.moveTo(-5, 10); g.lineTo(-6, 26); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); break; }
     case 'alvo': { const p = m.ring != null && t && t - m.ring < 12 ? 1 + (12 - (t - m.ring)) * .015 : 1; g.scale(p, p);
+      if (m.bola === 'tenis') { // raquete de tênis
+        g.save(); g.rotate(-0.5); rr(g, -4, 22, 8, 30, 3); fill(g, COL.red); ink(g, 2); g.beginPath(); g.moveTo(-4, 24); g.lineTo(0, 16); g.lineTo(4, 24); ink(g, 2.2);
+        g.beginPath(); g.ellipse(0, -4, 20, 25, 0, 0, 7); fill(g, '#fff8e8'); g.save(); g.clip(); g.strokeStyle = 'rgba(30,27,24,.55)'; g.lineWidth = 1; g.beginPath(); for (let i = -20; i <= 20; i += 5) { g.moveTo(i, -30); g.lineTo(i, 22); } for (let i = -28; i <= 22; i += 5) { g.moveTo(-22, i); g.lineTo(22, i); } g.stroke(); g.fillStyle = HT; g.fillRect(6, -30, 20, 56); g.restore();
+        g.beginPath(); g.ellipse(0, -4, 20, 25, 0, 0, 7); g.lineWidth = 6; g.strokeStyle = INK; g.stroke(); g.lineWidth = 3.4; g.strokeStyle = COL.blue; g.stroke(); g.restore(); break; }
+      if (m.bola === 'foguete') { // a Lua
+        g.beginPath(); g.arc(0, 0, 26, 0, 7); fill(g, '#efe6c8'); shadeC(g, 26, '#efe6c8'); for (const [cx2, cy2, r] of [[-8, -9, 6], [9, 4, 7.5], [-6, 12, 4], [12, -12, 3.5], [-15, 3, 3]]) { g.beginPath(); g.arc(cx2, cy2, r, 0, 7); fill(g, '#d3c69b'); ink(g, 1.2); }
+        g.beginPath(); g.arc(0, 0, 26, 0, 7); ink(g, 2.6); break; }
       for (const [r, c] of [[26, COL.red], [19, '#fff'], [12, COL.red], [5, '#fff']]) { g.beginPath(); g.arc(0, 0, r, 0, 7); fill(g, c); ink(g, r === 26 ? 2.6 : 1.4); } g.save(); g.beginPath(); g.arc(0, 0, 26, 0, 7); g.clip(); g.fillStyle = HT; g.beginPath(); g.arc(12, 12, 24, 0, 7); g.fill(); g.restore(); break; }
     case 'estrela': { if (t) g.rotate(Math.sin(t * .05) * .25); const bob = icon ? 0 : Math.sin((t || performance.now() / 16) * .08) * 2; g.translate(0, bob); star(g, 17, 7.5, 5); fill(g, COL.yel); g.save(); star(g, 17, 7.5, 5); g.clip(); g.fillStyle = HT; g.fillRect(0, 0, 20, 20); g.restore(); star(g, 17, 7.5, 5); ink(g, 2.2); g.beginPath(); g.arc(-4, -4, 2, 0, 7); fill(g, '#fff'); break; }
     case 'lampada': { const on = S && S.st.power;
@@ -155,12 +167,42 @@ function drawBody(g, b, t, icon, S) {
     case 'roda': for (let i = 0; i < 4; i++) { g.save(); g.rotate(i * Math.PI / 2); rr(g, 5, -5, 56, 10, 2); fill(g, COL.wood); shadeR(g, 5, -5, 56, 10, COL.wood, .4); rr(g, 5, -5, 56, 10, 2); ink(g, 2); rr(g, 46, -8, 14, 16, 2); fill(g, COL.woodD); ink(g, 1.6); g.restore(); }
       g.beginPath(); g.arc(0, 0, 10, 0, 7); fill(g, COL.steel); ink(g, 2); g.beginPath(); g.arc(0, 0, 3, 0, 7); fill(g, INK); break;
     case 'elevador': rr(g, -55, -7, 110, 14, 2); fill(g, COL.yel); g.save(); rr(g, -55, -7, 110, 14, 2); g.clip(); g.fillStyle = INK; for (let i = -70; i < 60; i += 16) { g.beginPath(); g.moveTo(i, 7); g.lineTo(i + 8, 7); g.lineTo(i + 16, -7); g.lineTo(i + 8, -7); g.fill(); } g.restore(); rr(g, -55, -7, 110, 14, 2); ink(g, 2.2); break;
-    case 'cesta': g.beginPath(); g.moveTo(-40, -30); g.lineTo(-32, -30); g.lineTo(-32, 22); g.lineTo(32, 22); g.lineTo(32, -30); g.lineTo(40, -30); g.lineTo(40, 30); g.lineTo(-40, 30); g.closePath(); fill(g, '#c78a43'); g.save(); g.clip(); g.strokeStyle = '#8a5a22'; g.lineWidth = 1.2; g.beginPath(); for (let yy = -30; yy < 32; yy += 6) { g.moveTo(-42, yy); g.lineTo(42, yy + 4); } g.stroke(); g.fillStyle = HT; g.fillRect(20, -32, 22, 64); g.restore();
-      g.beginPath(); g.moveTo(-40, -30); g.lineTo(-32, -30); g.lineTo(-32, 22); g.lineTo(32, 22); g.lineTo(32, -30); g.lineTo(40, -30); g.lineTo(40, 30); g.lineTo(-40, 30); g.closePath(); ink(g); break;
+    case 'cesta': drawCesta(g, m.bola, t); break;
     case 'gol': { const d = m.dir; g.scale(d, 1); g.save(); g.beginPath(); g.rect(-42, -40, 82, 85); g.clip(); g.strokeStyle = 'rgba(30,27,24,.35)'; g.lineWidth = 1; g.beginPath(); for (let i = -40; i < 45; i += 8) { g.moveTo(-42, i); g.lineTo(40, i); } for (let i = -42; i < 42; i += 8) { g.moveTo(i, -40); g.lineTo(i, 45); } g.stroke(); g.restore();
       rr(g, -42, -45, 87, 7, 3); fill(g, '#fff'); ink(g, 2.2); rr(g, 38, -45, 7, 90, 3); fill(g, '#fff'); ink(g, 2.2); g.beginPath(); g.moveTo(-40, -42); g.lineTo(-40, 45); ink(g, 1.4); break; }
   }
   g.restore();
+}
+// a cesta muda de cara conforme a bola: aro de basquete, cesto de bolinhas, ninho, caçamba, piscina
+function drawCesta(g, bola, t) {
+  const U = () => { g.beginPath(); g.moveTo(-40, -30); g.lineTo(-32, -30); g.lineTo(-32, 22); g.lineTo(32, 22); g.lineTo(32, -30); g.lineTo(40, -30); g.lineTo(40, 30); g.lineTo(-40, 30); g.closePath(); };
+  if (bola === 'basquete') { // aro com tabela e rede
+    rr(g, 40, -78, 8, 108, 2); fill(g, COL.steelD); ink(g, 2); rr(g, 30, -88, 14, 52, 2); fill(g, '#fff'); ink(g, 2.2); rr(g, 33, -72, 8, 16, 1); ink(g, 1.4);
+    g.save(); g.beginPath(); g.moveTo(-38, -28); g.lineTo(38, -28); g.lineTo(30, 28); g.lineTo(-30, 28); g.closePath(); g.clip();
+    g.strokeStyle = 'rgba(30,27,24,.75)'; g.lineWidth = 1.3; g.beginPath(); for (let i = -60; i < 60; i += 10) { g.moveTo(i, -30); g.lineTo(i + 34, 30); g.moveTo(i, -30); g.lineTo(i - 34, 30); } g.stroke(); g.restore();
+    g.beginPath(); g.moveTo(-36, -26); g.lineTo(-30, 28); g.lineTo(30, 28); g.lineTo(36, -26); g.strokeStyle = 'rgba(30,27,24,.6)'; g.lineWidth = 1.4; g.stroke();
+    g.beginPath(); g.ellipse(0, -29, 40, 6, 0, 0, 7); g.lineWidth = 7; g.strokeStyle = INK; g.stroke(); g.lineWidth = 4; g.strokeStyle = COL.orange; g.stroke(); return; }
+  if (bola === 'ovo') { // ninho de gravetos
+    const N = () => { g.beginPath(); g.moveTo(-46, -8); g.quadraticCurveTo(-48, 34, 0, 34); g.quadraticCurveTo(48, 34, 46, -8); g.quadraticCurveTo(0, 4, -46, -8); g.closePath(); };
+    g.beginPath(); g.ellipse(0, -8, 44, 10, 0, 0, 7); fill(g, '#5a3410');
+    N(); fill(g, '#c08544'); g.save(); N(); g.clip(); g.strokeStyle = '#7a4a1a'; g.lineWidth = 1.7; g.beginPath(); for (let i = 0; i < 26; i++) { const y0 = -8 + (i * 37 % 44), x0 = -52 + (i * 53 % 96); g.moveTo(x0, y0); g.quadraticCurveTo(x0 + 14, y0 + 6 - (i % 3) * 4, x0 + 30, y0 - 3); } g.stroke(); g.fillStyle = HT; g.fillRect(16, -10, 34, 46); g.restore(); N(); ink(g);
+    g.strokeStyle = INK; g.lineWidth = 2; g.beginPath(); g.moveTo(-50, -12); g.lineTo(-34, -4); g.moveTo(50, -13); g.lineTo(33, -3); g.moveTo(-42, 0); g.lineTo(-26, -9); g.moveTo(42, 0); g.lineTo(26, -10); g.moveTo(-10, -2); g.lineTo(8, -5); g.stroke(); return; }
+  if (bola === 'ferro') { // caçamba de mina
+    U(); fill(g, '#8b939c'); g.save(); U(); g.clip(); g.fillStyle = HT; g.fillRect(18, -32, 24, 64); g.restore(); U(); ink(g);
+    g.fillStyle = INK; for (const [rx, ry] of [[-36, -22], [-36, 0], [36, -22], [36, 0], [-24, 26], [0, 26], [24, 26]]) { g.beginPath(); g.arc(rx, ry, 1.8, 0, 7); g.fill(); }
+    rr(g, -44, -34, 12, 6, 2); fill(g, COL.steelD); ink(g, 1.8); rr(g, 32, -34, 12, 6, 2); fill(g, COL.steelD); ink(g, 1.8);
+    for (const wx of [-22, 22]) { g.beginPath(); g.arc(wx, 25, 5.5, 0, 7); fill(g, '#3d4249'); ink(g, 1.8); g.beginPath(); g.arc(wx, 25, 2, 0, 7); fill(g, COL.steel); } return; }
+  if (bola === 'praia') { // piscina inflável
+    g.fillStyle = 'rgba(80,170,240,.55)'; g.fillRect(-32, -6, 64, 28); g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); for (let i = -28; i < 28; i += 14) { g.moveTo(i, -2); g.quadraticCurveTo(i + 3.5, -5, i + 7, -2); } g.stroke();
+    for (const s of [-1, 1]) { rr(g, s * 36 - 6, -30, 12, 60, 6); fill(g, s < 0 ? COL.blue : COL.blue); shadeR(g, s * 36 - 6, -30, 12, 60, COL.blue, .4); rr(g, s * 36 - 6, -30, 12, 60, 6); ink(g, 2); g.fillStyle = '#fff'; g.fillRect(s * 36 - 5, -12, 10, 5); g.fillRect(s * 36 - 5, 6, 10, 5); }
+    rr(g, -40, 22, 80, 10, 5); fill(g, COL.yel); ink(g, 2); return; }
+  if (bola === 'tenis') { // cesto de bolinhas de arame
+    g.save(); U(); g.clip(); g.strokeStyle = 'rgba(30,27,24,.7)'; g.lineWidth = 1.2; g.beginPath(); for (let i = -40; i <= 40; i += 8) { g.moveTo(i, -32); g.lineTo(i, 32); } for (let i = -30; i <= 30; i += 8) { g.moveTo(-42, i); g.lineTo(42, i); } g.stroke(); g.restore();
+    g.beginPath(); g.moveTo(-36, -30); g.lineTo(-36, 26); g.lineTo(36, 26); g.lineTo(36, -30); g.lineWidth = 7; g.strokeStyle = INK; g.stroke(); g.lineWidth = 3.6; g.strokeStyle = COL.green; g.stroke();
+    for (const [bx, by] of [[-22, 15], [-8, 16], [10, 15], [-15, 4]]) { g.beginPath(); g.arc(bx, by, 6, 0, 7); fill(g, '#d8ec3a'); ink(g, 1.4); }
+    g.beginPath(); g.moveTo(-36, -30); g.quadraticCurveTo(0, -60, 36, -30); g.lineWidth = 4; g.strokeStyle = INK; g.stroke(); g.lineWidth = 2; g.strokeStyle = COL.steel; g.stroke(); return; }
+  // cesta de vime (padrão)
+  U(); fill(g, '#c78a43'); g.save(); g.clip(); g.strokeStyle = '#8a5a22'; g.lineWidth = 1.2; g.beginPath(); for (let yy = -30; yy < 32; yy += 6) { g.moveTo(-42, yy); g.lineTo(42, yy + 4); } g.stroke(); g.fillStyle = HT; g.fillRect(20, -32, 22, 64); g.restore(); U(); ink(g);
 }
 function shadowOf(g, b) {
   const parts = b.parts.length > 1 ? b.parts.slice(1) : [b];
@@ -229,6 +271,7 @@ function goalMarks(g, s, t) {
   (level.goals || []).forEach((gl, i) => {
     if (s.st.goals[i]) return;
     if (gl.type === 'cesta' || gl.type === 'gol') { const p = s.all.find(q => q.id === gl.id); mark(p.x, p.y, 42); }
+    if (gl.type === 'pinos') { const p = s.all.find(q => q.id === gl.id); mark(p.x, p.y, 54); }
     if (gl.type === 'sino' || gl.type === 'alvo') { const p = s.all.find(q => q.id === gl.id); mark(p.x, p.y, 30); }
     if (gl.type === 'estourar') bodies.filter(b => s.metaOf(b).kind === 'balao' && s.metaOf(b).fixed && (!gl.ids || gl.ids.includes(s.metaOf(b).id))).forEach(b => mark(b.position.x, b.position.y, 26));
     if (gl.type === 'derrubar') { const d = bodies.filter(b => s.metaOf(b).kind === 'domino' && s.metaOf(b).fixed); if (d.length) mark(d[0].position.x, d[0].position.y, 28); }
@@ -238,10 +281,10 @@ function goalMarks(g, s, t) {
 }
 let fxList = [];
 const CONF = [COL.yel, COL.red, COL.blue, COL.green, '#fff', COL.orange];
-const ONO = { pop: 'PLOFT!', boom: 'KABUM!', vidro: 'CRASH!', sino: 'DING!', alvo: 'TOC!', canhao: 'BUM!', ovo: 'CREC!', clique: 'CLIC!', corte: 'TCHAC!', foguete: 'FSSSH!', estrela: 'PLIM!', portal: 'ZUUM!', mola: 'BOING!', bumper: 'PÓIN!' };
+const ONO = { pop: 'PLOFT!', boom: 'KABUM!', vidro: 'CRASH!', sino: 'DING!', alvo: 'TOC!', canhao: 'BUM!', ovo: 'CREC!', clique: 'CLIC!', corte: 'TCHAC!', foguete: 'FSSSH!', estrela: 'PLIM!', portal: 'ZUUM!', mola: 'BOING!', bumper: 'PÓIN!', strike: 'STRIKE!' };
 let lastOno = 0;
 function spawn(type, x, y, v) {
-  if (ONO[type] && (type !== 'mola' && type !== 'bumper' || performance.now() - lastOno > 400)) { fxList.push({ k: 'ono', txt: ONO[type], x, y: y - 30, life: 46, age: 0, rot: (Math.random() - .5) * .4, c: type === 'boom' || type === 'canhao' ? COL.red : type === 'estrela' || type === 'sino' ? COL.yel : '#fff' }); lastOno = performance.now(); }
+  if (ONO[type] && (type !== 'mola' && type !== 'bumper' || performance.now() - lastOno > 400)) { fxList.push({ k: 'ono', txt: ONO[type], x, y: y - 30, life: 46, age: 0, rot: (Math.random() - .5) * .4, c: type === 'boom' || type === 'canhao' ? COL.red : type === 'estrela' || type === 'sino' || type === 'strike' ? COL.yel : '#fff' }); lastOno = performance.now(); }
   if (type === 'toc') { const n = Math.round(2 + v * 3); for (let i = 0; i < n; i++) fxList.push({ k: 'po', x, y, vx: (Math.random() - .5) * 3, vy: -Math.random() * 2, life: 22 + Math.random() * 10, age: 0, r: 3 + Math.random() * 3 }); }
   if (type === 'pop' || type === 'vidro' || type === 'ovo') for (let i = 0; i < 12; i++) { const an = i / 12 * Math.PI * 2; fxList.push({ k: 'caco', x, y, vx: Math.cos(an) * (3 + Math.random() * 3), vy: Math.sin(an) * (3 + Math.random() * 3) - 1, rot: Math.random() * 6, life: 30, age: 0, c: type === 'pop' ? COL.red : type === 'ovo' ? '#fff' : '#bfe8f6' }); }
   if (type === 'boom' || type === 'canhao') for (let i = 0; i < 12; i++) fxList.push({ k: 'fumaca', x, y, vx: (Math.random() - .5) * 3, vy: -Math.random() * 1.6, life: 50 + Math.random() * 20, age: 0, r: 8 + Math.random() * 8 });

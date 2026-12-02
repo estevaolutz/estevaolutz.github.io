@@ -11,6 +11,7 @@
     basquete: { nome: 'Bola de basquete', grupo: 'Bolas e objetos' },
     tenis:    { nome: 'Bola de tênis', grupo: 'Bolas e objetos' },
     praia:    { nome: 'Bola de praia', grupo: 'Bolas e objetos' },
+    futebol:  { nome: 'Bola de futebol', grupo: 'Bolas e objetos' },
     gude:     { nome: 'Bola de gude', grupo: 'Bolas e objetos', metal: true },
     ferro:    { nome: 'Bola de ferro', grupo: 'Bolas e objetos', metal: true },
     balao:    { nome: 'Balão', grupo: 'Bolas e objetos' },
@@ -55,6 +56,7 @@
     elevador: { nome: 'Elevador', grupo: 'Máquinas', pw: true },
 
     cesta:    { nome: 'Cesta', grupo: 'Objetivos' },
+    pinos:    { nome: 'Pinos de boliche', grupo: 'Objetivos' },
     gol:      { nome: 'Gol', grupo: 'Objetivos', flip: true },
     sino:     { nome: 'Sino', grupo: 'Objetivos' },
     alvo:     { nome: 'Alvo', grupo: 'Objetivos' },
@@ -67,7 +69,7 @@
     const x = p.x, y = p.y, a = (p.angle || 0) * D2R, dir = p.flip ? -1 : 1;
     const air = cx.air, def = PARTS[p.type];
     const len = p.len || def.lenDef || 0;
-    const meta = (extra) => Object.assign({ kind: p.type, pid: p.pid, id: p.id, fixed: !!p.fixed, dir, len, x, y, a, botao: !!p.botao }, extra || {});
+    const meta = (extra) => Object.assign({ kind: p.type, pid: p.pid, id: p.id, fixed: !!p.fixed, dir, len, x, y, a, botao: !!p.botao, bola: p.bola }, extra || {});
     const rot = (b) => { if (a) Body.rotate(b, a, { x, y }); return b; };
     const fa = 0.004 * air;
     const S = (o) => Object.assign({ isStatic: true }, o || {});
@@ -88,6 +90,7 @@
       case 'basquete': return cx.add(Bodies.circle(x, y, 16, { density: 0.0012, restitution: 0.8, friction: 0.05, frictionAir: 0.0008 * air }), meta({ r: 16, quica: 0.97 }));
       case 'tenis': return cx.add(Bodies.circle(x, y, 9, { density: 0.0016, restitution: 0.72, friction: 0.1, frictionAir: fa }), meta({ r: 9, quica: 0.9 }));
       case 'praia': return cx.add(Bodies.circle(x, y, 26, { density: 0.00025, restitution: 0.85, friction: 0.1, frictionAir: 0.012 * air }), meta({ r: 26, quica: 0.9 }));
+      case 'futebol': return cx.add(Bodies.circle(x, y, 17, { density: 0.0011, restitution: 0.7, friction: 0.05, frictionAir: 0.001 * air }), meta({ r: 17, quica: 0.95 }));
       case 'gude': return cx.add(Bodies.circle(x, y, 7, { density: 0.012, restitution: 0.35, friction: 0.05, frictionAir: fa }), meta({ r: 7, metal: true }));
       case 'ferro': return cx.add(Bodies.circle(x, y, 15, { density: 0.012, restitution: 0.1, friction: 0.1, frictionAir: fa }), meta({ r: 15, metal: true }));
       case 'barril': return cx.add(Bodies.circle(x, y, 22, { density: 0.0018, restitution: 0.1, friction: 0.6, frictionAir: fa }), meta({ r: 22 }));
@@ -126,6 +129,15 @@
       case 'aspirador': return cx.add(rot(Bodies.rectangle(x, y, 44, 40, S())), meta({ w: 44, h: 40 }));
       case 'ima': return cx.add(rot(Bodies.rectangle(x, y, 40, 36, S())), meta({ w: 40, h: 36 }));
       case 'esteira': return cx.add(rot(Bodies.rectangle(x, y, len, 18, S({ friction: 0.9 }))), meta({ w: len, h: 18 }));
+      case 'pinos': {
+        // 5 pinos soltos em fila; a peça fica na altura do centro dos pinos (base = y + 20)
+        let first = null;
+        for (let i = 0; i < 5; i++) {
+          const b = cx.add(Bodies.rectangle(x - 40 + i * 20, y, 12, 40, { density: 0.0009, friction: 0.3, restitution: 0.1, frictionAir: fa }), meta({ kind: 'pino', part: 'pinos', w: 12, h: 40 }));
+          first = first || b;
+        }
+        return first;
+      }
       case 'cesta': {
         const o = { friction: 0.4, restitution: 0.1 };
         return cx.add(comp([Bodies.rectangle(x, y + 26, 80, 8, o), Bodies.rectangle(x - 36, y, 8, 60, o), Bodies.rectangle(x + 36, y, 8, 60, o)], S()), meta({ w: 80, h: 60 }));
@@ -202,6 +214,8 @@
     const world = engine.world;
     const all = (level.fixed || []).map(p => Object.assign({}, p, { fixed: true })).concat((placed || []).map(p => Object.assign({}, p, { fixed: false })));
     all.forEach((p, i) => p.pid = i);
+    // cada alvo/cesta se veste de acordo com a bola que precisa recebê-lo
+    (level.goals || []).forEach(gl => { if (gl.id && gl.kind) all.forEach(p => { if (p.id === gl.id) p.bola = gl.kind; }); });
     const by = {};
     const cx = {
       air,
@@ -339,6 +353,12 @@
           if ((m.kind === 'sino' || m.kind === 'alvo') && dynOther) {
             st.rung.add(m.pid); st.rung.add(m.pid + ':' + o.kind); m.ring = st.t; emit(m.kind, self.position.x, self.position.y);
           }
+          // pino de boliche tomba para o lado da pancada (e derruba o vizinho)
+          if (m.kind === 'pino' && dynOther && !m.caiu && rv > 1.2 && !S2.isSensor) {
+            const sd = self.position.x >= other.position.x ? 1 : -1; m.caiu = true;
+            Body.setAngularVelocity(self, sd * 0.14); Body.setVelocity(self, { x: self.velocity.x + sd * 1.2, y: self.velocity.y - 0.6 });
+            emit('toc', self.position.x, self.position.y, 0.8);
+          }
           if (m.kind === 'botao' && dynOther && !st.power) { st.power = true; st.powerAt = st.t; m.pressAt = st.t; emit('clique', self.position.x, self.position.y); }
           if (m.kind === 'estrela' && dynOther && !self.removed) { st.stars.add(m.pid); emit('estrela', self.position.x, self.position.y); remove(self); }
           if (m.kind === 'portal' && dynOther && m.pair && !m.pair.removed && !(other.plugin.tpUntil > st.t)) tps.push({ b: other, to: m.pair });
@@ -404,6 +424,11 @@
         else if (gl.type === 'zona') ok = inZone(gl.zone, gl.kind, bodies);
         else if (gl.type === 'estourar') { const ids = gl.ids ? gl.ids.map(id => partById(id).pid) : fixedPids('balao'); ok = ids.every(pid => st.popped.has(pid)); }
         else if (gl.type === 'sino' || gl.type === 'alvo') ok = st.rung.has(gl.kind ? partById(gl.id).pid + ':' + gl.kind : partById(gl.id).pid);
+        else if (gl.type === 'pinos') {
+          const pid = partById(gl.id).pid, ps = (by.pino || []).filter(b => b.plugin.tim.pid === pid);
+          ok = ps.length > 0 && ps.every(b => b.removed || Math.abs(Math.sin(b.angle)) > 0.5);
+          if (ok) emit('strike', partById(gl.id).x, partById(gl.id).y - 20);
+        }
         else if (gl.type === 'derrubar') { const ds = list('domino').filter(d => d.plugin.tim.fixed); ok = ds.length > 0 && ds.every(d => Math.abs(Math.sin(d.angle)) > 0.75); }
         else if (gl.type === 'estrelas') { const ids = fixedPids('estrela'); ok = ids.length > 0 && ids.every(pid => st.stars.has(pid)); }
         else if (gl.type === 'acender') ok = st.power;

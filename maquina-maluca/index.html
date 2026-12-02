@@ -178,6 +178,7 @@ kbd{font:700 13px 'Comic Neue',sans-serif;background:#fff;border:2px solid var(-
     basquete: { nome: 'Bola de basquete', grupo: 'Bolas e objetos' },
     tenis:    { nome: 'Bola de tênis', grupo: 'Bolas e objetos' },
     praia:    { nome: 'Bola de praia', grupo: 'Bolas e objetos' },
+    futebol:  { nome: 'Bola de futebol', grupo: 'Bolas e objetos' },
     gude:     { nome: 'Bola de gude', grupo: 'Bolas e objetos', metal: true },
     ferro:    { nome: 'Bola de ferro', grupo: 'Bolas e objetos', metal: true },
     balao:    { nome: 'Balão', grupo: 'Bolas e objetos' },
@@ -222,6 +223,7 @@ kbd{font:700 13px 'Comic Neue',sans-serif;background:#fff;border:2px solid var(-
     elevador: { nome: 'Elevador', grupo: 'Máquinas', pw: true },
 
     cesta:    { nome: 'Cesta', grupo: 'Objetivos' },
+    pinos:    { nome: 'Pinos de boliche', grupo: 'Objetivos' },
     gol:      { nome: 'Gol', grupo: 'Objetivos', flip: true },
     sino:     { nome: 'Sino', grupo: 'Objetivos' },
     alvo:     { nome: 'Alvo', grupo: 'Objetivos' },
@@ -234,7 +236,7 @@ kbd{font:700 13px 'Comic Neue',sans-serif;background:#fff;border:2px solid var(-
     const x = p.x, y = p.y, a = (p.angle || 0) * D2R, dir = p.flip ? -1 : 1;
     const air = cx.air, def = PARTS[p.type];
     const len = p.len || def.lenDef || 0;
-    const meta = (extra) => Object.assign({ kind: p.type, pid: p.pid, id: p.id, fixed: !!p.fixed, dir, len, x, y, a, botao: !!p.botao }, extra || {});
+    const meta = (extra) => Object.assign({ kind: p.type, pid: p.pid, id: p.id, fixed: !!p.fixed, dir, len, x, y, a, botao: !!p.botao, bola: p.bola }, extra || {});
     const rot = (b) => { if (a) Body.rotate(b, a, { x, y }); return b; };
     const fa = 0.004 * air;
     const S = (o) => Object.assign({ isStatic: true }, o || {});
@@ -255,6 +257,7 @@ kbd{font:700 13px 'Comic Neue',sans-serif;background:#fff;border:2px solid var(-
       case 'basquete': return cx.add(Bodies.circle(x, y, 16, { density: 0.0012, restitution: 0.8, friction: 0.05, frictionAir: 0.0008 * air }), meta({ r: 16, quica: 0.97 }));
       case 'tenis': return cx.add(Bodies.circle(x, y, 9, { density: 0.0016, restitution: 0.72, friction: 0.1, frictionAir: fa }), meta({ r: 9, quica: 0.9 }));
       case 'praia': return cx.add(Bodies.circle(x, y, 26, { density: 0.00025, restitution: 0.85, friction: 0.1, frictionAir: 0.012 * air }), meta({ r: 26, quica: 0.9 }));
+      case 'futebol': return cx.add(Bodies.circle(x, y, 17, { density: 0.0011, restitution: 0.7, friction: 0.05, frictionAir: 0.001 * air }), meta({ r: 17, quica: 0.95 }));
       case 'gude': return cx.add(Bodies.circle(x, y, 7, { density: 0.012, restitution: 0.35, friction: 0.05, frictionAir: fa }), meta({ r: 7, metal: true }));
       case 'ferro': return cx.add(Bodies.circle(x, y, 15, { density: 0.012, restitution: 0.1, friction: 0.1, frictionAir: fa }), meta({ r: 15, metal: true }));
       case 'barril': return cx.add(Bodies.circle(x, y, 22, { density: 0.0018, restitution: 0.1, friction: 0.6, frictionAir: fa }), meta({ r: 22 }));
@@ -293,6 +296,15 @@ kbd{font:700 13px 'Comic Neue',sans-serif;background:#fff;border:2px solid var(-
       case 'aspirador': return cx.add(rot(Bodies.rectangle(x, y, 44, 40, S())), meta({ w: 44, h: 40 }));
       case 'ima': return cx.add(rot(Bodies.rectangle(x, y, 40, 36, S())), meta({ w: 40, h: 36 }));
       case 'esteira': return cx.add(rot(Bodies.rectangle(x, y, len, 18, S({ friction: 0.9 }))), meta({ w: len, h: 18 }));
+      case 'pinos': {
+        // 5 pinos soltos em fila; a peça fica na altura do centro dos pinos (base = y + 20)
+        let first = null;
+        for (let i = 0; i < 5; i++) {
+          const b = cx.add(Bodies.rectangle(x - 40 + i * 20, y, 12, 40, { density: 0.0009, friction: 0.3, restitution: 0.1, frictionAir: fa }), meta({ kind: 'pino', part: 'pinos', w: 12, h: 40 }));
+          first = first || b;
+        }
+        return first;
+      }
       case 'cesta': {
         const o = { friction: 0.4, restitution: 0.1 };
         return cx.add(comp([Bodies.rectangle(x, y + 26, 80, 8, o), Bodies.rectangle(x - 36, y, 8, 60, o), Bodies.rectangle(x + 36, y, 8, 60, o)], S()), meta({ w: 80, h: 60 }));
@@ -369,6 +381,8 @@ kbd{font:700 13px 'Comic Neue',sans-serif;background:#fff;border:2px solid var(-
     const world = engine.world;
     const all = (level.fixed || []).map(p => Object.assign({}, p, { fixed: true })).concat((placed || []).map(p => Object.assign({}, p, { fixed: false })));
     all.forEach((p, i) => p.pid = i);
+    // cada alvo/cesta se veste de acordo com a bola que precisa recebê-lo
+    (level.goals || []).forEach(gl => { if (gl.id && gl.kind) all.forEach(p => { if (p.id === gl.id) p.bola = gl.kind; }); });
     const by = {};
     const cx = {
       air,
@@ -506,6 +520,12 @@ kbd{font:700 13px 'Comic Neue',sans-serif;background:#fff;border:2px solid var(-
           if ((m.kind === 'sino' || m.kind === 'alvo') && dynOther) {
             st.rung.add(m.pid); st.rung.add(m.pid + ':' + o.kind); m.ring = st.t; emit(m.kind, self.position.x, self.position.y);
           }
+          // pino de boliche tomba para o lado da pancada (e derruba o vizinho)
+          if (m.kind === 'pino' && dynOther && !m.caiu && rv > 1.2 && !S2.isSensor) {
+            const sd = self.position.x >= other.position.x ? 1 : -1; m.caiu = true;
+            Body.setAngularVelocity(self, sd * 0.14); Body.setVelocity(self, { x: self.velocity.x + sd * 1.2, y: self.velocity.y - 0.6 });
+            emit('toc', self.position.x, self.position.y, 0.8);
+          }
           if (m.kind === 'botao' && dynOther && !st.power) { st.power = true; st.powerAt = st.t; m.pressAt = st.t; emit('clique', self.position.x, self.position.y); }
           if (m.kind === 'estrela' && dynOther && !self.removed) { st.stars.add(m.pid); emit('estrela', self.position.x, self.position.y); remove(self); }
           if (m.kind === 'portal' && dynOther && m.pair && !m.pair.removed && !(other.plugin.tpUntil > st.t)) tps.push({ b: other, to: m.pair });
@@ -571,6 +591,11 @@ kbd{font:700 13px 'Comic Neue',sans-serif;background:#fff;border:2px solid var(-
         else if (gl.type === 'zona') ok = inZone(gl.zone, gl.kind, bodies);
         else if (gl.type === 'estourar') { const ids = gl.ids ? gl.ids.map(id => partById(id).pid) : fixedPids('balao'); ok = ids.every(pid => st.popped.has(pid)); }
         else if (gl.type === 'sino' || gl.type === 'alvo') ok = st.rung.has(gl.kind ? partById(gl.id).pid + ':' + gl.kind : partById(gl.id).pid);
+        else if (gl.type === 'pinos') {
+          const pid = partById(gl.id).pid, ps = (by.pino || []).filter(b => b.plugin.tim.pid === pid);
+          ok = ps.length > 0 && ps.every(b => b.removed || Math.abs(Math.sin(b.angle)) > 0.5);
+          if (ok) emit('strike', partById(gl.id).x, partById(gl.id).y - 20);
+        }
         else if (gl.type === 'derrubar') { const ds = list('domino').filter(d => d.plugin.tim.fixed); ok = ds.length > 0 && ds.every(d => Math.abs(Math.sin(d.angle)) > 0.75); }
         else if (gl.type === 'estrelas') { const ids = fixedPids('estrela'); ok = ids.length > 0 && ids.every(pid => st.stars.has(pid)); }
         else if (gl.type === 'acender') ok = st.power;
@@ -620,9 +645,9 @@ kbd{font:700 13px 'Comic Neue',sans-serif;background:#fff;border:2px solid var(-
   const LEVELS = [
     {
     nome: 'Primeiro empurrão', nivel: 'F',
-    dica: 'Pegue a estrela lá na direita e depois ponha a bola de boliche na cesta. Uma rampa leva, a outra faz voltar.',
-    fixed: [...inicio, piso(), { type: 'cesta', id: 'c', x: 560, y: 584 }, { type: 'estrela', x: 625, y: 385 }],
-    bin: { rampa_longa: 1, rampa: 1 }, goals: [{ type: 'cesta', id: 'c', kind: 'boliche' }, { type: 'estrelas' }],
+    dica: 'Pegue a estrela lá na direita e depois derrube os pinos com a bola de boliche. Uma rampa leva, a outra faz voltar.',
+    fixed: [...inicio, piso(), { type: 'pinos', id: 'p', x: 520, y: 596 }, { type: 'estrela', x: 625, y: 385 }],
+    bin: { rampa_longa: 1, rampa: 1 }, goals: [{ type: 'pinos', id: 'p' }, { type: 'estrelas' }],
     sol: [{ type: 'rampa_longa', x: 430, y: 300, angle: 12 }, { type: 'rampa', x: 720, y: 460, angle: -40 }],
   },
     {
@@ -648,17 +673,17 @@ kbd{font:700 13px 'Comic Neue',sans-serif;background:#fff;border:2px solid var(-
   },
     {
       nome: 'Gangorra', nivel: 'M',
-      dica: 'Toque o sino com a bolinha de tênis. Faça a bola de boliche cair pelo funil na ponta da gangorra.',
+      dica: 'Acerte a raquete com a bolinha de tênis. Faça a bola de boliche cair pelo funil na ponta da gangorra.',
       fixed: [
         { type: 'boliche', x: 760, y: 50 },
         { type: 'gangorra', x: 360, y: 576, angle: -12 },
         { type: 'tenis', x: 285, y: 580 },
         { type: 'funil', x: 440, y: 260 },
-        { type: 'sino', id: 's', x: 330, y: 445 },
+        { type: 'alvo', id: 's', x: 330, y: 440 },
         piso(),
       ],
       bin: { rampa_longa: 1, rampa: 1 },
-      goals: [{ type: 'sino', id: 's', kind: 'tenis' }],
+      goals: [{ type: 'alvo', id: 's', kind: 'tenis' }],
       sol: [{"type": "rampa_longa", "x": 697, "y": 170, "angle": -40}],
     },
     {
@@ -670,21 +695,21 @@ kbd{font:700 13px 'Comic Neue',sans-serif;background:#fff;border:2px solid var(-
   },
     {
       nome: 'Fogo!', nivel: 'M',
-      dica: 'Faça a bola de boliche acertar o gatilho do canhão. A bala tem que tocar o sino lá longe.',
+      dica: 'Faça a bola de boliche acertar o gatilho do canhão. A bala tem que acertar o alvo lá longe.',
       fixed: [
         { type: 'boliche', x: 100, y: 50 },
         { type: 'rampa', x: 145, y: 160, angle: 22 },
         { type: 'tijolos', x: 860, y: 260, len: 160 },
-        { type: 'sino', id: 's', x: 860, y: 230 },
+        { type: 'alvo', id: 's', x: 860, y: 224 },
         piso(),
       ],
       bin: { canhao: 1, rampa: 1 },
-      goals: [{ type: 'sino', id: 's' }],
+      goals: [{ type: 'alvo', id: 's', kind: 'canhao_bala' }],
       sol: [{"type": "canhao", "x": 431, "y": 553, "angle": -62, "flip": false}],
     },
     {
       nome: 'Linha de montagem', nivel: 'M',
-      dica: 'A bola de tênis precisa pular o muro e cair na cesta. A esteira ajuda a subir.',
+      dica: 'A bola de tênis precisa pular o muro e cair no cesto de bolinhas. A esteira ajuda a subir.',
       fixed: [
         { type: 'tenis', x: 140, y: 380 },
         { type: 'cesta', id: 'c', x: 850, y: 584 },
@@ -721,7 +746,7 @@ kbd{font:700 13px 'Comic Neue',sans-serif;background:#fff;border:2px solid var(-
   },
   {
     nome: 'Portal mágico', nivel: 'F',
-    dica: 'O muro é alto demais. Coloque um portal onde a bola cai e o outro em cima da cesta.',
+    dica: 'O muro é alto demais. Coloque um portal onde a bolinha cai e o outro em cima do cesto de bolinhas.',
     fixed: [{ type: 'tenis', x: 120, y: 60 }, { type: 'tijolos', x: 500, y: 416, len: 400, angle: 90 }, piso(), { type: 'cesta', id: 'c', x: 780, y: 584 }],
     bin: { portal: 2 }, goals: [{ type: 'cesta', id: 'c', kind: 'tenis' }],
     sol: [{ type: 'portal', x: 120, y: 400, angle: 0 }, { type: 'portal', x: 780, y: 330, angle: 90 }],
@@ -736,13 +761,13 @@ kbd{font:700 13px 'Comic Neue',sans-serif;background:#fff;border:2px solid var(-
   {
     nome: 'Boing!', nivel: 'F',
     dica: 'Pegue a estrela e mande a bola por cima do muro até o gol. A mola joga a bola para cima; incline-a.',
-    fixed: [{ type: 'basquete', x: 140, y: 60 }, { type: 'tijolos', x: 520, y: 516, len: 200, angle: 90 }, piso(), { type: 'gol', id: 'g', x: 810, y: 571 }, { type: 'estrela', x: 345, y: 380 }],
-    bin: { mola: 1, rampa: 1 }, goals: [{ type: 'gol', id: 'g', kind: 'basquete' }, { type: 'estrelas' }],
-    sol: [{"type": "rampa", "x": 114, "y": 300, "angle": 48}, {"type": "mola", "x": 229, "y": 471, "angle": 19}],
+    fixed: [{ type: 'futebol', x: 140, y: 60 }, { type: 'tijolos', x: 520, y: 516, len: 200, angle: 90 }, piso(), { type: 'gol', id: 'g', x: 810, y: 571 }, { type: 'estrela', x: 345, y: 380 }],
+    bin: { mola: 1, rampa: 1 }, goals: [{ type: 'gol', id: 'g', kind: 'futebol' }, { type: 'estrelas' }],
+    sol: [{"type": "mola", "x": 84, "y": 453, "angle": 9}, {"type": "rampa", "x": 263, "y": 291, "angle": 107}],
   },
   {
     nome: 'Ovo frágil', nivel: 'F', ovoInteiro: true,
-    dica: 'Leve o ovo até a cesta sem quebrar! A almofada amortece a queda. A cesta é macia.',
+    dica: 'Leve o ovo até o ninho sem quebrar! A almofada amortece a queda. O ninho é macio.',
     fixed: [{ type: 'ovo', x: 200, y: 60 }, piso(), { type: 'cesta', id: 'c', x: 610, y: 584 }],
     bin: { almofada: 1, rampa_longa: 1 }, goals: [{ type: 'cesta', id: 'c', kind: 'ovo' }],
     sol: [{ type: 'almofada', x: 200, y: 340, angle: 20 }, { type: 'rampa_longa', x: 400, y: 440, angle: 12 }],
@@ -750,16 +775,16 @@ kbd{font:700 13px 'Comic Neue',sans-serif;background:#fff;border:2px solid var(-
   // ---------------- MÉDIO ----------------
   {
     nome: 'Atração', nivel: 'M',
-    dica: 'A bola de ferro não alcança a cesta sozinha. Um ímã bem colocado puxa a bola para lá.',
+    dica: 'A bola de ferro não alcança a caçamba sozinha. Um ímã bem colocado puxa a bola para lá.',
     fixed: [{ type: 'ferro', x: 140, y: 100 }, { type: 'rampa_longa', x: 240, y: 230, angle: 25 }, piso(), { type: 'tijolos', x: 660, y: 560, len: 160 }, { type: 'cesta', id: 'c', x: 660, y: 518 }],
     bin: { ima: 1 }, goals: [{ type: 'cesta', id: 'c', kind: 'ferro' }],
     sol: [{ type: 'ima', x: 620, y: 340, angle: 0 }],
   },
   {
     nome: 'Vidraça', nivel: 'M',
-    dica: 'O alvo está atrás do vidro. A bola de boliche precisa chegar rápido para quebrá-lo.',
-    fixed: [...inicio, piso(), { type: 'vidro', x: 600, y: 561 }, { type: 'alvo', id: 'a', x: 740, y: 590 }],
-    bin: { rampa_longa: 1 }, goals: [{ type: 'alvo', id: 'a' }],
+    dica: 'Os pinos estão atrás do vidro. A bola de boliche precisa chegar rápido para quebrá-lo e fazer um strike.',
+    fixed: [...inicio, piso(), { type: 'vidro', x: 600, y: 561 }, { type: 'pinos', id: 'p', x: 760, y: 596 }],
+    bin: { rampa_longa: 1 }, goals: [{ type: 'pinos', id: 'p' }],
     sol: [{ type: 'rampa_longa', x: 400, y: 380, angle: 25 }],
   },
   {
@@ -785,7 +810,7 @@ kbd{font:700 13px 'Comic Neue',sans-serif;background:#fff;border:2px solid var(-
   },
   {
     nome: 'Sobe!', nivel: 'M',
-    dica: 'O elevador sobe e desce sozinho. Leve a bola de praia até a altura do vento, que a empurra para a cesta.',
+    dica: 'O elevador sobe e desce sozinho. Leve a bola de praia até a altura do vento, que a empurra para a piscina.',
     fixed: [{ type: 'praia', x: 330, y: 540 }, { type: 'ventilador', x: 150, y: 400 }, piso(), { type: 'cesta', id: 'c', x: 600, y: 584 }],
     bin: { elevador: 1 }, goals: [{ type: 'cesta', id: 'c', kind: 'praia' }],
     sol: [{ type: 'elevador', x: 350, y: 605 }],
@@ -800,9 +825,9 @@ kbd{font:700 13px 'Comic Neue',sans-serif;background:#fff;border:2px solid var(-
   // ---------------- DIFÍCIL ----------------
   {
     nome: 'Ignição', nivel: 'D',
-    dica: 'Um foguete acende quando algo bate nele. Faça-o voar até o sino.',
-    fixed: [{ type: 'tenis', x: 150, y: 60 }, { type: 'rampa_longa', x: 260, y: 240, angle: 22 }, piso(), { type: 'tijolos', x: 700, y: 100, len: 80 }, { type: 'sino', id: 's', x: 700, y: 130 }],
-    bin: { foguete: 1, rampa: 1 }, goals: [{ type: 'sino', id: 's', kind: 'foguete' }],
+    dica: 'Um foguete acende quando algo bate nele. Faça-o voar até a Lua.',
+    fixed: [{ type: 'tenis', x: 150, y: 60 }, { type: 'rampa_longa', x: 260, y: 240, angle: 22 }, piso(), { type: 'alvo', id: 's', x: 700, y: 110 }],
+    bin: { foguete: 1, rampa: 1 }, goals: [{ type: 'alvo', id: 's', kind: 'foguete' }],
     sol: [{"type": "foguete", "x": 656, "y": 538, "angle": 17}],
   },
   {
@@ -821,14 +846,14 @@ kbd{font:700 13px 'Comic Neue',sans-serif;background:#fff;border:2px solid var(-
   },
   {
     nome: 'Skate', nivel: 'D',
-    dica: 'A rampa curva transforma a queda em velocidade para a frente. Faça a bola voar por cima do muro até o gol.',
-    fixed: [{ type: 'boliche', x: 230, y: 60 }, { type: 'tijolos', x: 150, y: 420, len: 300 }, piso(), { type: 'tijolos', x: 480, y: 546, len: 140, angle: 90 }, { type: 'gol', id: 'g', x: 790, y: 571 }],
-    bin: { curva: 1, gelo: 1 }, goals: [{ type: 'gol', id: 'g', kind: 'boliche' }],
+    dica: 'A rampa curva transforma a queda em velocidade para a frente. Faça a bola voar por cima do muro e derrubar os pinos.',
+    fixed: [{ type: 'boliche', x: 230, y: 60 }, { type: 'tijolos', x: 150, y: 420, len: 300 }, piso(), { type: 'tijolos', x: 480, y: 546, len: 140, angle: 90 }, { type: 'pinos', id: 'p', x: 790, y: 596 }],
+    bin: { curva: 1, gelo: 1 }, goals: [{ type: 'pinos', id: 'p' }],
     sol: [{ type: 'curva', x: 260, y: 340, angle: -5 }],
   },
   {
     nome: 'Catapulta', nivel: 'D',
-    dica: 'A bolinha cai no braço comprido da catapulta e a bola de ferro no braço curto. Lance a bolinha por cima do muro até a cesta.',
+    dica: 'A bolinha cai no braço comprido da catapulta e a bola de ferro no braço curto. Lance a bolinha por cima do muro até o cesto de bolinhas.',
     fixed: [{ type: 'tenis', x: 165, y: 470 }, { type: 'ferro', x: 335, y: 120 }, piso(), { type: 'tijolos', x: 400, y: 556, len: 120, angle: 90 }, { type: 'cesta', id: 'c', x: 490, y: 584 }],
     bin: { alavanca: 1 }, goals: [{ type: 'cesta', id: 'c', kind: 'tenis' }],
     sol: [{"type": "alavanca", "x": 295, "y": 564, "angle": -10, "flip": true}],
@@ -844,7 +869,7 @@ kbd{font:700 13px 'Comic Neue',sans-serif;background:#fff;border:2px solid var(-
   },
   {
     nome: 'Pêndulo cortado', nivel: 'D',
-    dica: 'O pêndulo já está balançando. Corte a corda na hora certa para a bola de ferro voar até a cesta.',
+    dica: 'O pêndulo já está balançando. Corte a corda na hora certa para a bola de ferro voar até a caçamba.',
     fixed: [{ type: 'pendulo', x: 300, y: 150, angle: 80 }, piso(), { type: 'tijolos', x: 620, y: 562, len: 120 }, { type: 'cesta', id: 'c', x: 620, y: 520 }],
     bin: { tesoura: 1 }, goals: [{ type: 'cesta', id: 'c', kind: 'ferro' }],
     sol: [{ type: 'tesoura', x: 280, y: 300, angle: -30 }],
@@ -858,7 +883,7 @@ kbd{font:700 13px 'Comic Neue',sans-serif;background:#fff;border:2px solid var(-
   },
   {
     nome: 'Moinho', nivel: 'D',
-    dica: 'A roda de pás gira sem parar e dá um tapa no que cair nela. Coloque-a para a bolinha voar até a cesta.',
+    dica: 'A roda de pás gira sem parar e dá um tapa no que cair nela. Coloque-a para a bolinha voar até o cesto de bolinhas.',
     fixed: [{ type: 'tenis', x: 300, y: 60 }, piso(), { type: 'tijolos', x: 720, y: 482, len: 120 }, { type: 'cesta', id: 'c', x: 720, y: 440 }, { type: 'tijolos', x: 540, y: 536, len: 160, angle: 90 }],
     bin: { roda: 1 }, goals: [{ type: 'cesta', id: 'c', kind: 'tenis' }],
     sol: [{"type": "roda", "x": 341, "y": 342}],
@@ -880,28 +905,28 @@ kbd{font:700 13px 'Comic Neue',sans-serif;background:#fff;border:2px solid var(-
   },
   {
     nome: 'Ovo voador', nivel: 'G', ovoInteiro: true,
-    dica: 'Lance o ovo com a catapulta por cima do muro. Ele só aguenta cair dentro da cesta!',
+    dica: 'Lance o ovo com a catapulta por cima do muro. Ele só aguenta cair dentro do ninho!',
     fixed: [{ type: 'ovo', x: 162, y: 566 }, { type: 'bigorna', x: 335, y: 120 }, piso(), { type: 'tijolos', x: 600, y: 516, len: 200, angle: 90 }, { type: 'cesta', id: 'c', x: 895, y: 584 }],
     bin: { alavanca: 1 }, goals: [{ type: 'cesta', id: 'c', kind: 'ovo' }],
     sol: [{ type: 'alavanca', x: 300, y: 570, angle: -12, flip: true }],
   },
   {
     nome: 'Corta, cai, acerta', nivel: 'G',
-    dica: 'Corte a corda do pêndulo: a bola de ferro cai na gangorra e a bolinha de tênis voa até o alvo.',
+    dica: 'Corte a corda do pêndulo: a bola de ferro cai na gangorra e a bolinha de tênis voa até a raquete.',
     fixed: [{ type: 'pendulo', x: 300, y: 150, angle: 80 }, piso(), { type: 'tenis', x: 485, y: 545 }, { type: 'alvo', id: 'a', x: 710, y: 320 }],
     bin: { tesoura: 1, gangorra: 1 }, goals: [{ type: 'alvo', id: 'a', kind: 'tenis' }],
     sol: [{ type: 'tesoura', x: 280, y: 300, angle: -30 }, { type: 'gangorra', x: 560, y: 576, angle: -6 }],
   },
   {
     nome: 'Liga tudo', nivel: 'G',
-    dica: 'O botão liga a esteira lá em cima. A bolinha cai da esteira; uma mola pode mandá-la ao gol.',
-    fixed: [...inicio, piso(), { type: 'botao', x: 720, y: 607 }, { type: 'esteira', x: 420, y: 200, botao: true }, { type: 'tenis', x: 340, y: 181 }, { type: 'tijolos', x: 860, y: 360, len: 200 }, { type: 'gol', id: 'g', x: 880, y: 303 }],
-    bin: { rampa_longa: 1, mola: 1 }, goals: [{ type: 'gol', id: 'g', kind: 'tenis' }],
-    sol: [{"type": "rampa_longa", "x": 398, "y": 371, "angle": 33}, {"type": "mola", "x": 482, "y": 559, "angle": 42}],
+    dica: 'O botão liga a esteira lá em cima. A bola de futebol cai da esteira; uma mola pode mandá-la ao gol.',
+    fixed: [...inicio, piso(), { type: 'botao', x: 720, y: 607 }, { type: 'esteira', x: 420, y: 200, botao: true }, { type: 'futebol', x: 340, y: 173 }, { type: 'tijolos', x: 860, y: 360, len: 200 }, { type: 'gol', id: 'g', x: 880, y: 303 }],
+    bin: { rampa_longa: 1, mola: 1 }, goals: [{ type: 'gol', id: 'g', kind: 'futebol' }],
+    sol: [{"type": "rampa_longa", "x": 267, "y": 412, "angle": 55}, {"type": "mola", "x": 633, "y": 329, "angle": 68}],
   },
   {
     nome: 'Foguete no portal', nivel: 'G',
-    dica: 'O foguete só acende com o botão, e o teto está no caminho. Use os portais para levá-lo até o alvo.',
+    dica: 'O foguete só acende com o botão, e o teto está no caminho. Use os portais para levá-lo até a Lua.',
     fixed: [...inicio, piso(), { type: 'botao', x: 720, y: 607 }, { type: 'foguete', x: 560, y: 593, botao: true }, { type: 'tijolos', x: 560, y: 400, len: 160 }, { type: 'tijolos', x: 760, y: 300, len: 600, angle: 90 }, { type: 'alvo', id: 'a', x: 880, y: 200 }],
     bin: { rampa_longa: 1, portal: 2 }, goals: [{ type: 'alvo', id: 'a', kind: 'foguete' }],
     sol: [{ type: 'rampa_longa', x: 434, y: 305, angle: 12 }, { type: 'portal', x: 560, y: 470, angle: 0 }, { type: 'portal', x: 896, y: 407, angle: -90 }],
@@ -915,21 +940,21 @@ kbd{font:700 13px 'Comic Neue',sans-serif;background:#fff;border:2px solid var(-
   },
   {
     nome: 'Dupla cesta', nivel: 'G',
-    dica: 'Duas bolas, duas cestas, um muro no meio. A de tênis vai para a direita e a de basquete para a esquerda.',
+    dica: 'Duas bolas, dois alvos, um muro no meio. A de tênis vai para o cesto à direita e a de basquete para a cesta à esquerda.',
     fixed: [{ type: 'tenis', x: 150, y: 60 }, { type: 'basquete', x: 810, y: 60 }, piso(), { type: 'cesta', id: 'c1', x: 720, y: 584 }, { type: 'cesta', id: 'c2', x: 240, y: 584 }, { type: 'tijolos', x: 480, y: 536, len: 160, angle: 90 }],
     bin: { rampa_longa: 2, cama: 1 }, goals: [{ type: 'cesta', id: 'c1', kind: 'tenis' }, { type: 'cesta', id: 'c2', kind: 'basquete' }],
     sol: [{"type": "rampa_longa", "x": 196, "y": 253, "angle": 11}, {"type": "rampa_longa", "x": 743, "y": 213, "angle": -25}],
   },
   {
     nome: 'Atalho magnético', nivel: 'G',
-    dica: 'Um muro enorme no caminho. Portais e um ímã levam a bola de ferro até a cesta.',
+    dica: 'Um muro enorme no caminho. Portais e um ímã levam a bola de ferro até a caçamba.',
     fixed: [{ type: 'ferro', x: 140, y: 100 }, { type: 'rampa_longa', x: 240, y: 230, angle: 25 }, piso(), { type: 'tijolos', x: 530, y: 358, len: 520, angle: 90 }, { type: 'tijolos', x: 800, y: 560, len: 160 }, { type: 'cesta', id: 'c', x: 800, y: 518 }],
     bin: { portal: 2, ima: 1 }, goals: [{ type: 'cesta', id: 'c', kind: 'ferro' }],
     sol: [{ type: 'portal', x: 440, y: 360, angle: 0 }, { type: 'portal', x: 613, y: 312, angle: 14 }, { type: 'ima', x: 741, y: 436, angle: 0 }],
   },
   {
     nome: 'A Máquina Maluca', nivel: 'G',
-    dica: 'A grande final! Dominós, botão, ventilador, balão e esteira. Acenda a luz, estoure o balão e ponha a bolinha na cesta.',
+    dica: 'A grande final! Dominós, botão, ventilador, balão e esteira. Acenda a luz, estoure o balão e ponha a bolinha no cesto.',
     fixed: [{ type: 'boliche', x: 90, y: 60 }, piso(), { type: 'tijolos', x: 480, y: 400, len: 360 }, ...[0, 1, 2, 3, 4, 5, 6].map(i => ({ type: 'domino', x: 360 + i * 32, y: 364 })), { type: 'botao', x: 595, y: 378 },
       { type: 'ventilador', x: 180, y: 125, botao: true }, { type: 'balao', id: 'b', x: 300, y: 300 }, { type: 'tijolos', x: 480, y: 70, len: 640 }, { type: 'esteira', x: 780, y: 250, botao: true }, { type: 'tenis', x: 700, y: 231 }, { type: 'cesta', id: 'c', x: 720, y: 584 }, { type: 'lampada', x: 900, y: 420 }],
     bin: { rampa_longa: 1, alfinete: 1, rampa: 1 }, goals: [{ type: 'acender' }, { type: 'estourar', ids: ['b'] }, { type: 'cesta', id: 'c', kind: 'tenis' }],
@@ -1240,6 +1265,8 @@ function sfx(type, v) {
     const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(type === 'mola' ? 180 : 600, t); o.frequency.exponentialRampToValueAtTime(type === 'mola' ? 700 : 300, t + 0.2); env(g, t, 0.003, 0.3, 0.25); o.connect(g).connect(out); o.start(t); o.stop(t + 0.3);
   } else if (type === 'ovo') {
     const n = noise(0.2), f = AC.createBiquadFilter(), g = AC.createGain(); f.type = 'bandpass'; f.frequency.value = 1800; env(g, t, 0.001, 0.6, 0.15); n.connect(f).connect(g).connect(out); n.start(t);
+  } else if (type === 'strike') {
+    for (let i = 0; i < 7; i++) { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle'; o.frequency.value = 300 + Math.random() * 500; env(g, t + i * 0.03, 0.001, 0.2, 0.12); o.connect(g).connect(out); o.start(t + i * 0.03); o.stop(t + i * 0.03 + 0.2); }
   } else if (type === 'vitoria') {
     [523, 659, 784, 1047].forEach((fq, i) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'square'; o.frequency.value = fq; env(g, t + i * 0.11, 0.005, 0.07, 0.2); o.connect(g).connect(out); o.start(t + i * 0.11); o.stop(t + i * 0.11 + 0.3); });
   }
@@ -1256,7 +1283,7 @@ $('bSol').addEventListener('click', () => {
 });
 
 // ---------- desenho: estilo tira de quadrinho (nanquim, retícula, papel) ----------
-const DYN = new Set(['boliche', 'basquete', 'tenis', 'praia', 'gude', 'ferro', 'barril', 'balao', 'caixa', 'domino', 'canhao_bala', 'ovo', 'pena', 'tabua', 'balde', 'dinamite', 'foguete', 'bigorna', 'elevador']);
+const DYN = new Set(['boliche', 'basquete', 'tenis', 'praia', 'gude', 'ferro', 'barril', 'balao', 'caixa', 'domino', 'canhao_bala', 'ovo', 'pena', 'tabua', 'balde', 'dinamite', 'foguete', 'bigorna', 'elevador', 'futebol', 'pino']);
 const ANIM = new Set(['ventilador', 'esteira', 'sino', 'alvo', 'estrela', 'lampada', 'botao', 'portal', 'ima', 'aspirador', 'mola', 'bumper', 'tesoura', 'canhao', 'gangorra_base', 'alavanca_base', 'gancho']);
 const INK = '#1e1b18';
 const COL = { red: '#e23b2e', yel: '#f6c330', blue: '#2d6cdf', green: '#38a35a', orange: '#f08325', wood: '#d6995a', woodD: '#9c6230', steel: '#bfc8d2', steelD: '#7d8894', cream: '#fff4d6', pink: '#ff8fa3', sky: '#9fd3f2' };
@@ -1314,6 +1341,11 @@ function drawBody(g, b, t, icon, S) {
       g.fillStyle = HT; g.beginPath(); g.arc(8, 8, 24, 0, 7); g.fill(); g.restore();
       g.beginPath(); g.arc(0, 0, 6, 0, 7); fill(g, '#fff'); ink(g, 1.6); g.beginPath(); g.arc(0, 0, 26, 0, 7); ink(g); shine(g, 0, 0, 19); break;
     }
+    case 'futebol': { ball(g, 17, '#fff'); const pent = (cx, cy, r, rot) => { g.beginPath(); for (let i = 0; i < 5; i++) { const an = rot + i * Math.PI * 2 / 5; g.lineTo(cx + Math.cos(an) * r, cy + Math.sin(an) * r); } g.closePath(); fill(g, INK); };
+      g.save(); g.beginPath(); g.arc(0, 0, 17, 0, 7); g.clip(); pent(0, 0, 6, -Math.PI / 2); for (let i = 0; i < 5; i++) { const an = -Math.PI / 2 + i * Math.PI * 2 / 5; pent(Math.cos(an) * 15, Math.sin(an) * 15, 5.5, an + Math.PI); }
+      g.beginPath(); for (let i = 0; i < 5; i++) { const an = -Math.PI / 2 + i * Math.PI * 2 / 5; g.moveTo(Math.cos(an) * 6, Math.sin(an) * 6); g.lineTo(Math.cos(an) * 11, Math.sin(an) * 11); } ink(g, 1.2); g.restore(); g.beginPath(); g.arc(0, 0, 17, 0, 7); ink(g); shine(g, 0, 0, 12); break; }
+    case 'pino': { const pp = () => { g.beginPath(); g.moveTo(0, -20); g.bezierCurveTo(6, -20, 6, -10, 3.2, -6); g.bezierCurveTo(2.6, -3, 8, 2, 7.5, 9); g.bezierCurveTo(7.2, 15, 5, 18, 4.5, 20); g.lineTo(-4.5, 20); g.bezierCurveTo(-5, 18, -7.2, 15, -7.5, 9); g.bezierCurveTo(-8, 2, -2.6, -3, -3.2, -6); g.bezierCurveTo(-6, -10, -6, -20, 0, -20); g.closePath(); };
+      pp(); fill(g, '#fffdf6'); g.save(); pp(); g.clip(); g.fillStyle = COL.red; g.fillRect(-8, -7.5, 16, 2.4); g.fillRect(-8, -4, 16, 2.4); g.fillStyle = HT; g.fillRect(2, -22, 8, 44); g.restore(); pp(); ink(g, 1.8); break; }
     case 'gude': ball(g, 7, '#7fd3e6'); g.beginPath(); g.moveTo(-4, 3); g.quadraticCurveTo(0, -5, 4, 2); g.strokeStyle = COL.blue; g.lineWidth = 1.5; g.stroke(); shine(g, 0, 0, 4.5); break;
     case 'ferro': case 'canhao_bala': ball(g, m.r || 15, '#5d646e'); shine(g, 0, 0, (m.r || 15) * .7); break;
     case 'barril': ball(g, 22, COL.wood); g.beginPath(); g.arc(0, 0, 16, 0, 7); ink(g, 1.4); g.beginPath(); g.arc(0, 0, 9, 0, 7); g.strokeStyle = COL.woodD; g.lineWidth = 1.3; g.stroke(); g.beginPath(); g.arc(0, 0, 22, 0, 7); g.lineWidth = 4; g.strokeStyle = '#6d747d'; g.stroke(); g.beginPath(); g.arc(0, 0, 22, 0, 7); ink(g); g.beginPath(); g.moveTo(-3, -3); g.lineTo(3, 3); ink(g, 1.4); break;
@@ -1362,6 +1394,13 @@ function drawBody(g, b, t, icon, S) {
       const bp = () => { g.beginPath(); g.moveTo(-5, 2); g.quadraticCurveTo(-8, 4, -9, 18); g.quadraticCurveTo(-11, 30, -17, 33); g.quadraticCurveTo(-18, 35, -15, 35); g.lineTo(15, 35); g.quadraticCurveTo(18, 35, 17, 33); g.quadraticCurveTo(11, 30, 9, 18); g.quadraticCurveTo(8, 4, 5, 2); g.closePath(); };
       bp(); fill(g, COL.yel); g.save(); bp(); g.clip(); g.fillStyle = HT; g.fillRect(2, 0, 20, 40); g.restore(); bp(); ink(g); g.beginPath(); g.arc(0, 38, 4, 0, 7); fill(g, '#8e5f08'); ink(g, 1.6); g.beginPath(); g.moveTo(-5, 10); g.lineTo(-6, 26); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); break; }
     case 'alvo': { const p = m.ring != null && t && t - m.ring < 12 ? 1 + (12 - (t - m.ring)) * .015 : 1; g.scale(p, p);
+      if (m.bola === 'tenis') { // raquete de tênis
+        g.save(); g.rotate(-0.5); rr(g, -4, 22, 8, 30, 3); fill(g, COL.red); ink(g, 2); g.beginPath(); g.moveTo(-4, 24); g.lineTo(0, 16); g.lineTo(4, 24); ink(g, 2.2);
+        g.beginPath(); g.ellipse(0, -4, 20, 25, 0, 0, 7); fill(g, '#fff8e8'); g.save(); g.clip(); g.strokeStyle = 'rgba(30,27,24,.55)'; g.lineWidth = 1; g.beginPath(); for (let i = -20; i <= 20; i += 5) { g.moveTo(i, -30); g.lineTo(i, 22); } for (let i = -28; i <= 22; i += 5) { g.moveTo(-22, i); g.lineTo(22, i); } g.stroke(); g.fillStyle = HT; g.fillRect(6, -30, 20, 56); g.restore();
+        g.beginPath(); g.ellipse(0, -4, 20, 25, 0, 0, 7); g.lineWidth = 6; g.strokeStyle = INK; g.stroke(); g.lineWidth = 3.4; g.strokeStyle = COL.blue; g.stroke(); g.restore(); break; }
+      if (m.bola === 'foguete') { // a Lua
+        g.beginPath(); g.arc(0, 0, 26, 0, 7); fill(g, '#efe6c8'); shadeC(g, 26, '#efe6c8'); for (const [cx2, cy2, r] of [[-8, -9, 6], [9, 4, 7.5], [-6, 12, 4], [12, -12, 3.5], [-15, 3, 3]]) { g.beginPath(); g.arc(cx2, cy2, r, 0, 7); fill(g, '#d3c69b'); ink(g, 1.2); }
+        g.beginPath(); g.arc(0, 0, 26, 0, 7); ink(g, 2.6); break; }
       for (const [r, c] of [[26, COL.red], [19, '#fff'], [12, COL.red], [5, '#fff']]) { g.beginPath(); g.arc(0, 0, r, 0, 7); fill(g, c); ink(g, r === 26 ? 2.6 : 1.4); } g.save(); g.beginPath(); g.arc(0, 0, 26, 0, 7); g.clip(); g.fillStyle = HT; g.beginPath(); g.arc(12, 12, 24, 0, 7); g.fill(); g.restore(); break; }
     case 'estrela': { if (t) g.rotate(Math.sin(t * .05) * .25); const bob = icon ? 0 : Math.sin((t || performance.now() / 16) * .08) * 2; g.translate(0, bob); star(g, 17, 7.5, 5); fill(g, COL.yel); g.save(); star(g, 17, 7.5, 5); g.clip(); g.fillStyle = HT; g.fillRect(0, 0, 20, 20); g.restore(); star(g, 17, 7.5, 5); ink(g, 2.2); g.beginPath(); g.arc(-4, -4, 2, 0, 7); fill(g, '#fff'); break; }
     case 'lampada': { const on = S && S.st.power;
@@ -1412,12 +1451,42 @@ function drawBody(g, b, t, icon, S) {
     case 'roda': for (let i = 0; i < 4; i++) { g.save(); g.rotate(i * Math.PI / 2); rr(g, 5, -5, 56, 10, 2); fill(g, COL.wood); shadeR(g, 5, -5, 56, 10, COL.wood, .4); rr(g, 5, -5, 56, 10, 2); ink(g, 2); rr(g, 46, -8, 14, 16, 2); fill(g, COL.woodD); ink(g, 1.6); g.restore(); }
       g.beginPath(); g.arc(0, 0, 10, 0, 7); fill(g, COL.steel); ink(g, 2); g.beginPath(); g.arc(0, 0, 3, 0, 7); fill(g, INK); break;
     case 'elevador': rr(g, -55, -7, 110, 14, 2); fill(g, COL.yel); g.save(); rr(g, -55, -7, 110, 14, 2); g.clip(); g.fillStyle = INK; for (let i = -70; i < 60; i += 16) { g.beginPath(); g.moveTo(i, 7); g.lineTo(i + 8, 7); g.lineTo(i + 16, -7); g.lineTo(i + 8, -7); g.fill(); } g.restore(); rr(g, -55, -7, 110, 14, 2); ink(g, 2.2); break;
-    case 'cesta': g.beginPath(); g.moveTo(-40, -30); g.lineTo(-32, -30); g.lineTo(-32, 22); g.lineTo(32, 22); g.lineTo(32, -30); g.lineTo(40, -30); g.lineTo(40, 30); g.lineTo(-40, 30); g.closePath(); fill(g, '#c78a43'); g.save(); g.clip(); g.strokeStyle = '#8a5a22'; g.lineWidth = 1.2; g.beginPath(); for (let yy = -30; yy < 32; yy += 6) { g.moveTo(-42, yy); g.lineTo(42, yy + 4); } g.stroke(); g.fillStyle = HT; g.fillRect(20, -32, 22, 64); g.restore();
-      g.beginPath(); g.moveTo(-40, -30); g.lineTo(-32, -30); g.lineTo(-32, 22); g.lineTo(32, 22); g.lineTo(32, -30); g.lineTo(40, -30); g.lineTo(40, 30); g.lineTo(-40, 30); g.closePath(); ink(g); break;
+    case 'cesta': drawCesta(g, m.bola, t); break;
     case 'gol': { const d = m.dir; g.scale(d, 1); g.save(); g.beginPath(); g.rect(-42, -40, 82, 85); g.clip(); g.strokeStyle = 'rgba(30,27,24,.35)'; g.lineWidth = 1; g.beginPath(); for (let i = -40; i < 45; i += 8) { g.moveTo(-42, i); g.lineTo(40, i); } for (let i = -42; i < 42; i += 8) { g.moveTo(i, -40); g.lineTo(i, 45); } g.stroke(); g.restore();
       rr(g, -42, -45, 87, 7, 3); fill(g, '#fff'); ink(g, 2.2); rr(g, 38, -45, 7, 90, 3); fill(g, '#fff'); ink(g, 2.2); g.beginPath(); g.moveTo(-40, -42); g.lineTo(-40, 45); ink(g, 1.4); break; }
   }
   g.restore();
+}
+// a cesta muda de cara conforme a bola: aro de basquete, cesto de bolinhas, ninho, caçamba, piscina
+function drawCesta(g, bola, t) {
+  const U = () => { g.beginPath(); g.moveTo(-40, -30); g.lineTo(-32, -30); g.lineTo(-32, 22); g.lineTo(32, 22); g.lineTo(32, -30); g.lineTo(40, -30); g.lineTo(40, 30); g.lineTo(-40, 30); g.closePath(); };
+  if (bola === 'basquete') { // aro com tabela e rede
+    rr(g, 40, -78, 8, 108, 2); fill(g, COL.steelD); ink(g, 2); rr(g, 30, -88, 14, 52, 2); fill(g, '#fff'); ink(g, 2.2); rr(g, 33, -72, 8, 16, 1); ink(g, 1.4);
+    g.save(); g.beginPath(); g.moveTo(-38, -28); g.lineTo(38, -28); g.lineTo(30, 28); g.lineTo(-30, 28); g.closePath(); g.clip();
+    g.strokeStyle = 'rgba(30,27,24,.75)'; g.lineWidth = 1.3; g.beginPath(); for (let i = -60; i < 60; i += 10) { g.moveTo(i, -30); g.lineTo(i + 34, 30); g.moveTo(i, -30); g.lineTo(i - 34, 30); } g.stroke(); g.restore();
+    g.beginPath(); g.moveTo(-36, -26); g.lineTo(-30, 28); g.lineTo(30, 28); g.lineTo(36, -26); g.strokeStyle = 'rgba(30,27,24,.6)'; g.lineWidth = 1.4; g.stroke();
+    g.beginPath(); g.ellipse(0, -29, 40, 6, 0, 0, 7); g.lineWidth = 7; g.strokeStyle = INK; g.stroke(); g.lineWidth = 4; g.strokeStyle = COL.orange; g.stroke(); return; }
+  if (bola === 'ovo') { // ninho de gravetos
+    const N = () => { g.beginPath(); g.moveTo(-46, -8); g.quadraticCurveTo(-48, 34, 0, 34); g.quadraticCurveTo(48, 34, 46, -8); g.quadraticCurveTo(0, 4, -46, -8); g.closePath(); };
+    g.beginPath(); g.ellipse(0, -8, 44, 10, 0, 0, 7); fill(g, '#5a3410');
+    N(); fill(g, '#c08544'); g.save(); N(); g.clip(); g.strokeStyle = '#7a4a1a'; g.lineWidth = 1.7; g.beginPath(); for (let i = 0; i < 26; i++) { const y0 = -8 + (i * 37 % 44), x0 = -52 + (i * 53 % 96); g.moveTo(x0, y0); g.quadraticCurveTo(x0 + 14, y0 + 6 - (i % 3) * 4, x0 + 30, y0 - 3); } g.stroke(); g.fillStyle = HT; g.fillRect(16, -10, 34, 46); g.restore(); N(); ink(g);
+    g.strokeStyle = INK; g.lineWidth = 2; g.beginPath(); g.moveTo(-50, -12); g.lineTo(-34, -4); g.moveTo(50, -13); g.lineTo(33, -3); g.moveTo(-42, 0); g.lineTo(-26, -9); g.moveTo(42, 0); g.lineTo(26, -10); g.moveTo(-10, -2); g.lineTo(8, -5); g.stroke(); return; }
+  if (bola === 'ferro') { // caçamba de mina
+    U(); fill(g, '#8b939c'); g.save(); U(); g.clip(); g.fillStyle = HT; g.fillRect(18, -32, 24, 64); g.restore(); U(); ink(g);
+    g.fillStyle = INK; for (const [rx, ry] of [[-36, -22], [-36, 0], [36, -22], [36, 0], [-24, 26], [0, 26], [24, 26]]) { g.beginPath(); g.arc(rx, ry, 1.8, 0, 7); g.fill(); }
+    rr(g, -44, -34, 12, 6, 2); fill(g, COL.steelD); ink(g, 1.8); rr(g, 32, -34, 12, 6, 2); fill(g, COL.steelD); ink(g, 1.8);
+    for (const wx of [-22, 22]) { g.beginPath(); g.arc(wx, 25, 5.5, 0, 7); fill(g, '#3d4249'); ink(g, 1.8); g.beginPath(); g.arc(wx, 25, 2, 0, 7); fill(g, COL.steel); } return; }
+  if (bola === 'praia') { // piscina inflável
+    g.fillStyle = 'rgba(80,170,240,.55)'; g.fillRect(-32, -6, 64, 28); g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); for (let i = -28; i < 28; i += 14) { g.moveTo(i, -2); g.quadraticCurveTo(i + 3.5, -5, i + 7, -2); } g.stroke();
+    for (const s of [-1, 1]) { rr(g, s * 36 - 6, -30, 12, 60, 6); fill(g, s < 0 ? COL.blue : COL.blue); shadeR(g, s * 36 - 6, -30, 12, 60, COL.blue, .4); rr(g, s * 36 - 6, -30, 12, 60, 6); ink(g, 2); g.fillStyle = '#fff'; g.fillRect(s * 36 - 5, -12, 10, 5); g.fillRect(s * 36 - 5, 6, 10, 5); }
+    rr(g, -40, 22, 80, 10, 5); fill(g, COL.yel); ink(g, 2); return; }
+  if (bola === 'tenis') { // cesto de bolinhas de arame
+    g.save(); U(); g.clip(); g.strokeStyle = 'rgba(30,27,24,.7)'; g.lineWidth = 1.2; g.beginPath(); for (let i = -40; i <= 40; i += 8) { g.moveTo(i, -32); g.lineTo(i, 32); } for (let i = -30; i <= 30; i += 8) { g.moveTo(-42, i); g.lineTo(42, i); } g.stroke(); g.restore();
+    g.beginPath(); g.moveTo(-36, -30); g.lineTo(-36, 26); g.lineTo(36, 26); g.lineTo(36, -30); g.lineWidth = 7; g.strokeStyle = INK; g.stroke(); g.lineWidth = 3.6; g.strokeStyle = COL.green; g.stroke();
+    for (const [bx, by] of [[-22, 15], [-8, 16], [10, 15], [-15, 4]]) { g.beginPath(); g.arc(bx, by, 6, 0, 7); fill(g, '#d8ec3a'); ink(g, 1.4); }
+    g.beginPath(); g.moveTo(-36, -30); g.quadraticCurveTo(0, -60, 36, -30); g.lineWidth = 4; g.strokeStyle = INK; g.stroke(); g.lineWidth = 2; g.strokeStyle = COL.steel; g.stroke(); return; }
+  // cesta de vime (padrão)
+  U(); fill(g, '#c78a43'); g.save(); g.clip(); g.strokeStyle = '#8a5a22'; g.lineWidth = 1.2; g.beginPath(); for (let yy = -30; yy < 32; yy += 6) { g.moveTo(-42, yy); g.lineTo(42, yy + 4); } g.stroke(); g.fillStyle = HT; g.fillRect(20, -32, 22, 64); g.restore(); U(); ink(g);
 }
 function shadowOf(g, b) {
   const parts = b.parts.length > 1 ? b.parts.slice(1) : [b];
@@ -1486,6 +1555,7 @@ function goalMarks(g, s, t) {
   (level.goals || []).forEach((gl, i) => {
     if (s.st.goals[i]) return;
     if (gl.type === 'cesta' || gl.type === 'gol') { const p = s.all.find(q => q.id === gl.id); mark(p.x, p.y, 42); }
+    if (gl.type === 'pinos') { const p = s.all.find(q => q.id === gl.id); mark(p.x, p.y, 54); }
     if (gl.type === 'sino' || gl.type === 'alvo') { const p = s.all.find(q => q.id === gl.id); mark(p.x, p.y, 30); }
     if (gl.type === 'estourar') bodies.filter(b => s.metaOf(b).kind === 'balao' && s.metaOf(b).fixed && (!gl.ids || gl.ids.includes(s.metaOf(b).id))).forEach(b => mark(b.position.x, b.position.y, 26));
     if (gl.type === 'derrubar') { const d = bodies.filter(b => s.metaOf(b).kind === 'domino' && s.metaOf(b).fixed); if (d.length) mark(d[0].position.x, d[0].position.y, 28); }
@@ -1495,10 +1565,10 @@ function goalMarks(g, s, t) {
 }
 let fxList = [];
 const CONF = [COL.yel, COL.red, COL.blue, COL.green, '#fff', COL.orange];
-const ONO = { pop: 'PLOFT!', boom: 'KABUM!', vidro: 'CRASH!', sino: 'DING!', alvo: 'TOC!', canhao: 'BUM!', ovo: 'CREC!', clique: 'CLIC!', corte: 'TCHAC!', foguete: 'FSSSH!', estrela: 'PLIM!', portal: 'ZUUM!', mola: 'BOING!', bumper: 'PÓIN!' };
+const ONO = { pop: 'PLOFT!', boom: 'KABUM!', vidro: 'CRASH!', sino: 'DING!', alvo: 'TOC!', canhao: 'BUM!', ovo: 'CREC!', clique: 'CLIC!', corte: 'TCHAC!', foguete: 'FSSSH!', estrela: 'PLIM!', portal: 'ZUUM!', mola: 'BOING!', bumper: 'PÓIN!', strike: 'STRIKE!' };
 let lastOno = 0;
 function spawn(type, x, y, v) {
-  if (ONO[type] && (type !== 'mola' && type !== 'bumper' || performance.now() - lastOno > 400)) { fxList.push({ k: 'ono', txt: ONO[type], x, y: y - 30, life: 46, age: 0, rot: (Math.random() - .5) * .4, c: type === 'boom' || type === 'canhao' ? COL.red : type === 'estrela' || type === 'sino' ? COL.yel : '#fff' }); lastOno = performance.now(); }
+  if (ONO[type] && (type !== 'mola' && type !== 'bumper' || performance.now() - lastOno > 400)) { fxList.push({ k: 'ono', txt: ONO[type], x, y: y - 30, life: 46, age: 0, rot: (Math.random() - .5) * .4, c: type === 'boom' || type === 'canhao' ? COL.red : type === 'estrela' || type === 'sino' || type === 'strike' ? COL.yel : '#fff' }); lastOno = performance.now(); }
   if (type === 'toc') { const n = Math.round(2 + v * 3); for (let i = 0; i < n; i++) fxList.push({ k: 'po', x, y, vx: (Math.random() - .5) * 3, vy: -Math.random() * 2, life: 22 + Math.random() * 10, age: 0, r: 3 + Math.random() * 3 }); }
   if (type === 'pop' || type === 'vidro' || type === 'ovo') for (let i = 0; i < 12; i++) { const an = i / 12 * Math.PI * 2; fxList.push({ k: 'caco', x, y, vx: Math.cos(an) * (3 + Math.random() * 3), vy: Math.sin(an) * (3 + Math.random() * 3) - 1, rot: Math.random() * 6, life: 30, age: 0, c: type === 'pop' ? COL.red : type === 'ovo' ? '#fff' : '#bfe8f6' }); }
   if (type === 'boom' || type === 'canhao') for (let i = 0; i < 12; i++) fxList.push({ k: 'fumaca', x, y, vx: (Math.random() - .5) * 3, vy: -Math.random() * 1.6, life: 50 + Math.random() * 20, age: 0, r: 8 + Math.random() * 8 });

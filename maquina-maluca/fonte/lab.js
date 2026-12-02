@@ -25,6 +25,7 @@ function evaluate(L, placed, steps = 900) {
       else if (g.type === 'acender') { for (const s of bs.filter(b => K(b) === 'botao')) near(s.position.x, s.position.y); }
       else if (g.type === 'quebrar') { const gl = bs.filter(b => K(b) === 'vidro'); d = gl.length * 100; let m = Infinity; for (const s of gl) for (const b of dyn) m = Math.min(m, Math.hypot(b.position.x - s.position.x, b.position.y - s.position.y)); if (gl.length) d += Math.min(m, 600); }
       else if (g.type === 'estourar') { const pins = bs.filter(b => K(b) === 'alfinete' || K(b) === 'canhao_bala'); for (const b of dyn) if (K(b) === 'balao') for (const p of pins) d = Math.min(d, Math.hypot(b.position.x - p.position.x, b.position.y - p.position.y)); }
+      else if (g.type === 'pinos') { const c = pos(g.id); const up = dyn.filter(b => K(b) === 'pino' && Math.abs(Math.sin(b.angle)) < 0.5); d = up.length * 40; let m = Infinity; for (const b of dyn) if (K(b) !== 'pino') m = Math.min(m, Math.hypot(b.position.x - c.x, b.position.y - c.y)); if (up.length) d += Math.min(m, 600); }
       else if (g.type === 'derrubar') d = dyn.filter(b => K(b) === 'domino' && sim.metaOf(b).fixed && Math.abs(Math.sin(b.angle)) < 0.75).length * 60;
       mins[k] = Math.min(mins[k], d);
     });

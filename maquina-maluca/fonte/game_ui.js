@@ -289,6 +289,8 @@ function sfx(type, v) {
     const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(type === 'mola' ? 180 : 600, t); o.frequency.exponentialRampToValueAtTime(type === 'mola' ? 700 : 300, t + 0.2); env(g, t, 0.003, 0.3, 0.25); o.connect(g).connect(out); o.start(t); o.stop(t + 0.3);
   } else if (type === 'ovo') {
     const n = noise(0.2), f = AC.createBiquadFilter(), g = AC.createGain(); f.type = 'bandpass'; f.frequency.value = 1800; env(g, t, 0.001, 0.6, 0.15); n.connect(f).connect(g).connect(out); n.start(t);
+  } else if (type === 'strike') {
+    for (let i = 0; i < 7; i++) { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle'; o.frequency.value = 300 + Math.random() * 500; env(g, t + i * 0.03, 0.001, 0.2, 0.12); o.connect(g).connect(out); o.start(t + i * 0.03); o.stop(t + i * 0.03 + 0.2); }
   } else if (type === 'vitoria') {
     [523, 659, 784, 1047].forEach((fq, i) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'square'; o.frequency.value = fq; env(g, t + i * 0.11, 0.005, 0.07, 0.2); o.connect(g).connect(out); o.start(t + i * 0.11); o.stop(t + i * 0.11 + 0.3); });
   }

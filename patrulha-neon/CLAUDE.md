@@ -45,3 +45,10 @@ Jogo de nave no estilo Space Invaders / River Raid, feito para jogar no projetor
 - Inimigos miram no jogador mais perto (`nearestPl`); raios e colisões testam os dois (`hurtWhere`).
 - Entrada: `inputFor(i)` = teclado (`KEYSET`: J1 WASD/Espaço/Shift esq./Q·B; J2 setas/Enter/Shift dir./ponto; com 1 jogador vale tudo, `KEY1`) + joystick nº i (`getPads()`); `want[i]` guarda esquiva/bomba. No menu, apertar no joystick 2 começa o modo 2 jogadores.
 - Setor 3D: J1 pilota (câmera), J2 é o artilheiro com mira própria rosa (`V3.aim2`) e tiros que vão até o ponto sob a mira; bomba do J2 também vale.
+
+## Ajustes de tela (02/12/2026)
+
+- HUD: "ONDA n" fica embaixo do recorde, no canto esquerdo (antes no alto, no centro, cruzava com a formação). No 3D, "SETOR 3D" também à esquerda.
+- Faixas grandes (nome da nave-mãe, SETOR 3D, GUARDIÃO) encolhem para caber na largura (`fitSize`).
+- Barra de vida da nave-mãe: em tela estreita (W < 900) ocupa a largura toda abaixo do placar; nome embaixo, à direita. Naves-mãe encolhem em tela estreita (`sc` em `spawnBoss`).
+- Cruzador redesenhado (`SH.boss`): casco com asas, ponte de comando, núcleo, placas, 3 motores com chamas, pods e canhões (as rajadas saem dos canos, ±0,73·r), luzes de navegação piscando nas pontas das asas.

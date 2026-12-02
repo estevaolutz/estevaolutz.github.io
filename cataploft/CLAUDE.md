@@ -26,5 +26,7 @@ Duelo de catapultas, inspirado de longe no Worms, publicado em https://estevaolu
 - Tela cheia (02/12/2026): botão ⛶ / tecla F (`toggleFull`, Fullscreen API com prefixo webkit para o iPad). No iPhone a API não existe: o botão explica Compartilhar → Adicionar à Tela de Início; `manifest.json` (display fullscreen, paisagem) + metas apple-mobile-web-app fazem o jogo abrir sem as barras; ícones `icon-192.png`/`icon-512.png` desenhados com `drawCat`. Instalado (standalone), o botão some.
 - Celular (02/12/2026): em tela baixa (altura < 520) `TOPBAR`/`BOTBAR` encolhem (40/50), a câmera aproxima mais (34×15 células) e o CSS compacta placar, ícones, munições e esconde o texto da barra de baixo. Celular em pé mostra o aviso `#ovRot` ("Gire o celular"). Em celular, "Começar" pede tela cheia e trava deitado (`phoneGoFull` + `screen.orientation.lock`, funciona no Android; no iPhone fica o aviso).
 - Mira (02/12/2026): `beginTurn` zera `P.aim` (50°/130°, 62%) a cada vez — a mira de um tiro não passa para o seguinte. O rastro fantasma do último tiro continua.
+- Zoom: toda partida/desafio começa com a visão geral ligada (`S.overview = true` em `resetRound`, botão 🔍).
+- `chalStart` esconde todas as telas (menu, fim, desafios) — antes "Tentar de novo" deixava a tela de fim por cima.
 - Botão Voltar: `/lib/voltar.js` com `data-voltar="embaixo"` (o canto de cima à esquerda é o placar).
 - Depois de qualquer mudança: commit e push no `main` (GitHub Pages).

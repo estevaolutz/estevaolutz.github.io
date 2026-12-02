@@ -5,6 +5,7 @@ Jogo infantil (5 anos) para iPad e computador, publicado em https://estevaolutz.
 - Arquivo único: `index.html` (HTML + CSS + JS, sem bibliotecas). Desenho todo em canvas; sons sintetizados com Web Audio; fala com speechSynthesis (pt-BR, escolha de voz no botão 🗣️).
 - Etapas (objeto `S`): `dough` (arrastar ingredientes da prateleira até o pote e girar para misturar) → `roll` (rolo) → `sauce` → `cheese` → `tops` (ingredientes de cada receita, arrastar ou tocar) → `oven` (8 s) → `eat` (mordidas).
 - Receitas em `RECIPES`; desenho dos ingredientes em `TOP`; ingredientes da massa em `DOUGH_INGS`.
+- Formatos (`SHAPES`: redonda, quadrada, unicórnio): escolhidos depois do sabor (`showShapes`). `shapePath(c,sh,s)` desenha o contorno no tamanho s (480 = pizza aberta) e `inShape` testa pontos; tudo que antes era círculo (massa, crosta, molho, queijo, ingredientes, forno, mordidas) passa por elas. Unicórnio ganha olho (`drawUnicornFace`). Falas 58–61 (formato) ainda sem gravação.
 - Todo gesto usa Pointer Events: precisa funcionar com dedo e mouse. Testar com device_scale_factor=2 (telas Retina).
 - Falas e ações: `aposFala(ms,fn)` só executa depois que todas as falas terminam (troca de etapa, botões "Pro forno"/"Fazer outra"). Enquanto uma instrução do conjunto `BLOCK` está tocando, `travado()` ignora toques (prateleira, canvas, cartões, botão grande).
 - Depois de qualquer mudança: commit e push no `main` (GitHub Pages).

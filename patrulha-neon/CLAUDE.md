@@ -10,7 +10,7 @@ Jogo de nave no estilo Space Invaders / River Raid, feito para jogar no projetor
 - Defesas: escudo (até 3 cargas), drones (bloqueiam tiros e atiram), refletor (devolve tiros), esquiva (Shift / B do controle / botão de toque; invulnerável), bomba (B ou X / X e Y do controle / toque duplo).
 - Bônus em `POW` (letra, cor, nome, peso do sorteio); `collect(k)` aplica.
 - Som: Web Audio, `sfx` + zumbido contínuo do laser (`setLaser`). Música synthwave gerada ao vivo (objeto `M`, `PROG` com modos menu 96 bpm / play 122 / boss 140, agendador com lookahead em `sched`/`playStep`: pad, arpejo com delay, baixo, bumbo, caixa, chimbal, melodia). Música (N) e efeitos (M) separados.
-- Controles: teclado, joystick (configurável, ver abaixo) e arrastar dedo/mouse (atira sozinho, só o J1). Pausa sozinho ao perder o foco.
+- Controles: teclado, joystick (configurável, ver abaixo) e arrastar dedo/mouse (atira sozinho, só o J1). Pausa sozinho ao perder o foco. Botão de pausa redondo na tela (`#pb`, canto de cima à direita, abaixo das vidas; só aparece jogando).
 - localStorage: `pn_cfg` (ajustes) e `pn_hi` (recorde).
 - Botão Voltar: `/lib/voltar.js` com `data-voltar="embaixo-direita"` (placar no canto de cima à esquerda, vidas à direita).
 - Depois de qualquer mudança: commit e push no `main` (GitHub Pages).

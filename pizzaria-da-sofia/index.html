@@ -251,12 +251,15 @@ function pickVoice(){
 }
 let talkTimer=null;
 function talk(ms){const mini=$('#chefMini');mini.classList.add('talk');clearTimeout(talkTimer);talkTimer=setTimeout(()=>mini.classList.remove('talk'),ms);}
+/* no iPad, usar a voz do aparelho muda o modo de áudio e as gravações passam a tocar mais baixo:
+   por isso, se há gravações, a voz do aparelho nunca é acionada (fala sem gravação fica só no balão) */
+let ttsUsed=false;
 function ttsSpeak(text,done){
   if(muted||!('speechSynthesis' in window)){setTimeout(done,Math.min(4000,300+text.length*55));return;}
   let fin=false;const end=()=>{if(fin)return;fin=true;done();};
   try{
     const u=new SpeechSynthesisUtterance(text);u.lang='pt-BR';const v=pickVoice();if(v)u.voice=v;u.rate=.95;u.pitch=.9;
-    u.onend=end;u.onerror=end;speechSynthesis.speak(u);
+    u.onend=end;u.onerror=end;ttsUsed=true;speechSynthesis.speak(u);
     setTimeout(end,1500+text.length*110);
   }catch(e){setTimeout(end,500);}
 }
@@ -356,12 +359,14 @@ function aposFala(ms,fn){const tk=token;const t0=performance.now();
 const MID=new Set(['farinha','agua','sal','fermento','azeite','arraste-pote','muito-bem']);
 function prioOf(keys){let p=0;for(const k of keys){const q=LOW.has(k)?0:(MID.has(k)||k.startsWith('agora-'))?1:2;if(q>p)p=q;}return p;}
 let speech=null,pending=[],speechId=0,clipSrc=null;
-function stopSpeech(){speechId++;speech=null;if(clipSrc){try{clipSrc.stop();}catch(e){}clipSrc=null;}try{speechSynthesis.cancel();}catch(e){}}
+function stopSpeech(){speechId++;speech=null;if(clipSrc){try{clipSrc.stop();}catch(e){}clipSrc=null;}if(ttsUsed)try{speechSynthesis.cancel();}catch(e){}}
 function stopClips(){stopSpeech();pending=[];}
 function speakItem(it){
   const id=++speechId;speech={prio:it.prio,id,block:it.block};setBubble(it.text);
   const done=()=>{if(id!==speechId)return;speech=null;clipSrc=null;$('#chefMini').classList.remove('talk');setTimeout(nextSpeech,120);};
-  if(!muted&&it.keys.every(k=>CLIPS[k])){
+  const comGrav=Object.keys(CLIPS).length>0;
+  if(!muted&&comGrav&&!it.keys.some(k=>CLIPS[k])){talk(0);setTimeout(done,1200+it.text.length*45);return;}
+  if(!muted&&comGrav){it={...it,keys:it.keys.filter(k=>CLIPS[k])};
     const a=audio();let i=0,total=0;it.keys.forEach(k=>total+=CLIPS[k].duration);talk(total*1000+200);
     const playOne=()=>{if(id!==speechId)return;if(i>=it.keys.length){done();return;}
       const src=a.createBufferSource();src.buffer=CLIPS[it.keys[i++]];const g=a.createGain();g.gain.value=1.4;src.connect(g);g.connect(a.destination);

@@ -312,13 +312,16 @@ const FALAS={
 };
 /* gravações: audio/NN.mp3 (se existir, toca a gravação; senão usa a voz do aparelho) */
 const CLIPS={};
-function loadClips(){
-  const a=audio();if(!a||loadClips.done)return;loadClips.done=true;
-  fetch('audio/lista.json').then(r=>r.ok?r.json():[]).then(have=>{
+/* os mp3 começam a baixar assim que a página abre; a decodificação acontece no primeiro toque */
+const RAW={};
+const rawReady=fetch('audio/lista.json').then(r=>r.ok?r.json():[]).then(have=>{
   for(const k in FALAS){const n=FALAS[k][0];if(!have.includes(n))continue;
-    fetch('audio/'+n+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer();})
-      .then(b=>new Promise((ok,no)=>a.decodeAudioData(b,ok,no))).then(buf=>{CLIPS[k]=buf;}).catch(()=>{});}
-  }).catch(()=>{});
+    RAW[k]=fetch('audio/'+n+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer();}).catch(()=>null);}
+}).catch(()=>{});
+function loadClips(){
+  const a=audio();if(!a)return Promise.resolve();if(loadClips.p)return loadClips.p;
+  loadClips.p=rawReady.then(()=>Promise.all(Object.keys(RAW).map(k=>RAW[k].then(b=>b?new Promise((ok,no)=>a.decodeAudioData(b,ok,no)):null).then(buf=>{if(buf)CLIPS[k]=buf;}).catch(()=>{}))));
+  return loadClips.p;
 }
 /* fila de falas: 2 = instrução (nunca é cortada, espera a vez), 1 = ingrediente/escolha (só guarda a última), 0 = contagem e "nham" (pode ser pulada) */
 const LOW=new Set(['n1','n2','n3','n4','n5','n6','n7','n8','n9','n10','nham','hummm','gostoso','nham-nham','delicia','mais-uma']);
@@ -1250,7 +1253,8 @@ function showMenu(){
   stopClips();token++;G.stage='menu';G.st={};hideBig();setShelf([]);parts.length=0;updateSteps();
   $('#menu').classList.add('show');
   $('#tally').textContent=pizzasFeitas?`🍕 Pizzas que a Sofia já fez: ${pizzasFeitas}`:'';
-  fala('oi');
+  const t=token;
+  Promise.race([loadClips(),new Promise(r=>setTimeout(r,4000))]).then(()=>{if(t===token&&G.stage==='menu')fala('oi');});
 }
 function startRecipe(rec){
   $('#menu').classList.remove('show');G.rec=rec;G.pz=newPizza(rec);

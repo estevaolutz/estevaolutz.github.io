@@ -7,7 +7,7 @@ Jogo infantil (5 anos) para iPad e computador, publicado em https://estevaolutz.
 - Receitas em `RECIPES`; desenho dos ingredientes em `TOP`; ingredientes da massa em `DOUGH_INGS`.
 - Todo gesto usa Pointer Events: precisa funcionar com dedo e mouse. Testar com device_scale_factor=2 (telas Retina).
 - Depois de qualquer mudança: commit e push no `main` (GitHub Pages).
-- Personagem: Chef Beppe, chef italiano (SVG em `chefSVG()`), que ajuda a Sofia; falas com toques de italiano (Ciao, Andiamo, Mamma mia, Bravissima, Perfetto).
+- Personagem: Chef Beppe, chef italiano (SVG em `chefSVG()`), que ajuda a Sofia; falas com toques de italiano (Ciao, Andiamo, Mamma mia, Bravissima, Perfetto). Vozes gravadas pelo Estevão (dez/2026), 57 falas em audio/01–57.mp3; números em italiano (34–43).
 - Falas: tabela `FALAS` (chave → número do arquivo e texto). Gravações em `audio/NN.mp3` e listadas em `audio/lista.json` (ex.: ["01","02"]). Se a gravação de uma fala não existe, o jogo usa a voz do aparelho (speechSynthesis). Para incluir gravações novas: converter para mp3 mono (ffmpeg -i in -ac 1 -ar 44100 -q:a 3, com corte de silêncio e normalização), salvar como NN.mp3 e acrescentar o número em lista.json.
 
 - Botão "Voltar" para a página principal: vem de `/lib/voltar.js` (script no <head>). Não tirar; página nova → `python3 tools/voltar.py` na raiz do repositório.

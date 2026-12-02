@@ -71,6 +71,7 @@ video{display:none}
     <label title="Opacidade da imagem da câmera">Câmera <input id="rCamA" type="range" min="0" max="1" step=".05" value="0" autocomplete="off"></label>
     <label>Modelo de pose <select id="selPose"><option value="lite">lite</option><option value="full" selected>full</option><option value="heavy">heavy</option></select></label>
     <label><input type="checkbox" id="cHands" checked> Palma das mãos</label>
+    <label title="Quantidade de partículas. Auto baixa sozinho se a imagem ficar lenta, para o reconhecimento das mãos não perder precisão">Partículas <select id="selQual"><option value="auto" selected>Auto</option><option value="0">Alta · 65 mil</option><option value="1">Média · 32 mil</option><option value="2">Baixa · 16 mil</option><option value="3">Mínima · 8 mil</option></select> <span id="vQual" style="opacity:.7"></span></label>
     <button id="bHide" title="Esconder o painel (tecla H)">✕</button>
   </div>
   <div id="somBar">
@@ -943,9 +944,23 @@ const maoUV = g => ({ x: (LIMBS[g].vx + 1) / 2, y: (LIMBS[g].vy + 1) / 2 });
    Mão direita = poço de gravidade que pulsa (explode para fora) a cada nota do baixo; mão esquerda = redemoinho que arrasta
    o enxame pela melodia. Campo de "curl noise" dá o movimento orgânico. Cores: acorde (direita) e nota (esquerda).
    Para fora (direita) = mais turbulência · para fora (esquerda) = redemoinho mais rápido · 8ª + eco = explosão maior. */
+/* ---------- QUALIDADE DAS PARTÍCULAS: Auto (baixa se a taxa de quadros cair, para o tracking não sofrer) ou fixa ----------
+   nível 0 = 65 mil · 1 = 32 mil · 2 = 16 mil · 3 = 8 mil partículas (com resolução interna menor nos níveis baixos) */
+const QUAL = {
+  modo: 'auto', nivel: 0, ema: 1 / 60, tRuim: 0, tBom: 0,
+  LV: [{ rows: 256, res: 1 }, { rows: 128, res: .85 }, { rows: 64, res: .7 }, { rows: 32, res: .6 }],
+  mede(dt) {
+    this.ema += (dt - this.ema) * .05;
+    if (this.modo !== 'auto') return;
+    if (this.ema > 1 / 38) { this.tRuim += dt; this.tBom = 0; } else if (this.ema < 1 / 55) { this.tBom += dt; this.tRuim = 0; } else { this.tRuim = 0; this.tBom = 0; }
+    if (this.tRuim > 1.2 && this.nivel < 3) { this.nivel++; this.tRuim = 0; this.ema = 1 / 45; VIS.tam(); }
+    else if (this.tBom > 6 && this.nivel > 0) { this.nivel--; this.tBom = 0; VIS.tam(); }
+  },
+  define(m) { this.modo = m; if (m !== 'auto') this.nivel = +m; this.tRuim = this.tBom = 0; VIS.tam(); try { localStorage.setItem('enxame_qualidade', m); } catch (e) {} }
+};
 const VIS = (() => {
   const c = $('gl'), gl = c.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: true });
-  if (!gl || !gl.getExtension('EXT_color_buffer_float')) { cam.msg = 'WebGL2 indisponível: sem partículas'; return { frame() {}, nota() {}, audio() {} }; }
+  if (!gl || !gl.getExtension('EXT_color_buffer_float')) { cam.msg = 'WebGL2 indisponível: sem partículas'; return { frame() {}, nota() {}, audio() {}, tam() {} }; }
   const N = 256, CNT = N * N;
   const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
   const prog = (vs, fs) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.bindAttribLocation(p, 0, 'p'); gl.linkProgram(p); const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const a = gl.getActiveUniform(p, i); u[a.name] = gl.getUniformLocation(p, a.name); } return { p, u }; };
@@ -972,12 +987,12 @@ void main(){
   oP = vec4(p, life); oV = vec4(v, 1.);
 }`);
   const DRAW = prog(`#version 300 es
-uniform sampler2D uP; uniform float asp, sz, rot; uniform vec3 hA, hB, cA, cB, c0; out vec3 col; out float al;
+uniform sampler2D uP; uniform float asp, sz, rot, gk; uniform vec3 hA, hB, cA, cB, c0; out vec3 col; out float al;
 void main(){ int i = gl_VertexID; vec4 P = texelFetch(uP, ivec2(i % ${N}, i / ${N}), 0); vec3 p = P.xyz;
   float cs = cos(rot), sn = sin(rot); p.xz = mat2(cs, -sn, sn, cs) * p.xz;
   float z = p.z + 3.2; vec2 s = p.xy / z * 2.4; s.x /= asp; gl_Position = vec4(s, 0., 1.); gl_PointSize = max(1., sz * 3.2 / z);
   float wa = 1. / (1. + dot(P.xyz - hA, P.xyz - hA) * 1.5), wb = 1. / (1. + dot(P.xyz - hB, P.xyz - hB) * 1.5);
-  col = c0; col = mix(col, cA, wa); col = mix(col, cB, wb); al = .3 + .7 * P.w; }`, `#version 300 es
+  col = c0; col = mix(col, cA, wa); col = mix(col, cB, wb); al = (.3 + .7 * P.w) * gk; }`, `#version 300 es
 precision highp float; in vec3 col; in float al; out vec4 o; void main(){ vec2 q = gl_PointCoord - .5; float d = dot(q, q); if (d > .25) discard; o = vec4(col * (1. - d * 4.) * al * .5, 1.); }`);
   const FADE = prog(QVS, `#version 300 es
 precision highp float; in vec2 uv; out vec4 o; uniform float a; void main(){ o = vec4(0., 0., 0., a); }`);
@@ -988,17 +1003,18 @@ precision highp float; in vec2 uv; out vec4 o; uniform float a; void main(){ o =
   const ini = new Float32Array(CNT * 4); for (let i = 0; i < CNT; i++) { const a = Math.random() * 6.283, b = Math.acos(Math.random() * 2 - 1), r = 1.4 * Math.cbrt(Math.random()); ini[i * 4] = r * Math.sin(b) * Math.cos(a); ini[i * 4 + 1] = r * Math.cos(b); ini[i * 4 + 2] = r * Math.sin(b) * Math.sin(a); ini[i * 4 + 3] = Math.random(); }
   const mkS = () => { const P = tex(ini), V = tex(new Float32Array(CNT * 4)), f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, P, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, V, 0); return { P, V, f }; };
   let A = mkS(), B = mkS();
-  const tam = () => { const d = Math.min(devicePixelRatio || 1, 1.5); c.width = innerWidth * d; c.height = innerHeight * d; }; tam(); addEventListener('resize', tam);
+  const tam = () => { const d = Math.min(devicePixelRatio || 1, 1.5) * QUAL.LV[QUAL.nivel].res; c.width = Math.round(innerWidth * d); c.height = Math.round(innerHeight * d); }; tam(); addEventListener('resize', tam);
   const set = (pr, k, v) => { const l = pr.u[k]; if (l == null) return; if (Array.isArray(v)) gl['uniform' + v.length + 'f'](l, ...v); else gl.uniform1f(l, v); };
   const mundo = g => { const asp = innerWidth / innerHeight, L = LIMBS[g], m = CTRL.maos[g], z = -(m.perto - .5) * 1.4; return [L.vx * asp / .75 * (1 + z / 3.2), L.vy / .75 * (1 + z / 3.2), z]; };
   let pulse = 0, t = 0;
   return {
     audio() { iniGranular(); },
+    tam,
     nota(g) { if (g === 1) pulse = Math.min(2.2, pulse + (CTRL.maos[1].pinca === 0 ? 1.6 : .8)); },
     frame(dt) {
       dt = Math.min(dt, 1 / 30); t += dt; pulse *= Math.exp(-dt * 6);
       const m1 = CTRL.maos[1], m2 = CTRL.maos[2], hA = mundo(1), hB = mundo(2);
-      gl.useProgram(SIM.p); gl.bindVertexArray(vaoQ); gl.bindFramebuffer(gl.FRAMEBUFFER, B.f); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]); gl.viewport(0, 0, N, N); gl.disable(gl.BLEND);
+      gl.useProgram(SIM.p); gl.bindVertexArray(vaoQ); gl.bindFramebuffer(gl.FRAMEBUFFER, B.f); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]); const rows = QUAL.LV[QUAL.nivel].rows; gl.viewport(0, 0, N, rows);   // só simula as linhas em uso gl.disable(gl.BLEND);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, A.P); gl.uniform1i(SIM.u.uP, 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, A.V); gl.uniform1i(SIM.u.uV, 1);
       set(SIM, 't', t); set(SIM, 'dt', dt); set(SIM, 'pulse', pulse); set(SIM, 'swirl', 1.5 + 5 * (m2.ativa ? m2.fora : .3)); set(SIM, 'curlK', .2 + .7 * (m1.ativa ? m1.fora : .3));
       set(SIM, 'hA', hA); set(SIM, 'hB', hB); set(SIM, 'sA', m1.ativa ? .5 + m1.perto : 0); set(SIM, 'sB', m2.ativa ? .5 + m2.perto : 0);
@@ -1007,9 +1023,9 @@ precision highp float; in vec2 uv; out vec4 o; uniform float a; void main(){ o =
       gl.useProgram(FADE.p); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); set(FADE, 'a', CTRL.maos[1].pinca === 1 || CTRL.maos[1].pinca === 0 ? .12 : .3); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);   // eco = rastros mais longos
       gl.useProgram(DRAW.p); gl.bindVertexArray(vaoE); gl.blendFunc(gl.ONE, gl.ONE);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, A.P); gl.uniform1i(DRAW.u.uP, 0);
-      set(DRAW, 'asp', innerWidth / innerHeight); set(DRAW, 'sz', 2.2 * Math.min(devicePixelRatio || 1, 1.5)); set(DRAW, 'rot', Math.sin(t * .07) * .25);
+      set(DRAW, 'asp', innerWidth / innerHeight); const fq = N / rows; set(DRAW, 'gk', Math.min(2.2, Math.sqrt(fq))); set(DRAW, 'sz', 2.2 * Math.min(devicePixelRatio || 1, 1.5) * QUAL.LV[QUAL.nivel].res * (1 + .18 * Math.log2(fq))); set(DRAW, 'rot', Math.sin(t * .07) * .25);
       set(DRAW, 'hA', hA); set(DRAW, 'hB', hB); set(DRAW, 'cA', hsl(corAcorde(), .9, .55)); set(DRAW, 'cB', hsl(corNota(), .9, .6)); set(DRAW, 'c0', [.25, .32, .55]);
-      gl.drawArrays(gl.POINTS, 0, CNT);
+      gl.drawArrays(gl.POINTS, 0, N * rows);
     }
   };
 })();
@@ -1120,18 +1136,21 @@ let last = performance.now();
 function frame(nowMs) {
   requestAnimationFrame(frame);
   const dt = clamp((nowMs - last) / 1000, .001, .08); last = nowMs;
-  try { detect(); } catch (err) { cam.msg = 'Erro de tracking: ' + err.message; }
+  QUAL.mede(dt);
   updateBody(dt); atualizaCtrl(); somAoVivo(); leadAoVivo(); espacialAoVivo();
   ctx.clearRect(0, 0, W, H); try { VIS.frame(dt, nowMs); } catch (err) { cam.msg = 'Erro no visual: ' + err.message; }
   while (eventos.length && ac && eventos[0].t <= ac.currentTime) { const e = eventos.shift(); ultimaNota[e.g] = performance.now(); try { VIS.nota(e.g, e); } catch (err) {} }
   drawCam(); drawReguas(); drawMaos(); drawPincas(); drawLeituras(); drawWizBox();
   ctx.save(); ctx.font = '12px system-ui,sans-serif'; ctx.fillStyle = 'rgba(142,152,176,.75)'; ctx.textAlign = 'left';
-  ctx.fillText('Enxame · v2  ·  mão direita = baixo redondo (gravidade que explode a cada nota) · mão esquerda = piano elétrico dedilhado (redemoinho)  |  K câmera · G identificar · M/L calibrar · P/O pinças · S som · H painel', mixArea().x, H - 6);
+  ctx.fillText('Enxame · v3  ·  mão direita = baixo redondo (gravidade que explode a cada nota) · mão esquerda = piano elétrico dedilhado (redemoinho)  |  K câmera · G identificar · M/L calibrar · P/O pinças · S som · H painel', mixArea().x, H - 6);
   const msg = cam.msg || (somErro ? 'Erro no som: ' + somErro : '') || (!somOn ? 'Som desligado (tecla S)' : ac && ac.state !== 'running' ? 'Áudio suspenso pelo navegador — clique na tela' : '') || (!cam.on ? 'Ligue a câmera (tecla K)' : !cam.detected ? 'Nenhum corpo detectado' : !CTRL.maos[1].ativa ? 'Mão direita fora da tela (baixo em silêncio)' : '');
   if (msg) { ctx.fillStyle = '#fbbf24'; ctx.fillText(msg, mixArea().x, H - 22); }
   ctx.restore();
 }
 requestAnimationFrame(frame);
+/* TRACKING NO PRÓPRIO RITMO: a detecção das mãos roda a cada quadro novo da câmera (~30 por segundo),
+   sem esperar o desenho das partículas — antes ela só acontecia uma vez por quadro desenhado. */
+setInterval(() => { try { detect(); } catch (err) { cam.msg = 'Erro de tracking: ' + err.message; } }, 16);
 
 /* ================= CONTROLES ================= */
 async function makePose() {
@@ -1205,6 +1224,9 @@ $('bCalE').onclick = () => (CALD.run ? (CALD.run = null) : caldStart(2));
 $('bPzD').onclick = () => (PZ.cal ? (PZ.cal = null) : pzCalStart(1));
 $('bPzE').onclick = () => (PZ.cal ? (PZ.cal = null) : pzCalStart(2));
 $('cHands').onchange = e => { cam.useHands = e.target.checked; };
+$('selQual').onchange = e => QUAL.define(e.target.value);
+try { const q = localStorage.getItem('enxame_qualidade'); if (q) { $('selQual').value = q; QUAL.define(q); } } catch (e) {}
+setInterval(() => { $('vQual').textContent = `${Math.round(1 / QUAL.ema)} qps · ${[65, 32, 16, 8][QUAL.nivel]} mil`; }, 500);
 const toggleUi = () => $('ui').classList.toggle('hide');
 $('bHide').onclick = toggleUi; $('showUi').onclick = toggleUi;
 let wakeT = 0; addEventListener('pointermove', () => { document.body.classList.add('awake'); clearTimeout(wakeT); wakeT = setTimeout(() => document.body.classList.remove('awake'), 3000); });

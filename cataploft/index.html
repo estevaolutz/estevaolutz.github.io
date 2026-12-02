@@ -368,6 +368,7 @@ const sfx = (() => {
     quase() { tone(300, .25, 'triangle', .12, 520); },
     strike() { [523, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, .14, 'square', .06), i * 60)); },
     water() { noise(.9, .3, 600); },
+    poof(pan) { const a = A(); if (!a) return; noise(.18, .35, 1400, 'bandpass'); noise(.08, .15, 4000, 'highpass'); tone(160 + Math.random() * 40, .12, 'triangle', .1, 70); },
     click() { tone(700, .05, 'square', .04); },
     toggle() { muted = !muted; return muted; },
     ctx() { return A(); },
@@ -593,12 +594,12 @@ function makeBox(x, y, owner, sh, kind, ang) {
   const b = S.world.createDynamicBody({ position: V(x, y), angle: ang || 0 });
   b.createFixture(new pl.Box(hw, plank ? .18 : HB), { density: plank ? .45 : BOX_D, friction: .6, restitution: .08 });
   const ud = { type: 'block', owner }; b.setUserData(ud);
-  const k = { b, owner, sh: sh == null ? Math.random() : sh, kind: plank ? 'tabua' : 'caixa', hx: hw, hy: plank ? .18 : HB };
-  ud.k = k; S.bodies.push(k); return k;
+  const k = { b, owner, sh: sh == null ? Math.random() : sh, kind: plank ? 'tabua' : 'caixa', hx: hw, hy: plank ? .18 : HB, id: S.nextBox = (S.nextBox || 0) + 1, x0: x, y0: y };
+  ud.k = k; S.bodies.push(k); S.boxById[k.id] = k; return k;
 }
 function buildWorld() {
   const w = new pl.World({ gravity: V(0, -GRAV) });
-  S.world = w; S.terBody = null; S.bodies = []; S.acc = 0;
+  S.world = w; S.terBody = null; S.bodies = []; S.boxById = {}; S.acc = 0;
   const g = w.createBody(); g.createFixture(new pl.Edge(V(-80, 0), V(W + 80, 0)), { friction: .8 }); g.setUserData({ type: 'ground' });
   rebuildTerrain();
   for (const k of S.blocks) makeBox(k.x + .5, baseOf(k.owner) + k.y + .5, k.owner, k.sh);
@@ -612,7 +613,7 @@ function buildWorld() {
     const A = c.getFixtureA().getBody(), B = c.getFixtureB().getBody(), ua = A.getUserData() || {}, ub = B.getUserData() || {};
     if (ua.type === 'ball') ua.pr.ev.push(ub);
     if (ub.type === 'ball') ub.pr.ev.push(ua);
-    if (ua.type === 'block' || ub.type === 'block') boxSound(A, B, ua, ub);
+    if (ua.type === 'block' || ub.type === 'block') { if (!boxHitsGround(A, B, ua, ub)) boxSound(A, B, ua, ub); }
   });
   w.on('pre-solve', c => { // a pedra atravessa tudo no primeiro instante (sai do balde mesmo com caixa caída em cima)
     const ua = c.getFixtureA().getBody().getUserData() || {}, ub = c.getFixtureB().getBody().getUserData() || {};
@@ -635,6 +636,40 @@ function buildWorld() {
 // som das caixas: só quando a caixa bate em algo vindo de verdade (queda, empurrão, tiro).
 // usa a velocidade de aproximação no instante do contato; caixa só tremendo ou assentando fica em silêncio
 const BOX_SND_MIN = 2.4;
+// caixas derrubadas estouram ao bater no chão e somem (não viram entulho no caminho das catapultas).
+// caixas em pé desde a montagem não estouram (já estão encostadas no chão); caixa posta com 📦 pode cair uma vez sem estourar
+const BOX_POP_MIN = 2.4;
+function boxHitsGround(A, B, ua, ub) {
+  const bx = ua.type === 'block' ? A : B, uo = bx === A ? ub : ua, other = bx === A ? B : A;
+  if (uo.type !== 'ground' || S.phase !== 'battle' && S.phase !== 'ending') return false;
+  const k = bx.getUserData().k; if (!k || k.popping) return false;
+  if (k.landSafe) { k.landSafe = false; return false; }
+  const v = bx.getLinearVelocity();
+  if (Math.hypot(v.x, v.y) < BOX_POP_MIN) return false;
+  k.popping = true; S.pending.push(() => popBox(k)); return true;
+}
+function popBox(k) {
+  const i = S.bodies.indexOf(k); if (i < 0) return;
+  const p = k.b.getPosition();
+  S.bodies.splice(i, 1); S.world.destroyBody(k.b); k.dead = true;
+  const KR = ['#d9a96a', '#cf9d5c', '#c99554'];
+  for (let n = 0; n < 12; n++) S.parts.push({ x: p.x + (Math.random() - .5) * .8, y: p.y + (Math.random() - .5) * .8, vx: (Math.random() - .5) * 7, vy: 2 + Math.random() * 6, life: .7 + Math.random() * .6, color: n % 4 ? KR[n % 3] : COLORS[k.owner].main, size: .2 + Math.random() * .18, sq: true, r: Math.random() * 6 });
+  puff(p.x, p.y, '#fff7d6', 8, 3);
+  const pan = (X(p.x) - VW / 2) / (VW / 2) * .8; sfx.poof(pan);
+  wakeAll();
+}
+// depois de cada turno: caixas derrubadas que pararam no chão da área das catapultas também somem
+function clearDebris() {
+  let d = 0;
+  for (const k of S.bodies.slice()) {
+    if (k.placed || k.popping) continue;
+    const p = k.b.getPosition();
+    const moved = Math.hypot(p.x - k.x0, p.y - k.y0) > 1;
+    const inCatArea = p.x < BOXZ[0][0] - .3 || p.x > BOXZ[1][1] + .3;
+    if (moved && inCatArea && p.y - groundAt(p.x) < 1.2) { k.popping = true; later(.08 * d++, () => popBox(k)); }
+  }
+  return d;
+}
 function boxSound(A, B, ua, ub) {
   const bx = ua.type === 'block' ? A : B, other = bx === A ? B : A, uo = bx === A ? ub : ua;
   const va = bx.getLinearVelocity(), vb = other.getLinearVelocity(), rel = Math.hypot(va.x - vb.x, va.y - vb.y);
@@ -914,7 +949,7 @@ function placeOk(o, wx, wy) {
 }
 function placeBox(o, wx, wy) {
   if (!placeOk(o, wx, wy)) { sfx.remove(); return false; }
-  makeBox(wx, wy, o); S.players[o].stock--; sfx.place(3);
+  { const k = makeBox(wx, wy, o); k.landSafe = true; k.placed = true; } S.players[o].stock--; sfx.place(3);
   S.placing = false; // uma caixa por toque no 📦: o toque seguinte volta a ser mira
   puff(wx, wy, '#fff7d6', 8, 3); addText(wx, wy + 1.2, (isCpu(o) ? '🤖 ' : '') + '+📦', '#ffd84d', false);
   updateUI(); return true;
@@ -929,9 +964,9 @@ function recTer() { if (S.rec && S.rec.on) S.rec.ter.push({ i: S.rec.frames.leng
 function recFrame() {
   const R = S.rec; if (!R || !R.on || R.frames.length > 1600) return;
   if ((R.n++ & 1)) return;
-  const nb = S.bodies.length, bodies = new Float32Array(nb * 3);
-  for (let i = 0; i < nb; i++) { const b = S.bodies[i].b, p = b.getPosition(); bodies[i * 3] = p.x; bodies[i * 3 + 1] = p.y; bodies[i * 3 + 2] = b.getAngle(); }
-  R.frames.push({ bodies, nb, projs: S.projs.map(pr => { const p = pr.b.getPosition(); return [p.x, p.y, pr.kind, pr.b.getAngle()]; }),
+  const nb = S.bodies.length, bodies = new Float32Array(nb * 3), ids = new Int32Array(nb);
+  for (let i = 0; i < nb; i++) { const b = S.bodies[i].b, p = b.getPosition(); bodies[i * 3] = p.x; bodies[i * 3 + 1] = p.y; bodies[i * 3 + 2] = b.getAngle(); ids[i] = S.bodies[i].id; }
+  R.frames.push({ bodies, nb, ids, projs: S.projs.map(pr => { const p = pr.b.getPosition(); return [p.x, p.y, pr.kind, pr.b.getAngle()]; }),
     cats: S.players.map(P => ({ x: P.x, y: P.y, tilt: P.tilt, arm: P.arm, fly: P.fly ? { ...P.fly } : null, face: P.face && P.face.until > S.t ? P.face.k : null, hp: P.hp })) });
 }
 function startReplay() {
@@ -1024,6 +1059,8 @@ function beginTurn() {
   updateUI(); updateHearts();
 }
 function nextTurn() {
+  if (S.phase === 'battle' && !S.cleaned) { const n = clearDebris(); if (n) { S.cleaned = true; S.settleT = 0; return; } }
+  S.cleaned = false;
   if (S.chal) {
     if (S.players[1].hp > 0 && ammoLeft(S.players[0]) <= 0) { chalEnd(false); return; }
     S.turn = 0; beginTurn(); return;
@@ -1727,7 +1764,7 @@ function draw() {
   if (S.phase === 'build') drawZone(S.builder);
   if (S.phase === 'battle' && !S.chal) { const gh = S.players[S.turn].ghost; if (gh) { ctx.globalAlpha = .45; drawDots(gh, COLORS[S.turn].light, 1, Math.max(1.5, cs * .08)); ctx.globalAlpha = 1; } }
   if (S.phase === 'battle' && S.chal) { const gh = S.players[0].ghost; if (gh) { ctx.globalAlpha = .45; drawDots(gh, COLORS[0].light, 1, Math.max(1.5, cs * .08)); ctx.globalAlpha = 1; } }
-  if (fr) { for (let i = 0; i < fr.nb; i++) drawBody(S.bodies[i], fr.bodies[i * 3], fr.bodies[i * 3 + 1], fr.bodies[i * 3 + 2]); }
+  if (fr) { for (let i = 0; i < fr.nb; i++) drawBody(S.boxById[fr.ids[i]], fr.bodies[i * 3], fr.bodies[i * 3 + 1], fr.bodies[i * 3 + 2]); }
   else if (S.world) for (const k of S.bodies) { const p = k.b.getPosition(); drawBody(k, p.x, p.y, k.b.getAngle()); }
   else for (const b of S.blocks) drawBlock(b.x + .5, baseOf(b.owner) + b.y + .5 + b.dy, 0, b.owner, b.sh);
   if (!fr) for (const g of S.gifts) drawGift(g);

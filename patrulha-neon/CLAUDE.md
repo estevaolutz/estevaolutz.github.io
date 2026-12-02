@@ -10,7 +10,7 @@ Jogo de nave no estilo Space Invaders / River Raid, feito para jogar no projetor
 - Defesas: escudo (até 3 cargas), drones (bloqueiam tiros e atiram), refletor (devolve tiros), esquiva (Shift / B do controle / botão de toque; invulnerável), bomba (B ou X / X e Y do controle / toque duplo).
 - Bônus em `POW` (letra, cor, nome, peso do sorteio); `collect(k)` aplica.
 - Som: Web Audio, `sfx` + zumbido contínuo do laser (`setLaser`). Música synthwave gerada ao vivo (objeto `M`, `PROG` com modos menu 96 bpm / play 122 / boss 140, agendador com lookahead em `sched`/`playStep`: pad, arpejo com delay, baixo, bumbo, caixa, chimbal, melodia). Música (N) e efeitos (M) separados.
-- Controles: teclado, gamepad (A atira, B/LB esquiva, X/Y bomba, Start pausa) e arrastar dedo/mouse (atira sozinho). Pausa sozinho ao perder o foco.
+- Controles: teclado, joystick (configurável, ver abaixo) e arrastar dedo/mouse (atira sozinho, só o J1). Pausa sozinho ao perder o foco.
 - localStorage: `pn_cfg` (ajustes) e `pn_hi` (recorde).
 - Botão Voltar: `/lib/voltar.js` com `data-voltar="embaixo-direita"` (placar no canto de cima à esquerda, vidas à direita).
 - Depois de qualquer mudança: commit e push no `main` (GitHub Pages).
@@ -33,3 +33,15 @@ Jogo de nave no estilo Space Invaders / River Raid, feito para jogar no projetor
 - Tudo em `V3`: câmera (`cam`, o jogador se desloca em x/y; mira fixa no centro), projeção em perspectiva no mesmo canvas 2D (`proj`, `seg3` com corte no plano próximo), modelos em arame `M3` (fighter, octa, tetra, cube, ring), chão de grade synthwave e estrelas em fluxo, cabine (painel, colunas, radar) desenhada por cima.
 - Fases: `tunel` (hiperespaço) → `luta` (`goal` inimigos: caça, drone, kamikaze, bloco — `E3`) → `chefe` (Guardião: anel com núcleo; só o núcleo leva dano, o anel bloqueia; anel de orbes, rajada, caças, kamikazes, espiral na fúria) → `saida`. Ganha vida extra ao vencer o Guardião.
 - Tiros: dois canhões que convergem na mira (`bolts`); orbes inimigos (`orbs`) vêm na direção da câmera, dá para desviar deslocando a nave ou derrubá-los a tiro. Bomba e esquiva funcionam igual; escudo/tiro triplo/rápido valem; armas especiais e drones não aparecem no 3D.
+
+## Joystick configurável (02/12/2026)
+
+- Tela "Controle" (menu e pausa): mostra o joystick ao vivo (botões e eixos numerados a partir de 1), cada ação (`ACOES`: atirar, esquiva, bomba, pausa, cima, baixo, esquerda, direita) tem uma lista de ligações — `bN` (botão) ou `aN+`/`aN-` (eixo além de 0,5). "Trocar" e "+ Outro" aprendem o próximo botão/eixo apertado (`learn`, compara com o estado na hora do clique; tira a ligação de outra ação se já estava lá); "Limpar"; alavanca analógica com eixos escolhidos, inverter e zona morta. Salvo em localStorage `pn_pad`; `PAD_PADRAO` = layout padrão (A, RT, RB atiram etc.).
+- Funções: `act(g,ação)`, `actEdge(g,ação,chave)`, `padMove(g)`. A mesma configuração vale para os dois joysticks.
+
+## 2 jogadores (02/12/2026)
+
+- `newGame(2)`: `PL` = lista de jogadores (`newPlayer`), `P` aponta para o jogador da vez (o código do jogador roda num laço com `P=pl`). Vidas e pontos da equipe (+2 vidas no modo 2), bombas, escudo, armas e bônus de cada um. Cores `PCOL` (J1 ciano, J2 rosa), número embaixo da nave, barras do J2 no canto direito.
+- Inimigos miram no jogador mais perto (`nearestPl`); raios e colisões testam os dois (`hurtWhere`).
+- Entrada: `inputFor(i)` = teclado (`KEYSET`: J1 WASD/Espaço/Shift esq./Q·B; J2 setas/Enter/Shift dir./ponto; com 1 jogador vale tudo, `KEY1`) + joystick nº i (`getPads()`); `want[i]` guarda esquiva/bomba. No menu, apertar no joystick 2 começa o modo 2 jogadores.
+- Setor 3D: J1 pilota (câmera), J2 é o artilheiro com mira própria rosa (`V3.aim2`) e tiros que vão até o ponto sob a mira; bomba do J2 também vale.

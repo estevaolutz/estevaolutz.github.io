@@ -11,6 +11,16 @@ Duelo de catapultas, inspirado de longe no Worms, publicado em https://estevaolu
 - Cenários em `THEMES` (Campo, Deserto, Neve, Pôr do sol) com camadas de fundo, estratos, decorações.
 - Sons sintetizados (Web Audio, objeto `sfx`): caixa de papelão com pan estéreo (`sfx.box`, disparado no post-solve com intervalo por caixa).
 - Trilha sonora (`music`, 02/12/2026): sintetizada com lookahead (setInterval 25 ms, 150 ms à frente), Dó–Lá m–Fá–Sol, camadas marimba/baixo/bumbo/caixa/chimbal/melodia/tensão misturadas por fase em `MIX` (`moodNow`: menu, build 96 bpm, battle 112, flight = pedra no ar, ending = só a fanfarra). Melodia pentatônica nova por partida (`makePhrase`). Botão 🎵 / tecla M liga e desliga só a música (localStorage `fortinhos-musica`); 🔊 desliga tudo.
+- Versão 2 (02/12/2026, "deixar mais emocionante"):
+  - Munições (`AMMO`): pedra ∞, bomba (cratera 2,8 + empurrão radial + dano por distância), boliche (pesada, rola, "Strike!" com 4+ caixas), tripla (3 pedrinhas ±5°), balão d'água (empurra, não cava). Vários projéteis ao mesmo tempo em `S.projs`; colisões chegam por `pr.ev` (begin-contact). Seletor na barra de baixo / teclas 1–5.
+  - Vidas: `MAXHP` 3; `damage()` (direto 1, raspão/estouro/caixa caindo/água ½; cooldown curto). Corações no placar e sobre a catapulta.
+  - Presentes de paraquedas (`S.gifts`, 35% por turno a partir do 3º): acertar dá +1 munição especial ou +2 caixas.
+  - Conserto: +1 caixa por turno no estoque (`P.stock`, máx. 6), botão 📦 / tecla B; o robô também usa (`cpuRepair`).
+  - Emoção: câmera lenta (`updateSlow`, pedra chegando perto do alvo e tiro fatal), textos flutuantes (`addText`: Quase!, Na mosca!, Fogo amigo!, BUM!, Splash!, Strike!), expressões (medo, feliz, dor, surpresa, piscar) e replay do tiro decisivo (`S.rec` grava corpos/projéteis/catapultas e o terreno a cada cratera; `startReplay`).
+  - Cronômetro opcional (`S.timer` 20/30 s; atira sozinho no zero) e morte súbita (`S.sudden`, a partir do turno `SD_TURN` a água sobe 0,75 por turno; caixas boiam; submerso perde ½).
+  - Torneio melhor de 3/5 (`S.series`, `S.sw`).
+  - Desafios (`LEVELS`, 12 fases com relevo semeado `rngOf(seed)`, estruturas com caixas e pranchas `tabua`, alvo com 1–2 vidas, munição limitada, estrelas pelo `par`; progresso em localStorage `fortinhos-desafios`).
+  - Personalização (`S.look`): 8 cores (`PAL`), 6 carinhas, 6 chapéus; prévia no menu (`drawCat` desenha em qualquer contexto).
 - Robô: `cpuPlan` simula centenas de tiros (inclui vento e terreno) e escolhe o melhor, com erro conforme a dificuldade.
 - Botão Voltar: `/lib/voltar.js` com `data-voltar="embaixo"` (o canto de cima à esquerda é o placar).
 - Depois de qualquer mudança: commit e push no `main` (GitHub Pages).

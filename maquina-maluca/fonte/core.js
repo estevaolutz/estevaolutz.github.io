@@ -85,9 +85,9 @@
     };
     switch (p.type) {
       case 'boliche': return cx.add(Bodies.circle(x, y, 18, { density: 0.008, restitution: 0.12, friction: 0.05, frictionAir: fa }), meta({ r: 18 }));
-      case 'basquete': return cx.add(Bodies.circle(x, y, 16, { density: 0.0012, restitution: 0.8, friction: 0.3, frictionAir: fa }), meta({ r: 16 }));
-      case 'tenis': return cx.add(Bodies.circle(x, y, 9, { density: 0.0016, restitution: 0.72, friction: 0.3, frictionAir: fa }), meta({ r: 9 }));
-      case 'praia': return cx.add(Bodies.circle(x, y, 26, { density: 0.00025, restitution: 0.85, friction: 0.3, frictionAir: 0.012 * air }), meta({ r: 26 }));
+      case 'basquete': return cx.add(Bodies.circle(x, y, 16, { density: 0.0012, restitution: 0.8, friction: 0.05, frictionAir: 0.0008 * air }), meta({ r: 16, quica: 0.97 }));
+      case 'tenis': return cx.add(Bodies.circle(x, y, 9, { density: 0.0016, restitution: 0.72, friction: 0.1, frictionAir: fa }), meta({ r: 9, quica: 0.9 }));
+      case 'praia': return cx.add(Bodies.circle(x, y, 26, { density: 0.00025, restitution: 0.85, friction: 0.1, frictionAir: 0.012 * air }), meta({ r: 26, quica: 0.9 }));
       case 'gude': return cx.add(Bodies.circle(x, y, 7, { density: 0.012, restitution: 0.35, friction: 0.05, frictionAir: fa }), meta({ r: 7, metal: true }));
       case 'ferro': return cx.add(Bodies.circle(x, y, 15, { density: 0.012, restitution: 0.1, friction: 0.1, frictionAir: fa }), meta({ r: 15, metal: true }));
       case 'barril': return cx.add(Bodies.circle(x, y, 22, { density: 0.0018, restitution: 0.1, friction: 0.6, frictionAir: fa }), meta({ r: 22 }));
@@ -225,7 +225,7 @@
     const metaOf = (b) => (b.parent && b.parent.plugin && b.parent.plugin.tim) || (b.plugin && b.plugin.tim) || {};
     const active = (m) => !m.botao || st.power;
     const remove = (b) => { if (b.removed) return; b.removed = true; Composite.remove(world, b); };
-    const boosts = [], tps = [], booms = [];
+    const boosts = [], tps = [], booms = [], quiques = [];
 
     function pop(b) {
       const m = b.plugin.tim; if (b.removed) return;
@@ -307,6 +307,12 @@
           continue;
         }
         const rv = Vector.magnitude(Vector.sub(pa.velocity, pb.velocity));
+        // bolas que quicam (basquete, tênis, praia) não perdem o embalo para a frente no quique
+        for (const [m, self, S1] of [[ma, pa, A], [mb, pb, B]]) {
+          if (!m.quica || self.isStatic || (A.isSensor || B.isSensor)) continue;
+          const n = pr.collision.normal, t = { x: -n.y, y: n.x }, vt = Vector.dot(self.velocity, t);
+          if (Math.abs(Vector.dot(self.velocity, n)) > 1.2) quiques.push({ b: self, n, t, vt: vt * m.quica });
+        }
         for (const [m, o, self, other, S2] of [[ma, mb, pa, pb, B], [mb, ma, pb, pa, A]]) {
           const dynOther = !other.isStatic;
           if (m.kind === 'balao' && ((o.kind === 'alfinete' && rv > 0.25 && !m.preso) || o.kind === 'canhao_bala')) pop(self);
@@ -365,6 +371,7 @@
       return u >= 0 && u <= 1 && v >= 0 && v <= 1;
     };
     Events.on(engine, 'afterUpdate', () => {
+      while (quiques.length) { const k = quiques.shift(); if (k.b.removed) continue; const vn = Vector.dot(k.b.velocity, k.n), vt = Vector.dot(k.b.velocity, k.t); if (Math.abs(vt) < Math.abs(k.vt)) Body.setVelocity(k.b, Vector.add(Vector.mult(k.n, vn), Vector.mult(k.t, k.vt))); }
       while (boosts.length) { const k = boosts.shift(); if (!k.b.removed) Body.setVelocity(k.b, k.v); }
       while (tps.length) {
         const k = tps.shift(); if (k.b.removed || k.b.plugin.tpUntil > st.t) continue;

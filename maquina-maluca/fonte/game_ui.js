@@ -105,7 +105,7 @@ function binDown(e, t) {
   const d = PARTS[t];
   const p = { type: t, x: -999, y: -999, angle: 0 };
   if (d.flip) p.flip = false;
-  drag = { p, idx: -1, isNew: true, off: { x: 0, y: 0 }, ok: false, pid: e.pointerId };
+  drag = { p, idx: -1, isNew: true, off: { x: 0, y: 0 }, ok: false, pid: e.pointerId, sx: e.clientX, sy: e.clientY, far: false };
   sel = -1; updSel();
   rebuildEdit();
   moveDrag(e);
@@ -144,6 +144,7 @@ cv.addEventListener('pointerdown', (e) => {
 function moveDrag(e) {
   if (!drag || e.pointerId !== drag.pid) return;
   const pt = toWorld(e);
+  if (drag.isNew && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 10) drag.far = true;
   if (drag.rot) {
     let ang = Math.atan2(pt.y - drag.p.y, pt.x - drag.p.x) * 180 / Math.PI;
     const near = Math.round(ang / 45) * 45; if (Math.abs(ang - near) < 3) ang = near;
@@ -158,10 +159,22 @@ function moveDrag(e) {
   drag.p.x = nx; drag.p.y = ny;
   drag.ok = pt.inside && validAt(drag.p, drag.idx);
 }
+function freeSpot(p0) {
+  const cands = [];
+  for (let y = 60; y <= H - 60; y += 20) for (let x = 60; x <= W - 60; x += 20) cands.push({ x, y, d: Math.hypot((x - W / 2) * .8, y - H * .45) });
+  cands.sort((a, b) => a.d - b.d);
+  for (const c of cands) { const q = Object.assign({}, p0, { x: c.x, y: c.y }); if (validAt(q, -1)) return q; }
+  return null;
+}
 function endDrag(e) {
   if (!drag || e.pointerId !== drag.pid) return;
   const d = drag; drag = null;
-  if (d.isNew) {
+  if (d.isNew && !d.far && !d.inside) {
+    // clique no ícone: coloca a peça no lugar livre mais perto do meio do palco
+    const spot = freeSpot(d.p);
+    if (spot) { placed.push(spot); sel = placed.length - 1; sfx('toc', .5); toast('Arraste a peça para onde quiser'); }
+    else toast('Não há espaço livre no palco');
+  } else if (d.isNew) {
     if (d.inside && d.ok) { placed.push(d.p); sel = placed.length - 1; sfx('toc', .5); }
     else if (d.inside) toast('Não cabe aí — está encostando em outra peça');
   } else if (d.moved) {
@@ -179,7 +192,7 @@ function updSel() {
   const box = $('sel'), p = placed[sel];
   const btn = (a) => box.querySelector(`[data-a=${a}]`);
   if (!p || running) {
-    $('selName').textContent = running ? 'Máquina ligada…' : 'Arraste uma peça da caixa para o palco';
+    $('selName').textContent = running ? 'Máquina ligada…' : 'Clique numa peça da caixa (ou arraste) para pôr no palco';
     box.querySelectorAll('button').forEach(b => b.disabled = true); return;
   }
   const d = PARTS[p.type];

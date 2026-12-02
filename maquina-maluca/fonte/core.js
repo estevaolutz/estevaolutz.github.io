@@ -176,7 +176,7 @@
       }
       case 'balao_preso': {
         cx.add(Bodies.rectangle(x, y, 22, 12, S()), meta({ kind: 'ancora' }));
-        const bal = cx.add(Bodies.circle(x, y - 98, 20, { density: 0.0004, restitution: 0.5, friction: 0.02, frictionAir: 0.03 + 0.01 * air }), meta({ kind: 'balao', r: 20, part: 'balao_preso' }));
+        const bal = cx.add(Bodies.circle(x, y - 98, 20, { density: 0.0004, restitution: 0.5, friction: 0.02, frictionAir: 0.03 + 0.01 * air }), meta({ kind: 'balao', r: 20, part: 'balao_preso', preso: true }));
         const c = Constraint.create({ pointA: { x, y: y - 6 }, bodyB: bal, pointB: { x: 0, y: 22 }, length: 70, stiffness: 1 }); c.plugin = { corda: true };
         cx.addC(c); return bal;
       }
@@ -309,7 +309,7 @@
         const rv = Vector.magnitude(Vector.sub(pa.velocity, pb.velocity));
         for (const [m, o, self, other, S2] of [[ma, mb, pa, pb, B], [mb, ma, pb, pa, A]]) {
           const dynOther = !other.isStatic;
-          if (m.kind === 'balao' && (o.kind === 'alfinete' || o.kind === 'canhao_bala')) pop(self);
+          if (m.kind === 'balao' && ((o.kind === 'alfinete' && rv > 0.25 && !m.preso) || o.kind === 'canhao_bala')) pop(self);
           if (m.kind === 'cama' && dynOther) {
             const n = Vector.rotate({ x: 0, y: -1 }, self.angle), vn = Vector.dot(other.velocity, n);
             if (vn < -0.5) boosts.push({ b: other, v: Vector.sub(other.velocity, Vector.mult(n, (1 + 1.08) * vn)) });
@@ -379,7 +379,7 @@
           if (!c.plugin || !c.plugin.corda) continue;
           if (!snapping && (c.bodyB.speed < 3 || st.t < 10)) continue;
           const pA = c.pointA, pB = Vector.add(c.bodyB.position, c.pointB);
-          if (segX(pA, pB, m.blade[0], m.blade[1])) { Composite.remove(world, c); m.snapAt = st.t; emit('corte', (pA.x + pB.x) / 2, (pA.y + pB.y) / 2); }
+          if (segX(pA, pB, m.blade[0], m.blade[1])) { Composite.remove(world, c); m.snapAt = st.t; if (c.bodyB.plugin.tim) c.bodyB.plugin.tim.preso = false; emit('corte', (pA.x + pB.x) / 2, (pA.y + pB.y) / 2); }
         }
       }
     });

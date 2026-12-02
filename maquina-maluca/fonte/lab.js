@@ -96,3 +96,13 @@ function report(L, sol) {
   return `${L.nome}: válida=${v} vence=${e.won}${e.won ? '(t=' + e.t + ')' : ' score=' + Math.round(e.score)} vazio=${z.won}`;
 }
 module.exports.pathOf = pathOf; module.exports.report = report;
+// varredura de uma peça só: quantas posições resolvem a fase (bom para conferir que a fase pede mais peças)
+function oneGrid(L, type, { step = 30, astep = 10, steps = 700 } = {}) {
+  const d = T.PARTS[type]; let n = 0, t = 0, ex = null;
+  for (let y = 30; y <= 610; y += step) for (let x = 30; x <= 930; x += step) for (const a of d.rot ? [...Array(Math.floor(120 / astep) + 1)].map((_, i) => -60 + i * astep) : [0]) for (const f of d.flip ? [false, true] : [false]) {
+    const p = [{ type, x, y, angle: a, flip: f }]; if (!valid(L, p)) continue; t++;
+    if (evaluate(L, p, steps).won) { n++; if (!ex) ex = p[0]; }
+  }
+  return { n, t, ex };
+}
+module.exports.oneGrid = oneGrid;

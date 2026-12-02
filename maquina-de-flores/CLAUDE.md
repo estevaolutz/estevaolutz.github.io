@@ -17,3 +17,10 @@ Nova prancha (N/espaço), Salvar imagem (S), Automático 10 s/30 s/1 min, Pintur
 - Botão Voltar vem de `/lib/voltar.js` (`python3 tools/voltar.py`).
 
 - Setas laterais ‹ › (01/12/2026, pedido do Estevão): `/lib/setas.js` põe botões semitransparentes à esquerda e à direita da figura para a imagem anterior/próxima, sem tocar na imagem (o toque nelas não chega à obra). Script no <head> e chamada `Setas({anterior, proxima, alvo})`. Histórico das pranchas da visita (`HIST`, até 80) para ← / → e para as setas.
+
+## Motor de aquarela, 2ª versão (02/12/2026 — pedido: "qualidade gráfica uma ordem de grandeza acima")
+- Resolução: tudo continua em coordenadas lógicas 1600×1130, mas o canvas é rasterizado `SC` vezes maior (2,5 no computador → 4000×2825; 2 em celular/tablet). "Salvar imagem" baixa nessa resolução.
+- Papel: `PAPERT` gera um relevo tileável (fBm periódico, 768 px) com luz rasante; dele saem o papel, os "picos" e os "vales" usados na granulação. Manchas largas de envelhecimento, pintas de mofo com halo, borda escurecida.
+- `wash()`: cada aguada grande é pintada numa tela de trabalho (`cvs`) e só depois assentada em `multiply`: camadas deformadas → manchas molhado-no-molhado de outros tons (`bloom`) → modelado (lado da sombra, `root` escurece a base da pétala/folha) → luz levantada (`lift`) → borda que seca mais escura (máscara − máscara desfocada por `blurOf`, `edge`) → granulação (some nos picos, junta nos vales do papel). Aguadas pequenas (<26) vão direto, mais baratas.
+- Traço: `stroke()` faz curva suave (Catmull-Rom) com largura variável por pressão e pontas afinadas; `ink` usa ele. `pencil()` põe o desenho a lápis por baixo dos contornos; `vein()` pinta veios/estrias com pincel fino colorido (pétalas, campânulas, nervuras primárias, secundárias e terciárias da folha grande, sombra do caule).
+- Cada pétala varia levemente de tom.

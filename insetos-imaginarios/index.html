@@ -639,34 +639,76 @@ function vec(g,w,h,xf,kind){
   x.save();xf(x);drawInsect(x,kind==='body'?Object.assign({},g,{W:[]}):g);x.restore();INK='#000';PAPER='#fff';return c;
 }
 // pinta o inseto em aquarela colorida; devolve uma camada para 'multiply'
+// 2ª versão (02/dez/2026): volume da quitina (relevo por segmento + luz do alto à esquerda),
+// brilho reservado no papel, asas iridescentes e sombra projetada leve.
 function paintSpec(g,w,h,xf,u){
   const L=vec(g,w,h,xf,'bw'),S=vec(g,w,h,xf,'sil'),Bd=vec(g,w,h,xf,'body');
-  const d=L.getContext('2d').getImageData(0,0,w,h).data;
-  const SB=blurData(S,Math.max(1.2,2.5*u)),SB2=blurData(S,Math.max(4,10*u)),BB=blurData(Bd,Math.max(1.2,2.5*u)),BB2=blurData(Bd,Math.max(4,10*u)),B2=blurData(L,Math.max(2,4*u));
+  const d=L.getContext('2d').getImageData(0,0,w,h).data,bd=Bd.getContext('2d').getImageData(0,0,w,h).data;
+  // relevo: o corpo sem as linhas (cada placa/segmento vira uma "cúpula")
+  const B2=blurData(L,Math.max(2,4*u));
+  const I=document.createElement('canvas');I.width=w;I.height=h;{const ic=I.getContext('2d'),id=ic.createImageData(w,h),q=id.data;
+    for(let i=0;i<q.length;i+=4){const body=1-bd[i]/255,D=1-d[i]/255,sol=ss(.45,.85,1-B2[i]/255),v=body*(1-ss(.25,.6,D)*(1-sol));q[i]=q[i+1]=q[i+2]=255-255*v;q[i+3]=255}ic.putImageData(id,0,0)}
+  const I1=blurData(I,Math.max(1.5,4*u)),I2=blurData(I,Math.max(3,11*u)),I3=blurData(I,Math.max(6,26*u)),I4=blurData(I,Math.max(12,60*u));
+  const N=w*h,HT=new Float32Array(N);for(let i=0,j=0;i<N;i++,j+=4){const a=1-I1[j]/255,b=1-I2[j]/255,c=1-I3[j]/255,e=1-I4[j]/255;HT[i]=a*.22+b*.3+c*.45+e*.75}
+  const SB=blurData(S,Math.max(1.2,2.5*u)),SB2=blurData(S,Math.max(4,10*u)),BB=blurData(Bd,Math.max(1.2,2.5*u)),BB2=blurData(Bd,Math.max(4,10*u)),SH=blurData(S,Math.max(5,16*u));
   const R=mulberry32((g.seed^0xA11CE)>>>0),nA=makeNoise(R),nB=makeNoise(R),nC=makeNoise(R),ls=1/(40*u),gs=1/(2.6*u);
   const[c1,c2,c3,c3d]=field(g).col.map(hslRgb);
+  const vivid=g.wings==='butterfly'||g.wings==='moth';
+  const Lx=-.45,Ly=-.62,Lz=.64,Hn=Math.hypot(Lx,Ly,Lz+1),Hx=Lx/Hn,Hy=Ly/Hn,Hz=(Lz+1)/Hn,K=17*u,sox=Math.round(10*u),soy=Math.round(13*u);
+  const SHC=[.62,.6,.7];
   const o=document.createElement('canvas');o.width=w;o.height=h;const oc=o.getContext('2d'),im=oc.createImageData(w,h),p=im.data;
-  for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+  for(let y=0,i=0,k=0;y<h;y++)for(let x=0;x<w;x++,i+=4,k++){
     const nl=nA(x*ls,y*ls),gr=nB(x*gs,y*gs),nm=nC(x*ls*3,y*ls*3),wob=(nl-.5)*.3+(nm-.5)*.12;
     const mS=ss(.3,.42,1-SB[i]/255+wob),mB=ss(.3,.42,1-BB[i]/255+wob),bloom=ss(.58,.66,nl)*(1-ss(.66,.72,nl)),mW=Math.max(0,mS-mB);
-    const gran=.82+.36*gr;
-    const aB=mB*(.32+.3*nl)*gran*(1-.35*ss(.66,.72,nl))+mB*bloom*.25+mB*(1-ss(.55,.95,1-BB2[i]/255))*.45;
-    const aW=mW*(.2+.2*nl)*gran+mW*(1-ss(.4,.9,1-SB2[i]/255))*.35;
+    const gran=.8+.4*gr;
+    // normal da superfície a partir do relevo
+    let diff=.64,spec=0,sheen=0;
+    if(mB>.01&&x>0&&y>0&&x<w-1&&y<h-1){const nx=-(HT[k+1]-HT[k-1])*K,ny=-(HT[k+w]-HT[k-w])*K,nn=Math.hypot(nx,ny,1),X=nx/nn,Y=ny/nn,Z=1/nn;
+      diff=Math.max(0,X*Lx+Y*Ly+Z*Lz);const hd=Math.max(0,X*Hx+Y*Hy+Z*Hz);spec=Math.pow(hd,60);sheen=Math.pow(hd,9)*.22}
+    const occ=Math.max(.35,Math.min(1.9,1+(.64-diff)*1.6));
+    const aB=(mB*(.34+.3*nl)*gran*(1-.35*ss(.66,.72,nl))+mB*bloom*.22+mB*(1-ss(.55,.95,1-BB2[i]/255))*.42)*occ;
+    const aW=mW*(.16+.18*nl)*gran+mW*(1-ss(.4,.9,1-SB2[i]/255))*.38;
     const D=1-d[i]/255,solid=ss(.45,.85,1-B2[i]/255);
-    const aG=Math.min(.6,(solid*.5+D*.15)*(.55+.45*nm)*gran)*mS,gc=mW>.5?c3d:c2;
-    const line=Math.min(.92,D*(1-solid*.7)*.88);
-    let r=1,G=1,b=1;const mul=(a,c)=>{a=Math.min(.92,a);r*=1-a*(1-c[0]);G*=1-a*(1-c[1]);b*=1-a*(1-c[2])};
-    mul(aW,c3);mul(aB,c1);mul(aG,gc);mul(line,SEP);
+    const aG=Math.min(.75,(solid*.5+D*.15)*(.55+.45*nm)*gran*(mB>.5?occ:1))*mS,gc=mW>.5?c3d:c2;
+    const line=Math.min(.92,D*(1-solid*.65)*.9);
+    // sombra projetada no papel (luz do alto à esquerda)
+    const sx=x-sox,sy=y-soy,sh=sx>=0&&sy>=0?(1-SH[(sy*w+sx)*4]/255)*(1-mS)*.2*(.8+.4*nl):0;
+    let r=1,G=1,b=1;const mul=(a,c)=>{a=Math.min(.94,Math.max(0,a));r*=1-a*(1-c[0]);G*=1-a*(1-c[1]);b*=1-a*(1-c[2])};
+    mul(sh,SHC);
+    mul(aW,c3);
+    if(mW>.02){const t=nl*1.6+nm*.9+x/(w*1.3);mul(mW*(vivid?.1:.2)*(.6+.4*gr),[.74+.26*Math.cos(6.283*t),.74+.26*Math.cos(6.283*(t+.33)),.74+.26*Math.cos(6.283*(t+.67))])}
+    mul(aB,c1);mul(aG,gc);
+    // brilho: papel reservado (a tinta não chega), um pouco cortado pela granulação
+    const lift=Math.min(.92,(spec*1.25+sheen)*mB*(1-solid*.35)*(.75+.25*gr)+mW*ss(.6,.78,nl)*.18);
+    r+=(1-r)*lift;G+=(1-G)*lift;b+=(1-b)*lift;
+    mul(line,SEP);
     p[i]=r*255;p[i+1]=G*255;p[i+2]=b*255;p[i+3]=255}
   oc.putImageData(im,0,0);return o;
 }
-let PAPERPAT=null;
+/* papel de aquarela: relevo tileável (fBm periódico), luz rasante, picos e vales para a granulação */
+let PAPERT_=null;const PAPERT=()=>PAPERT_||(PAPERT_=(()=>{const T=768,N=T*T,hgt=new Float32Array(N);
+  const lat=(f,seed)=>{const g=new Float32Array(f*f);let s=seed;for(let i=0;i<f*f;i++){s=(s*1664525+1013904223)>>>0;g[i]=s/4294967296}return g};
+  const add=(f,amp,seed,ridge)=>{const g=lat(f,seed),k=f/T;for(let y=0;y<T;y++){const fy=y*k,iy=fy|0,ty=fy-iy,sy=ty*ty*(3-2*ty),y0=iy%f,y1=(iy+1)%f;for(let x=0;x<T;x++){const fx=x*k,ix=fx|0,tx=fx-ix,sx=tx*tx*(3-2*tx),x0=ix%f,x1=(ix+1)%f;
+    let v=(g[y0*f+x0]*(1-sx)+g[y0*f+x1]*sx)*(1-sy)+(g[y1*f+x0]*(1-sx)+g[y1*f+x1]*sx)*sy;if(ridge)v=1-Math.abs(v*2-1);hgt[y*T+x]+=v*amp}}};
+  add(8,.18,7,0);add(32,.25,11,0);add(64,.5,23,1);add(128,.9,31,1);add(256,.55,47,0);add(384,.3,59,0);
+  let mn=1e9,mx=-1e9;for(let i=0;i<N;i++){mn=Math.min(mn,hgt[i]);mx=Math.max(mx,hgt[i])}for(let i=0;i<N;i++)hgt[i]=(hgt[i]-mn)/(mx-mn);
+  const mk=()=>{const c=document.createElement('canvas');c.width=c.height=T;const x=c.getContext('2d');return[c,x,x.createImageData(T,T)]};
+  const[pc,px,pi]=mk(),[kc,kx,ki]=mk(),[vc,vx,vi]=mk();
+  for(let y=0;y<T;y++)for(let x=0;x<T;x++){const i=y*T+x,q=i*4,h=hgt[i],dx=hgt[y*T+(x+1)%T]-hgt[y*T+(x+T-1)%T],dy=hgt[((y+1)%T)*T+x]-hgt[((y+T-1)%T)*T+x];
+    const lit=Math.max(-1,Math.min(1,(-dx*.7-dy*.7)*3.2)),fib=(Math.sin(x*.9+Math.sin(y*.13)*6)*.5+.5)*.012;
+    const v=.965+lit*.03+(h-.5)*.02-fib;pi.data[q]=255*v;pi.data[q+1]=251*v;pi.data[q+2]=243*v;pi.data[q+3]=255;
+    const pk=Math.min(1,Math.max(0,(h-.62)/.22));ki.data[q+3]=255*pk*pk;
+    const vl=Math.min(1,Math.max(0,(.46-h)/.3));vi.data[q+3]=255*vl;}
+  px.putImageData(pi,0,0);kx.putImageData(ki,0,0);vx.putImageData(vi,0,0);
+  return{T,paper:pc,peak:kc,valley:vc}})());
 function oldPaper(c,W,H,R){
-  if(!PAPERPAT){const n=document.createElement('canvas');n.width=n.height=256;const x=n.getContext('2d'),dd=x.createImageData(256,256);for(let i=0;i<dd.data.length;i+=4){const v=226+Math.random()*29;dd.data[i]=v;dd.data[i+1]=v-2;dd.data[i+2]=v-6;dd.data[i+3]=255}x.putImageData(dd,0,0);
-    x.strokeStyle='rgba(150,120,80,.08)';for(let i=0;i<70;i++){const a=Math.random()*256,b=Math.random()*256;x.beginPath();x.moveTo(a,b);x.quadraticCurveTo(a+Math.random()*30-15,b+Math.random()*30-15,a+Math.random()*40-20,b+Math.random()*40-20);x.stroke()}PAPERPAT=n}
-  c.fillStyle='#f2e9d5';c.fillRect(0,0,W,H);c.globalCompositeOperation='multiply';c.fillStyle=c.createPattern(PAPERPAT,'repeat');c.fillRect(0,0,W,H);
-  const gr=c.createRadialGradient(W/2,H/2,Math.min(W,H)*.3,W/2,H/2,Math.max(W,H)*.75);gr.addColorStop(0,'rgba(255,255,255,0)');gr.addColorStop(1,'rgba(160,115,60,.36)');c.fillStyle=gr;c.fillRect(0,0,W,H);
-  const mn=Math.min(W,H);for(let i=0,m=8+Math.floor(R()*12);i<m;i++){const x=R()*W,y=R()*H,rr=mn*(.002+R()*.012),q=c.createRadialGradient(x,y,0,x,y,rr);q.addColorStop(0,'rgba(140,90,40,.2)');q.addColorStop(1,'rgba(140,90,40,0)');c.fillStyle=q;c.fillRect(x-rr,y-rr,rr*2,rr*2)}
+  const P=PAPERT(),pt=c.createPattern(P.paper,'repeat');try{pt.setTransform(new DOMMatrix([1,0,0,1,-R()*700,-R()*700]))}catch(e){}
+  c.fillStyle=pt;c.fillRect(0,0,W,H);c.globalCompositeOperation='multiply';c.fillStyle='#f3ead6';c.fillRect(0,0,W,H);
+  const mn=Math.min(W,H);
+  for(let i=0;i<7;i++){const x=R()*W,y=R()*H,rr=mn*(.15+R()*.4),q=c.createRadialGradient(x,y,0,x,y,rr);q.addColorStop(0,`rgba(205,170,120,${.05+R()*.07})`);q.addColorStop(1,'rgba(205,170,120,0)');c.fillStyle=q;c.fillRect(x-rr,y-rr,rr*2,rr*2)}
+  const gr=c.createRadialGradient(W/2,H/2,mn*.32,W/2,H/2,Math.max(W,H)*.75);gr.addColorStop(0,'rgba(255,255,255,0)');gr.addColorStop(1,'rgba(160,115,60,.34)');c.fillStyle=gr;c.fillRect(0,0,W,H);
+  for(let i=0,m=10+Math.floor(R()*16);i<m;i++){const x=R()*W,y=R()*H,rr=mn*(.0015+R()*.009),q=c.createRadialGradient(x,y,0,x,y,rr);q.addColorStop(0,'rgba(130,80,35,.28)');q.addColorStop(.35,'rgba(150,95,45,.12)');q.addColorStop(1,'rgba(150,95,45,0)');c.fillStyle=q;c.fillRect(x-rr,y-rr,rr*2,rr*2)}
+  c.strokeStyle='rgba(150,110,60,.25)';c.lineWidth=mn*.008;c.strokeRect(0,0,W,H);
   c.globalCompositeOperation='source-over';
 }
 function planet(){let e=null;try{e=JSON.parse(localStorage.getItem('flores-expedicao'))}catch(x){}
@@ -676,7 +718,7 @@ function wrapText(c,t,x,y,w,lh){let line='';for(const word of t.split(' ')){cons
 function composeCad(cv,v,W,H,thumb){
   cv.width=W;cv.height=H;const c=cv.getContext('2d'),g=genome(v.seeds[0]),F=field(g),R=mulberry32((g.seed^0x9A9E7)>>>0),mn=Math.min(W,H);
   oldPaper(c,W,H,R);
-  const fq=thumb?1:Math.min(1,Math.sqrt(2.6e6/(W*H)));   // resolução da pintura
+  const fq=thumb?1:Math.min(1,Math.sqrt(9e6/(W*H)));   // resolução da pintura
   const paintAt=(X,Y,w,h,cx,cy,s,clip)=>{const pw=Math.max(8,Math.round(w*fq)),ph=Math.max(8,Math.round(h*fq)),sp=s*fq;
     LW=Math.max(1.2,thumb?1:mn/700)*fq/sp;
     const lay=paintSpec(g,pw,ph,x=>{x.translate(pw/2,ph/2);x.scale(sp,sp);x.translate(-cx,-cy)},Math.max(.35,Math.min(pw,ph)/900));
@@ -741,7 +783,7 @@ function newView(){
   const land=innerWidth>=innerHeight,opts=land?[[3,2],[4,3],[5,3],[4,2]]:[[2,3],[3,4],[3,5],[2,4]],[cols,rows]=opts[rnd()%opts.length];
   return{mode:'pra',cols,rows,seeds:Array.from({length:cols*rows},rnd),plate:rnd()%120+1,tech:pickTech()};
 }
-function dims(){const d=Math.min(2,devicePixelRatio||1);return[Math.round(innerWidth*d),Math.round(innerHeight*d)]}
+function dims(){let d=Math.min(2.5,Math.max(2,devicePixelRatio||1));const px=innerWidth*innerHeight*d*d;if(px>1e7)d*=Math.sqrt(1e7/px);return[Math.round(innerWidth*d),Math.round(innerHeight*d)]}
 function show(v,fade=true){
   back.classList.remove('on');void back.offsetWidth;
   compose(back,v,...dims());

@@ -38,3 +38,9 @@ Pedido do Estevão: aplicar a estética das pranchas da Máquina de Flores em Aq
 - Botão Voltar vem de `/lib/voltar.js`.
 
 - Setas laterais ‹ › (01/12/2026, pedido do Estevão): `/lib/setas.js` põe botões semitransparentes à esquerda e à direita da figura para a imagem anterior/próxima, sem tocar na imagem (o toque nelas não chega à obra). Script no <head> e chamada `Setas({anterior, proxima, alvo})`. Usam as mesmas `prev`/`next` dos botões ‹ › da barra.
+
+## Caderno de campo, 2ª versão (02/12/2026 — pedido: "qualidade gráfica uma ordem de grandeza acima")
+- Resolução: `dims()` usa 2–2,5× o tamanho da tela (teto 10 Mpx) e a pintura do caderno vai até 9 Mpx (antes 2,6).
+- `paintSpec()`: relevo da quitina — a silhueta do corpo sem as linhas finas (as áreas chapadas continuam como corpo) é desfocada em 4 raios e vira uma altura `HT`; dela sai a normal, com luz do alto à esquerda: lado da sombra com mais pigmento (`occ`), brilho especular e lustro reservados no papel (`lift`). Pernas, antenas e placas ganham volume.
+- Asas com iridescência (paleta cosseno pelo ruído) e lustro; sombra projetada leve, violácea, para baixo/direita (`SH` deslocada).
+- Papel novo igual ao da Máquina de Flores (`PAPERT()`, relevo tileável com luz rasante, manchas, pintas de mofo).

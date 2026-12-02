@@ -52,3 +52,9 @@ Jogo de nave no estilo Space Invaders / River Raid, feito para jogar no projetor
 - Faixas grandes (nome da nave-mãe, SETOR 3D, GUARDIÃO) encolhem para caber na largura (`fitSize`).
 - Barra de vida da nave-mãe: em tela estreita (W < 900) ocupa a largura toda abaixo do placar; nome embaixo, à direita. Naves-mãe encolhem em tela estreita (`sc` em `spawnBoss`).
 - Cruzador redesenhado (`SH.boss`): casco com asas, ponte de comando, núcleo, placas, 3 motores com chamas, pods e canhões (as rajadas saem dos canos, ±0,73·r), luzes de navegação piscando nas pontas das asas.
+
+## Controle do 3D pelo toque (02/12/2026, "muito limitado, não consigo direcionar")
+
+- Toque/mouse no 3D = joystick virtual: onde o dedo encosta vira o centro (`ptr.ox/oy`), arrastar dá direção e intensidade (raio `STICK_R`; o centro acompanha se o dedo passar do raio); atira sozinho enquanto toca. Anel e bolinha desenhados na tela.
+- Área de movimento da câmera maior (`CAMX` = ±950, y −400…320) e velocidade maior (880/620); inimigos nascem perto de onde a nave está e dentro da largura da tela.
+- Mira assistida (`lockTarget`): o inimigo cuja imagem está perto da mira fica marcado com um círculo vermelho girando e os tiros do J1 vão direto nele.

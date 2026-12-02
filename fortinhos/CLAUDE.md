@@ -10,6 +10,7 @@ Duelo de catapultas, inspirado de longe no Worms, publicado em https://estevaolu
 - Câmera (`camTarget`/`camUpdate`): zoom `VIEW_W×VIEW_H` células, segue a pedra; 🔭 / tecla V mostra o campo inteiro.
 - Cenários em `THEMES` (Campo, Deserto, Neve, Pôr do sol) com camadas de fundo, estratos, decorações.
 - Sons sintetizados (Web Audio, objeto `sfx`): caixa de papelão com pan estéreo (`sfx.box`, disparado no post-solve com intervalo por caixa).
+- Trilha sonora (`music`, 02/12/2026): sintetizada com lookahead (setInterval 25 ms, 150 ms à frente), Dó–Lá m–Fá–Sol, camadas marimba/baixo/bumbo/caixa/chimbal/melodia/tensão misturadas por fase em `MIX` (`moodNow`: menu, build 96 bpm, battle 112, flight = pedra no ar, ending = só a fanfarra). Melodia pentatônica nova por partida (`makePhrase`). Botão 🎵 / tecla M liga e desliga só a música (localStorage `fortinhos-musica`); 🔊 desliga tudo.
 - Robô: `cpuPlan` simula centenas de tiros (inclui vento e terreno) e escolhe o melhor, com erro conforme a dificuldade.
 - Botão Voltar: `/lib/voltar.js` com `data-voltar="embaixo"` (o canto de cima à esquerda é o placar).
 - Depois de qualquer mudança: commit e push no `main` (GitHub Pages).

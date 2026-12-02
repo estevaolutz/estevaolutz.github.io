@@ -25,6 +25,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 .mid{display:flex;gap:8px;align-items:center}
 #windArrow{display:inline-block;font-size:18px;letter-spacing:-3px;transition:transform .3s}
 .icon{font:inherit;font-size:18px;width:42px;height:42px;border:3px solid var(--ink);border-radius:50%;background:var(--paper);box-shadow:0 4px 0 var(--ink);cursor:pointer;padding:0}
+.icon.off{opacity:.45;text-decoration:line-through}
 .icon:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
 #bottom{position:fixed;left:8px;right:8px;bottom:10px;display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;pointer-events:none}
 #bottom>*{pointer-events:auto}
@@ -69,6 +70,7 @@ input[type=text]{font:inherit;font-size:16px;font-weight:700;border:3px solid va
   <div class="mid">
     <div class="pill" id="windBox" title="Vento">💨 <span id="windArrow"></span> <span id="windTxt">—</span></div>
     <button class="icon" id="btnZoom" aria-label="Ver o campo inteiro" title="Ver o campo inteiro (V)">🔭</button>
+    <button class="icon" id="btnMusic" aria-label="Música" title="Música (M)">🎵</button>
     <button class="icon" id="btnMute" aria-label="Som">🔊</button>
     <button class="icon" id="btnMenu" aria-label="Menu">☰</button>
   </div>
@@ -93,6 +95,7 @@ input[type=text]{font:inherit;font-size:16px;font-weight:700;border:3px solid va
     <li>Cada um monta sua barreira com o mesmo número de caixas, na faixa perto do meio: toque numa coluna para empilhar, toque numa caixa para tirar. A catapulta fica no fundo; arraste para mudar de lugar.</li>
     <li>Na sua vez, arraste a catapulta para andar atrás da barreira, puxe para trás em qualquer lugar da tela, como um estilingue (quanto mais longe, mais força), e aperte <b>Fogo!</b> O braço da catapulta gira e solta a pedra em arco.</li>
     <li>As caixas de papelão são leves e caem de verdade: acertar a base pode derrubar a torre inteira. Cuidado, seus tiros também batem na sua própria barreira!</li>
+    <li>Trilha sonora que muda com o jogo: 🎵 (ou a tecla M) liga e desliga só a música; 🔊 desliga todo o som.</li>
     <li>A câmera acompanha a pedra em voo; use o 🔭 (ou a tecla V) para ver o campo inteiro.</li>
     <li>Onde a pedra bate no chão ela abre uma cratera, e o que está em cima cai no buraco. Ganha quem acertar a catapulta do adversário. Se a pedra cair em cima de você, o outro ganha!</li>
   </ol></div>
@@ -300,9 +303,96 @@ const sfx = (() => {
     boom() { noise(1.0, .8, 520); tone(95, .9, 'sine', .45, 28); },
     win() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, .3, 'triangle', .17), i * 110)); },
     click() { tone(700, .05, 'square', .04); },
-    toggle() { muted = !muted; return muted; }
+    toggle() { muted = !muted; return muted; },
+    ctx() { return A(); },
+    out() { return master; }
   };
 })();
+
+// ---------- trilha sonora (sintetizada; muda conforme a fase do jogo) ----------
+// Dó – Lá menor – Fá – Sol. Camadas: marimba, baixo, bumbo, caixa, chimbal, melodia e "tensão".
+// Montagem: calma (96 bpm). Batalha: entra a bateria (112 bpm). Pedra no ar: chimbal em semicolcheias
+// e notas agudas rápidas. Vitória: a trilha sai e fica só a fanfarra. Melodia nova a cada partida.
+const music = (() => {
+  let on = true, timer = null, nextT = 0, step = 0, mood = 'menu', bus = null, delay = null, L = {}, phrase = null, noiseBuf = null;
+  try { on = localStorage.getItem('fortinhos-musica') !== '0'; } catch (e) {}
+  const VOL = .3, mtof = m => 440 * 2 ** ((m - 69) / 12);
+  const PROG = [[48, 52, 55], [45, 48, 52], [41, 45, 48], [43, 47, 50]];
+  const PENTA = [0, 2, 4, 7, 9];
+  const TEMPO = { menu: 90, build: 96, battle: 112, flight: 112, ending: 112 };
+  const MIX = {
+    menu:   { arp: .5, bass: .45, hat: 0, kick: 0, snare: 0, mel: 0, tens: 0 },
+    build:  { arp: .55, bass: .5, hat: .2, kick: .35, snare: 0, mel: .38, tens: 0 },
+    battle: { arp: .4, bass: .6, hat: .3, kick: .6, snare: .42, mel: .45, tens: 0 },
+    flight: { arp: .22, bass: .6, hat: .45, kick: .65, snare: .5, mel: 0, tens: .5 },
+    ending: { arp: 0, bass: 0, hat: 0, kick: 0, snare: 0, mel: 0, tens: 0 }
+  };
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  function makePhrase() {
+    const motif = Array.from({ length: 16 }, (_, i) => (i % 4 === 0 ? Math.random() < .85 : Math.random() < .28) ? pick(PENTA) + (Math.random() < .3 ? 12 : 0) : null);
+    phrase = Array.from({ length: 8 }, (_, bar) => {
+      const row = motif.map(n => (n !== null && bar % 2 && Math.random() < .35) ? (Math.random() < .5 ? null : pick(PENTA) + 12) : n);
+      if (bar === 3 || bar === 7) row.fill(null, 9);
+      return row;
+    });
+  }
+  function env(g, t, a, peak, d) { g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + d); }
+  function osc(ac, type, f, t, dur, peak, dest, f2) {
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t);
+    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    env(g, t, .004, peak, dur); o.connect(g).connect(dest); o.start(t); o.stop(t + dur + .06);
+  }
+  function hiss(ac, t, dur, peak, type, freq, dest) {
+    const s2 = ac.createBufferSource(); s2.buffer = noiseBuf;
+    const f = ac.createBiquadFilter(); f.type = type; f.frequency.value = freq;
+    const g = ac.createGain(); env(g, t, .002, peak, dur); s2.connect(f).connect(g).connect(dest); s2.start(t, Math.random() * .5); s2.stop(t + dur + .05);
+  }
+  function setup(ac) {
+    bus = ac.createGain(); bus.gain.value = on ? VOL : 0; bus.connect(sfx.out());
+    delay = ac.createDelay(1); delay.delayTime.value = .4; const fb = ac.createGain(); fb.gain.value = .28; const dl = ac.createBiquadFilter(); dl.type = 'lowpass'; dl.frequency.value = 2400;
+    delay.connect(dl).connect(fb).connect(delay); dl.connect(bus);
+    for (const k of Object.keys(MIX.menu)) { L[k] = ac.createGain(); L[k].gain.value = MIX[mood][k]; L[k].connect(bus); }
+    const send = ac.createGain(); send.gain.value = .35; L.arp.connect(send); L.mel.connect(send); send.connect(delay);
+    noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  function play(ac, t, st) {
+    const bar = Math.floor(st / 16), i = st % 16, ch = PROG[bar % 4], root = ch[0], hot = mood === 'battle' || mood === 'flight';
+    if (i % 2 === 0) { // marimba em colcheias
+      const n = ch[[0, 1, 2, 1, 0, 2, 1, 2][i / 2]] + 12 + (i === 6 || i === 14 ? 12 : 0);
+      osc(ac, 'sine', mtof(n), t, .3, .32, L.arp); osc(ac, 'sine', mtof(n) * 4, t, .05, .05, L.arp);
+    }
+    const bassPat = hot ? { 0: 0, 3: 0, 6: 7, 8: 0, 11: 0, 14: 12 } : { 0: 0, 8: 7 };
+    if (i in bassPat) osc(ac, 'triangle', mtof(root - 12 + bassPat[i]), t, hot ? .2 : .45, .5, L.bass);
+    if (i === 0 || i === 8 || (hot && i === 10)) osc(ac, 'sine', 140, t, .14, .9, L.kick, 42);
+    if (i === 4 || i === 12) { hiss(ac, t, .12, .55, 'bandpass', 1800, L.snare); osc(ac, 'triangle', 190, t, .06, .3, L.snare); }
+    if (mood === 'flight' || i % 2 === 0) hiss(ac, t, .03, i % 4 === 2 ? .3 : .18, 'highpass', 7500, L.hat);
+    const m = phrase && phrase[bar % 8][i];
+    if (m !== null && m !== undefined) { osc(ac, 'triangle', mtof(72 + m), t, .2, .26, L.mel); osc(ac, 'sine', mtof(84 + m), t, .08, .06, L.mel); }
+    if (mood === 'flight') osc(ac, 'square', mtof(ch[st % 3] + 24 + (i >= 8 ? 2 : 0)), t, .05, .07, L.tens);
+  }
+  function tick() {
+    const ac = sfx.ctx(); if (!ac || !bus) return;
+    if (nextT < ac.currentTime - .05) nextT = ac.currentTime + .03; // voltou de pausa ou do mudo
+    while (nextT < ac.currentTime + .15) { play(ac, nextT, step); nextT += 60 / TEMPO[mood] / 4; step = (step + 1) % 128; }
+  }
+  return {
+    start() { if (bus) return; const ac = sfx.ctx(); if (!ac) return; setup(ac); if (!phrase) makePhrase(); nextT = ac.currentTime + .1; timer = setInterval(tick, 25); },
+    newGame() { makePhrase(); step = 0; },
+    setMood(m) {
+      if (m === mood) return; mood = m;
+      const ac = sfx.ctx(); if (!ac || !bus) return;
+      for (const k of Object.keys(L)) L[k].gain.setTargetAtTime(MIX[m][k], ac.currentTime, m === 'ending' ? .06 : .35);
+    },
+    toggle() {
+      on = !on; try { localStorage.setItem('fortinhos-musica', on ? '1' : '0'); } catch (e) {}
+      const ac = sfx.ctx(); if (ac && bus) bus.gain.setTargetAtTime(on ? VOL : 0, ac.currentTime, .15); else if (on) this.start();
+      return on;
+    },
+    get on() { return on; }
+  };
+})();
+const moodNow = () => S.phase === 'menu' ? 'menu' : (S.phase === 'build' || S.phase === 'handoff') ? 'build'
+  : S.phase === 'battle' ? ((S.proj || S.launch) ? 'flight' : 'battle') : 'ending';
 
 // ---------- canvas / coordenadas ----------
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
@@ -571,6 +661,7 @@ function newGame() {
     { x: 54.5, y: BASE, aim: { a: 130, p: .62 }, arm: cockAng(1, .62), ghost: null, fly: null }
   ];
   S.blocks = []; S.bodies = []; S.world = null; S.camHold = null;
+  music.newGame();
   S.themeNow = S.theme === 'surpresa' ? Object.keys(THEMES)[rnd(0, 3)] : S.theme; S.parts = []; S.proj = null; S.winner = -1; S.timers = []; S.cpu = null; S.settleT = -1;
   S.builder = 0; S.phase = 'build'; S.windV = 0; S.turnReady = false; S.launch = null;
   genTerrain(); S.terBody = null; S.players.forEach(P => { const q = catPose(P.x); P.y = q.y; P.tilt = q.tilt; });
@@ -692,6 +783,10 @@ bind('btnAgain', () => { sfx.click(); newGame(); });
 bind('btnToMenu', () => { sfx.click(); showOv('ovWin', false); S.phase = 'menu'; refreshMenu(); showOv('ovMenu', true); updateUI(); });
 bind('btnMenu', () => { sfx.click(); S.timers = []; S.cpu = null; S.phase = 'menu'; ['ovHand', 'ovWin'].forEach(i => showOv(i, false)); refreshMenu(); showOv('ovMenu', true); updateUI(); });
 bind('btnZoom', () => { S.overview = !S.overview; document.getElementById('btnZoom').textContent = S.overview ? '🔍' : '🔭'; sfx.click(); });
+bind('btnMusic', () => { const on = music.toggle(); document.getElementById('btnMusic').classList.toggle('off', !on); });
+document.getElementById('btnMusic').classList.toggle('off', !music.on);
+addEventListener('pointerdown', () => { if (music.on) music.start(); });
+addEventListener('keydown', e => { if ((e.key === 'm' || e.key === 'M') && e.target.tagName !== 'INPUT') document.getElementById('btnMusic').click(); });
 bind('btnMute', () => { const m = sfx.toggle(); document.getElementById('btnMute').textContent = m ? '🔇' : '🔊'; });
 refreshMenu(); updateUI();
 if (!pl) { document.querySelector('#ovMenu .sub').textContent = 'Não consegui carregar o motor de física. Verifique a internet e recarregue a página.'; document.getElementById('btnStart').disabled = true; }
@@ -752,6 +847,7 @@ addEventListener('keydown', e => {
 
 // ---------- atualização ----------
 function update(dt) {
+  music.setMood(moodNow());
   camUpdate(dt);
   for (const t of S.timers.slice()) { t.t -= dt; if (t.t <= 0) { S.timers.splice(S.timers.indexOf(t), 1); t.fn(); } }
   for (const c of clouds) { c.x += (c.v + S.windV * .9) * dt; if (c.x > W + 8) c.x = -8; if (c.x < -8) c.x = W + 8; }

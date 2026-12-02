@@ -15,7 +15,7 @@ Duelo de catapultas, inspirado de longe no Worms, publicado em https://estevaolu
   - Munições (`AMMO`): pedra ∞, bomba (cratera 2,8 + empurrão radial + dano por distância), boliche (pesada, rola, "Strike!" com 4+ caixas), tripla (3 pedrinhas ±5°), balão d'água (empurra, não cava). Vários projéteis ao mesmo tempo em `S.projs`; colisões chegam por `pr.ev` (begin-contact). Seletor na barra de baixo / teclas 1–5.
   - Vidas: `MAXHP` 3; `damage()` (direto 1, raspão/estouro/caixa caindo/água ½; cooldown curto). Corações no placar e sobre a catapulta.
   - Presentes de paraquedas (`S.gifts`, 35% por turno a partir do 3º): acertar dá +1 munição especial ou +2 caixas.
-  - Conserto: +1 caixa por turno no estoque (`P.stock`, máx. 6), botão 📦 / tecla B; o robô também usa (`cpuRepair`).
+  - Conserto: +1 caixa por turno no estoque (`P.stock`, máx. 6), botão 📦 / tecla B (uma caixa por toque; o modo desliga sozinho depois de pôr); o robô também usa (`cpuRepair`, só com 2+ no estoque, metade das vezes, caixa apoiada no chão à frente da catapulta). Toda caixa posta mostra "+📦" ("🤖 +📦" no robô).
   - Emoção: câmera lenta (`updateSlow`, pedra chegando perto do alvo e tiro fatal), textos flutuantes (`addText`: Quase!, Na mosca!, Fogo amigo!, BUM!, Splash!, Strike!), expressões (medo, feliz, dor, surpresa, piscar) e replay do tiro decisivo (`S.rec` grava corpos/projéteis/catapultas e o terreno a cada cratera; `startReplay`).
   - Cronômetro opcional (`S.timer` 20/30 s; atira sozinho no zero) e morte súbita (`S.sudden`, a partir do turno `SD_TURN` a água sobe 0,75 por turno; caixas boiam; submerso perde ½).
   - Torneio melhor de 3/5 (`S.series`, `S.sw`).

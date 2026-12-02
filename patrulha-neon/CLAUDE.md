@@ -14,3 +14,9 @@ Jogo de nave no estilo Space Invaders / River Raid, feito para jogar no projetor
 - localStorage: `pn_cfg` (ajustes) e `pn_hi` (recorde).
 - Botão Voltar: `/lib/voltar.js` com `data-voltar="embaixo-direita"` (placar no canto de cima à esquerda, vidas à direita).
 - Depois de qualquer mudança: commit e push no `main` (GitHub Pages).
+
+## Sem internet e app do projetor (02/12/2026)
+
+- Web: instalável (PWA) — `manifest.json`, `sw.js` (cache `patrulha-neon-vN`; subir o número quando mudar a lista de arquivos), ícones `icon-192.png`/`icon-512.png`/`apple-touch-icon.png`, fonte local `audiowide.woff2` (@fontsource, sem Google Fonts). Botão "Instalar app" aparece quando o navegador oferece.
+- Android (projetor HY300, Android 11): `android/patrulha-neon/` — WebView em tela cheia com o jogo em `assets/` (`MainActivity.java`, Voltar do controle remoto chama `window.voltarApp()`, sair do app chama `window.pausarApp()`). Montado sem Gradle por `build.sh` (aapt2, javac, d8, zipalign, apksigner) no GitHub Actions (`.github/workflows/patrulha-neon-apk.yml`), que faz commit de `patrulha-neon/patrulha-neon.apk` e do registro `android/patrulha-neon/ultimo-build.log`. O APK usa a mesma página, sem o que está entre `<!--web-->` e `<!--/web-->`. Assinatura: segredos do repositório `APK_KEYSTORE_B64` (keystore em base64, alias `patrulha`) e `APK_KEYSTORE_PASS`; sem eles, o `build.sh` gera uma chave provisória a cada montagem (então uma versão nova só instala depois de desinstalar a anterior). Nunca pôr keystore nem senha no repositório (é público).
+- Controle remoto: setas navegam nos menus e movem a nave; OK (Enter) atira e confirma; Voltar pausa / volta ao menu / fecha.

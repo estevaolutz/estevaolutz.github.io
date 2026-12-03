@@ -20,3 +20,8 @@ Bateria eletrônica (trip hop / trap / jungle) controlada pelo Korg nanoPAD2, co
 - Qualquer alteração: commit e push direto (GitHub Pages publica sozinho).
 
 - Botão "Voltar" para a página principal: vem de `/lib/voltar.js` (script no <head>). Não tirar; página nova → `python3 tools/voltar.py` na raiz do repositório.
+
+## Estilo NUXX (dez/2026)
+- 4º estilo, batida no espírito de "Born Slippy (Nuxx)" do Underworld: 139 BPM, sem swing. Padrão A = 32 passos da subida (bumbo quebrado, rufo no fim); B = 64 passos do drop (bumbo 4x4, caixa+palma no 2 e 4, chimbal aberto no contratempo, baixo sub pulsando, rufo no 4º compasso).
+- `STYLES.nuxx.preset = true`: ao trocar PARA ele, gravações de outro estilo não são copiadas (a batida pronta não é sobrescrita). Trocar a partir dele leva a gravação normalmente.
+- O helper `P()` aceita linhas de 16, 32, 48 ou 64 caracteres (`len` = tamanho da linha).

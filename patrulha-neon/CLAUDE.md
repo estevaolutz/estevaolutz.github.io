@@ -73,3 +73,7 @@ Ciclo: zona 2D (15 ondas, 3 naves-mãe) → portal → setor 3D → volta por ou
 - Chefes especiais 3D (`CHEFES3D`, `spawnBoss3d`/`updateBoss3d`): Guardião (anel, só o núcleo leva dano), Leviatã (serpente de 12+ gomos que seguem a cabeça e protegem; cada gomo derrubável), Olho (satélites em órbita formam um escudo; só depois de destruí-los o olho leva dano). Partes = `parts3d()`; dano unificado em `damage3d`; tiro contra o chefe em `boltBoss`.
 - Bônus no 3D (`V3.pows`): caem de inimigos e chegam em cápsulas; pega atirando nelas ou passando por dentro (`collect3d`). Armas no 3D: laser (feixe contínuo no alvo travado), mísseis teleguiados, onda (anel que avança e cresce), drones (atiram mísseis), refletor (orbes que chegam são destruídos), escudo, triplo, rápido, bomba, vida.
 - Música (`TH`, `themeFor`, `musicMode`): tema por zona (z0 synthwave Lá menor 122, z1 Mi frígio pesado 108, z2 nebulosa lídia 100, z3 Ré dórico galope 138), por setor 3D (s0 trance Fá♯ menor 128, s1 breakbeat Dó menor 140 com baixo "reese", s2 industrial Si♭ menor 116), nave-mãe 2D (`boss`, muda tom/andamento) e chefe 3D (`boss3d` = tema do setor +12 bpm). Padrões de bateria/baixo/arpejo por tema em `playStep`.
+
+## Ajustes (03/12/2026)
+- Vidas no HUD: um ícone de nave + "×N" no canto de cima à direita (antes uma fileira de ícones que invadia o placar).
+- Onda no 3D: faixa horizontal (arco largo que se abre para os lados e avança), não mais anel; acerta quem está na altura dela (±70 + tamanho); com tiro triplo saem três faixas em alturas diferentes.

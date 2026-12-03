@@ -351,8 +351,11 @@ function loadClips(){
 const LOW=new Set(['n1','n2','n3','n4','n5','n6','n7','n8','n9','n10','nham','hummm','gostoso','nham-nham','delicia','mais-uma']);
 /* instruções: enquanto o chef fala, a criança espera (toques são ignorados) */
 const BLOCK=new Set(['oi','formato','massa','misturar','rolo','molho','chocolate','queijo','granulado','ingredientes','invente','montada','forno','ding','comer','fim']);
-function falando(){return !!speech||pending.length>0;}
-function travado(){return (speech&&speech.block)||pending.some(p=>p.block);}
+/* as ações são liberadas a partir da metade de cada fala (não precisa esperar a frase acabar) */
+const METADE=.5;
+function meio(){return !speech||performance.now()>=speech.livre;}
+function falando(){return !meio()||pending.length>0;}
+function travado(){return (speech&&speech.block&&!meio())||pending.some(p=>p.block);}
 /* espera pelo menos ms e depois o fim de todas as falas; aí executa */
 function aposFala(ms,fn){const tk=token;const t0=performance.now();
   (function chk(){if(tk!==token)return;if(performance.now()-t0<ms||falando()){setTimeout(chk,100);return;}fn();})();}
@@ -362,12 +365,12 @@ let speech=null,pending=[],speechId=0,clipSrc=null;
 function stopSpeech(){speechId++;speech=null;if(clipSrc){try{clipSrc.stop();}catch(e){}clipSrc=null;}if(ttsUsed)try{speechSynthesis.cancel();}catch(e){}}
 function stopClips(){stopSpeech();pending=[];}
 function speakItem(it){
-  const id=++speechId;speech={prio:it.prio,id,block:it.block};setBubble(it.text);
+  const id=++speechId;speech={prio:it.prio,id,block:it.block,livre:performance.now()+METADE*Math.min(6000,400+it.text.length*65)};setBubble(it.text);
   const done=()=>{if(id!==speechId)return;speech=null;clipSrc=null;$('#chefMini').classList.remove('talk');setTimeout(nextSpeech,120);};
   const comGrav=Object.keys(CLIPS).length>0;
-  if(!muted&&comGrav&&!it.keys.some(k=>CLIPS[k])){talk(0);setTimeout(done,1200+it.text.length*45);return;}
+  if(!muted&&comGrav&&!it.keys.some(k=>CLIPS[k])){talk(0);speech.livre=performance.now()+METADE*(1200+it.text.length*45);setTimeout(done,1200+it.text.length*45);return;}
   if(!muted&&comGrav){it={...it,keys:it.keys.filter(k=>CLIPS[k])};
-    const a=audio();let i=0,total=0;it.keys.forEach(k=>total+=CLIPS[k].duration);talk(total*1000+200);
+    const a=audio();let i=0,total=0;it.keys.forEach(k=>total+=CLIPS[k].duration);talk(total*1000+200);speech.livre=performance.now()+METADE*(total*1000+60*(it.keys.length-1));
     const playOne=()=>{if(id!==speechId)return;if(i>=it.keys.length){done();return;}
       const src=a.createBufferSource();src.buffer=CLIPS[it.keys[i++]];const g=a.createGain();g.gain.value=1.4;src.connect(g);g.connect(a.destination);
       src.onended=()=>setTimeout(playOne,60);clipSrc=src;src.start();};

@@ -1,0 +1,12 @@
+# Veterinária da Sofia
+
+Jogo infantil (5 anos) para iPad e computador, publicado em https://estevaolutz.github.io/veterinaria-da-sofia/ (aba Jogos). Irmão da Pizzaria e da Confeitaria da Sofia.
+
+- Arquivo único: `index.html` (HTML + CSS + JS, sem bibliotecas). Bichos em SVG (`petSVG`: cachorro, gato, coelho, 3 cores cada), sons sintetizados com Web Audio.
+- Dois modos: Consultório (sala de espera com 4 pacientes, um de cada doença em `DOENCAS`: pulga, espinho, torcida, febre) e Hora do banho (`banhoPassos`).
+- Motor de passos: cada passo tem `tool`, `type` ('drop' soltar na zona, 'rub' esfregar na zona, 'pull' puxar o espinho), `zone` (zBody, zHead, zMouth, pawR), `need` (distância em unidades do SVG), `mov`, `ini`, `fim` e `say` (número da fala). A ferramenta da vez brilha na maleta.
+- Todo gesto usa Pointer Events (dedo e mouse); no toque, o ponto ativo fica 46 px acima do dedo.
+- Falas: tabela `FALA` (número → texto). As falas não citam o nome do bicho (o nome só aparece na tela) para poderem ser gravadas. Gravações em `audio/NN.mp3`, listadas em `audio/lista.json` (ex.: [1,2,3]); sem gravação, usa a voz do aparelho (speechSynthesis). 38 e 39 (Au au, Miau) só tocam se gravadas. Para incluir: mp3 mono (ffmpeg -i in -ac 1 -ar 44100 -q:a 3, com corte de silêncio e normalização), salvar como NN.mp3 e pôr o número em lista.json.
+- Estrelas no localStorage `vetSofiaEstrelas`.
+- Botão "Voltar": `/lib/voltar.js` (posto por `python3 tools/voltar.py`).
+- Depois de qualquer mudança: commit e push no `main` (GitHub Pages).

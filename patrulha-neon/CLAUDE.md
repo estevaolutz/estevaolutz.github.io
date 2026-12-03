@@ -58,3 +58,18 @@ Jogo de nave no estilo Space Invaders / River Raid, feito para jogar no projetor
 - Toque/mouse no 3D = joystick virtual: onde o dedo encosta vira o centro (`ptr.ox/oy`), arrastar dá direção e intensidade (raio `STICK_R`; o centro acompanha se o dedo passar do raio); atira sozinho enquanto toca. Anel e bolinha desenhados na tela.
 - Área de movimento da câmera maior (`CAMX` = ±950, y −400…320) e velocidade maior (880/620); inimigos nascem perto de onde a nave está e dentro da largura da tela.
 - Mira assistida (`lockTarget`): o inimigo cuja imagem está perto da mira fica marcado com um círculo vermelho girando e os tiros do J1 vão direto nele.
+
+## Zonas, setores 3D e música por fase (02/12/2026)
+
+Ciclo: zona 2D (15 ondas, 3 naves-mãe) → portal → setor 3D → volta por outro portal para a próxima zona 2D → …
+
+- Zonas 2D (`ZONES`, `zoneOf(onda)` = (onda−1)/15; cenário em `initZone`/`drawZoneBg`, inimigos por zona em `ZPOOL` (tipo, onda local de estreia, peso); depois da 4ª zona repetem mais difíceis, misturando inimigos):
+  1. Órbita — estrelas; inimigos originais.
+  2. Cinturão de Asteroides — rochas ao fundo; `rocha` (se parte em 2 → 2), `cometa` (rastro, quica nas bordas), `orbitador` (gira em volta de um ponto atirando e depois investe).
+  3. Nebulosa — faixas de nuvem e relâmpagos; `fantasma` (some e fica intangível, reaparece em outro lugar), `medusa` (tentáculos, solta esporos teleguiados), `espelho` (fechado reflete os tiros de volta, só leva dano aberto).
+  4. Cânion (homenagem ao River Raid) — margens que rolam (`cany`, `canyonAt(y)`); encostar machuca; `helice` (helicóptero), `barco`, `ponte` (atravessa o rio de margem a margem: tem que ser destruída).
+- Naves-mãe: 6 modelos (`BOSSES`), 3 por zona — Cruzador, Colmeia, Fortaleza | Arraia, Mineradora (arremessa rochas, investida), Hidra (3 cabeças: três raios, solta serpentes). `bossInfo`: kind = (k−1)%6, tier = (k−1)/6.
+- Setores 3D (`V3.sector` = (ciclo−1)%3, `SETORES`): Hiperespaço (sol synthwave + chão de grade), Túnel de Luz (anéis; área de voo menor, `bounds3d`), Campo de Destroços (planeta ao fundo, rochas `rocha3` que vêm na direção da nave). Meta de inimigos maior (30 + 8 por ciclo), esquadrilhas em V a cada 10.
+- Chefes especiais 3D (`CHEFES3D`, `spawnBoss3d`/`updateBoss3d`): Guardião (anel, só o núcleo leva dano), Leviatã (serpente de 12+ gomos que seguem a cabeça e protegem; cada gomo derrubável), Olho (satélites em órbita formam um escudo; só depois de destruí-los o olho leva dano). Partes = `parts3d()`; dano unificado em `damage3d`; tiro contra o chefe em `boltBoss`.
+- Bônus no 3D (`V3.pows`): caem de inimigos e chegam em cápsulas; pega atirando nelas ou passando por dentro (`collect3d`). Armas no 3D: laser (feixe contínuo no alvo travado), mísseis teleguiados, onda (anel que avança e cresce), drones (atiram mísseis), refletor (orbes que chegam são destruídos), escudo, triplo, rápido, bomba, vida.
+- Música (`TH`, `themeFor`, `musicMode`): tema por zona (z0 synthwave Lá menor 122, z1 Mi frígio pesado 108, z2 nebulosa lídia 100, z3 Ré dórico galope 138), por setor 3D (s0 trance Fá♯ menor 128, s1 breakbeat Dó menor 140 com baixo "reese", s2 industrial Si♭ menor 116), nave-mãe 2D (`boss`, muda tom/andamento) e chefe 3D (`boss3d` = tema do setor +12 bpm). Padrões de bateria/baixo/arpejo por tema em `playStep`.

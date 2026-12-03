@@ -28,5 +28,6 @@ Duelo de catapultas, inspirado de longe no Worms, publicado em https://estevaolu
 - Mira (02/12/2026): `beginTurn` zera `P.aim` (50°/130°, 62%) a cada vez — a mira de um tiro não passa para o seguinte. O rastro fantasma do último tiro continua.
 - Zoom: toda partida/desafio começa com a visão geral ligada (`S.overview = true` em `resetRound`, botão 🔍).
 - `chalStart` esconde todas as telas (menu, fim, desafios) — antes "Tentar de novo" deixava a tela de fim por cima.
+- Morte pela água (morte súbita): `damage(...,'agua')` passa `how` para `win`; com `how === 'agua'` a catapulta não explode — `fly.sink` a faz afundar devagar balançando, soltar bolhas (`parts` com `bub`) e sumir (alpha `fly.a`). Banner "🌊 X afundou!".
 - Botão Voltar: `/lib/voltar.js` com `data-voltar="embaixo"` (o canto de cima à esquerda é o placar).
 - Depois de qualquer mudança: commit e push no `main` (GitHub Pages).

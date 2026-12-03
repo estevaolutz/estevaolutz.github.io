@@ -77,3 +77,8 @@ Ciclo: zona 2D (15 ondas, 3 naves-mãe) → portal → setor 3D → volta por ou
 ## Ajustes (03/12/2026)
 - Vidas no HUD: um ícone de nave + "×N" no canto de cima à direita (antes uma fileira de ícones que invadia o placar).
 - Onda no 3D: faixa horizontal (arco largo que se abre para os lados e avança), não mais anel; acerta quem está na altura dela (±70 + tamanho); com tiro triplo saem três faixas em alturas diferentes.
+
+## Sons (03/12/2026)
+- Efeitos refeitos em camadas (`sfx`, `boom`): cada voz sai por `outV(x, reverb, volume)` — panorâmico estéreo pela posição x na tela + envio para um reverb curto (convolver com resposta gerada) — e passa pelo compressor geral. `okT` limita repetições (tiro 45 ms, impacto 35 ms…) para não embolar.
+- Explosão: grave senoidal que cai (95→32 Hz), golpe triangular, corpo de ruído em passa-baixas com distorção (waveshaper tanh) e estilhaços (grãos de ruído agudo espalhados); tamanho controla duração, brilho e reverb. Tiro: quadrada + triangular com queda rápida de afinação e clique de ruído, afinação levemente aleatória. Impacto: três parciais inarmônicas (metálico) + clique. Escudo/bloqueio: ruído em passa-faixa ressonante + sinos. Míssil: varredura de ruído; Onda: FM; Morte: explosão grande + glitch; Bomba: explosão + queda grave longa.
+- Níveis medidos (render offline): tiros ≈ −19 dBFS de pico, impactos ≈ −17, explosões −7 a −5, bomba −1,4; sem clipe.

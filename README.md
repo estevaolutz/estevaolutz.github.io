@@ -27,6 +27,7 @@ Publicados em https://estevaolutz.github.io
 Cada app fica numa pasta própria e abre em `https://estevaolutz.github.io/<pasta>/`.
 
 - Mapas e atlas em 3D: `odisseia`, `alexandre`, `mitologia-grega`, `cabeza-de-vaca`, `generais-romanos`, `roma`, `antartida`, `amyr-klink`, `stalingrado`, `dia-d`, `asimov-universe`
+- `linha-do-tempo` — Linha do Tempo da Humanidade (03/dez/2026, aba Mapas e atlas): quadro sincronóptico com 16 regiões à esquerda e o tempo correndo para a direita, de 300 mil anos atrás até hoje (~280 faixas e marcos); escala diferente por época (linhas tracejadas), zoom, busca, atalhos de eras e ficha com "Enquanto isso, no resto do mundo". Dados no array `D` do próprio index.html. Página única.
 - Mapas de livros: `le-guin` — as obras de Ursula K. Le Guin num grafo (D3) com as ligações entre livros e séries; vistas Constelação e Linha do tempo. Página única.
 - Plugins de áudio (aba própria na página inicial): `plugins/` — página única com Cola Fase, Âncora de Fase, Mordaça, Acaso, Faxina e Piloto de Voz; os instaladores (.zip com AU + VST3 + "Instalar <nome>.command") ficam em `plugins/downloads/`. Fonte dos plugins: `~/Projetos/Lutz Audio Plugins` (uma pasta por plugin).
 - Instrumentos sonoros (aba própria na página inicial): `dedalus`, variações do antigo Dedalus II (`tinta-viva`, `cordas-de-luz`, `enxame`, `escultura-liquida`, `osciloscopio`), `mesa-reativa`, `gotas`, `grade`, `harpa-de-ar`, `quebrada`, `acaso-synth` (Grade e Harpa de Ar saíram de Obras audiovisuais em 01/12/2026)

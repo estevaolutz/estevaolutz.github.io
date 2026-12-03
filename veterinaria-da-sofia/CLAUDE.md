@@ -2,7 +2,8 @@
 
 Jogo infantil (5 anos) para iPad e computador, publicado em https://estevaolutz.github.io/veterinaria-da-sofia/ (aba Jogos). Irmão da Pizzaria e da Confeitaria da Sofia.
 
-- Arquivo único: `index.html` (HTML + CSS + JS, sem bibliotecas). Bichos em SVG (`petSVG`: cachorro, gato, coelho, 3 cores cada), sons sintetizados com Web Audio.
+- Arquivo único: `index.html` (HTML + CSS + JS, sem bibliotecas). Sons sintetizados com Web Audio.
+- Visual (refeito em 03/dez/2026, estilo livro infantil): bichos em SVG com gradientes por instância (`petSVG`: cachorro, gato, coelho; `v` = variante de cor 0–2 com marcas próprias — mancha, listras de gato; coleira; olhos com íris e brilho, cílios nas fêmeas; sola rosa da pata aparece quando a pata está erguida). Gradientes compartilhados (efeitos, ferramentas) ficam no `<svg>` de `<defs>` no início do `<body>` (ids g*/i*). Cenários em SVG atrás do bicho: `cenaClinica()` (janela, prateleira, diploma, potinho, planta; também é o fundo da sala de espera) e `cenaBanho()` (azulejos, espelho, toalha, bolhas flutuando). Ferramentas desenhadas em `IC`, avatar da doutora em `AV`. Ao remover ids de miniaturas, só os ids de lógica são tirados (os de gradiente ficam).
 - Dois modos: Consultório (sala de espera com 4 pacientes, um de cada doença em `DOENCAS`: pulga, espinho, torcida, febre) e Hora do banho (`banhoPassos`).
 - Motor de passos: cada passo tem `tool`, `type` ('drop' soltar na zona, 'rub' esfregar na zona, 'pull' puxar o espinho), `zone` (zBody, zHead, zMouth, pawR), `need` (distância em unidades do SVG), `mov`, `ini`, `fim` e `say` (número da fala). A ferramenta da vez brilha na maleta.
 - Todo gesto usa Pointer Events (dedo e mouse); no toque, o ponto ativo fica 46 px acima do dedo.

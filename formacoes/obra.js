@@ -116,7 +116,7 @@
       bt.append(bv,bb,ba);el.append(img,leg,bt);grade.appendChild(el);}
   }
   function fecharGaleria(){galeria.classList.remove('on');paused=pausaAntes;if(!paused)nextAt=performance.now()+INTERVAL;}
-  let jszip=null;const carregaZip=()=>jszip||(jszip=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';sc.onload=()=>res(window.JSZip);sc.onerror=rej;document.head.appendChild(sc);}));
+  let jszip=null;const carregaZip=()=>jszip||(jszip=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='/lib/vendor/jszip.min.js';sc.onload=()=>res(window.JSZip);sc.onerror=rej;document.head.appendChild(sc);}));
   document.getElementById('gZip').onclick=async()=>{const a=await DB.all();if(!a.length)return toast('Nenhuma imagem salva');
     try{toast('Montando o .zip…');const Z=await carregaZip(),z=new Z(),f=z.folder(CFG.chave+'-salvas');a.forEach(r=>f.file(r.file,r.blob));
       const b=await z.generateAsync({type:'blob'});baixarBlob(b,CFG.chave+'-salvas.zip');toast(a.length+' imagens no .zip');}catch(_){toast('Não foi possível montar o .zip');}};

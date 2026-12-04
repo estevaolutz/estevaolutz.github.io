@@ -34,10 +34,11 @@ class Cartoes(HTMLParser):
             self.em_t = True
             self.sec = ''
         elif tag == 'a' and 'c' in cls:
-            self.atual = {'secao': self.sec, 'href': a['href'], 'titulo': '', 'descricao': '', 'versoes': []}
+            self.atual = {'secao': self.sec, 'href': a['href'], 'titulo': '', 'descricao': '', 'versoes': [],
+                          'estado': a.get('data-estado')}
         elif tag == 'div' and 'c' in cls and 'dual' in cls:
             self.atual = {'secao': self.sec, 'href': None, 'titulo': '', 'descricao': '', 'versoes': [],
-                          'celular': a.get('data-cel')}
+                          'celular': a.get('data-cel'), 'estado': a.get('data-estado')}
             self.prof_dual = 1
         elif tag == 'div' and self.prof_dual:
             self.prof_dual += 1
@@ -188,6 +189,8 @@ def principal():
                     codigo += f.read()
             except OSError:
                 pass
+        # o bloco de compartilhamento (tools/metadados.py) não é código da obra: não conta para etiquetas nem ligações
+        codigo = re.sub(r'<!-- og:inicio.*?<!-- og:fim -->', '', codigo, flags=re.S)
         etiquetas = [k for k, pads in SINAIS.items() if any(re.search(x, codigo) for x in pads)]
         if 'conjecturas/' in pasta + '/' and pasta != 'conjecturas':
             # o núcleo das conjecturas é embutido no build: som, vista 3D, gravação
@@ -207,7 +210,8 @@ def principal():
         if 'projecao' in etiquetas or sec in ('Mapping',):
             aparelhos.append('projetor')
         entradas = [e for e in ('camera', 'microfone', 'midi', 'joystick', 'maos') if e in etiquetas]
-        estado = 'teste' if sec == 'Testes' else 'pronto'
+        # estado (dez/2026): data-estado="desenvolvimento" ou "estudo" no cartão; aba Testes = teste; o resto = pronto
+        estado = c.get('estado') or ('teste' if sec == 'Testes' else 'pronto')
         item = {
             'id': pasta.replace('/', '--') + ('--' + ancora if ancora else ''),
             'titulo': html.unescape(c['titulo'].strip()),

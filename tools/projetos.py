@@ -189,6 +189,16 @@ def principal():
                     codigo += f.read()
             except OSError:
                 pass
+        # obra com modos em outras pastas (cartão dual: Feedback Digital, Ceraunoscópio…): o código dos modos também conta
+        for v in c['versoes']:
+            vp = pasta_de(v['href'])
+            if vp and vp.split('/')[0] != pasta.split('/')[0] and vp.split('/')[0] != 'plugins':
+                for arq in arquivos_codigo(vp, False):
+                    try:
+                        with open(arq, encoding='utf-8', errors='ignore') as f:
+                            codigo += f.read()
+                    except OSError:
+                        pass
         # o bloco de compartilhamento (tools/metadados.py) não é código da obra: não conta para etiquetas nem ligações
         codigo = re.sub(r'<!-- og:inicio.*?<!-- og:fim -->', '', codigo, flags=re.S)
         etiquetas = [k for k, pads in SINAIS.items() if any(re.search(x, codigo) for x in pads)]

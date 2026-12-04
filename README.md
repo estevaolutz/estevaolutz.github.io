@@ -13,6 +13,13 @@ Publicados em https://estevaolutz.github.io
 - Aba **Feedback** (01/12/2026): reúne Feedback Analógico, Feedback das Mãos, Feedback Digital, Feedback Joystick e os estudos Rios de Tinta e Túnel de Espelhos (saíram de Obras audiovisuais). Reação-Difusão passou para a aba Natureza em 01/12/2026. Ainda em 01/12/2026 a aba Feedback saiu das abas de bastidor e virou família própria na Vitrine (fileira "Feedback", cor laranja, entra no destaque grande).
 - As propostas Mosaico e Índice e a página de comparação estão no branch `backup-paginas-iniciais-2026-12-01`.
 
+## Projetos juntados (04/12/2026)
+
+Backup do estado anterior no branch `backup-antes-de-juntar-2026-12-04`.
+- **Formações + Formações em Cor** → uma obra, `formacoes/` (`?cor` ou botão ◐ Cor). `formacoes-cor/` redireciona.
+- **Feedback Digital** = um cartão com quatro modos: Acaso (`feedback-digital/`), Mãos (`feedback-maos/`), Joystick (`feedback-joystick/`), Voz (`silhueta-de-voz/`). **Ceraunoscópio** = MIDI (`ceraunoscopio/`) e Mãos (`raios-nas-maos/`). Cada modo continua na sua pasta (os códigos já tinham se separado demais para virar um arquivo só sem risco, e o app instalável e os ajustes de cada um ficam), e `lib/modos.js` põe no alto de cada página a barra que troca de modo (`<script src="/lib/modos.js" data-grupo="feedback|raios" defer>`; grupos no próprio arquivo). Na Lista completa são cartões `dual multi` com um botão por modo; `tools/projetos.py` junta as etiquetas das pastas dos modos.
+- Cola Fase e Âncora de Fase continuam separados: juntar os dois é trabalho no código dos plugins (JUCE, `~/Projetos/Lutz Audio Plugins`).
+
 ## Portfólio, inglês, estados e compartilhamento (04/12/2026)
 
 - **Portfólio × outros projetos**: a Vitrine mostra primeiro as abas do portfólio artístico (`PORTFOLIO` em `lib/familias.js`: Obras audiovisuais, Instrumentos sonoros, Natureza, Feedback, Conjecturas) e depois uma divisão "Outros projetos" com as demais, na mesma ordem de abas de 02/12/2026. `https://estevaolutz.github.io/?portfolio` mostra só o portfólio (mais a fileira de Mapping), para mandar a curadores e festivais.

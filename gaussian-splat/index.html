@@ -75,6 +75,7 @@ input[type=range]{width:100px;accent-color:#fff}
       <button id="freeze" aria-pressed="false">Congelar</button>
       <button id="flip" title="Câmera da frente / de trás">⟲ Trocar</button>
       <label>Relevo <input id="relief" type="range" min="0" max="1.5" step="0.01" value="0.55"></label>
+      <label>Detalhe <input id="detail" type="range" min="0" max="1" step="0.01" value="0.5"> <span id="dval"></span></label>
       <label>Traço <input id="stroke" type="range" min="0" max="2" step="0.01" value="1"></label>
     </div>
     <span class="sep"></span>
@@ -177,18 +178,25 @@ async function startCam(){
   source='camera';src=vid;vid.removeAttribute('src');vid.muted=true;vid.loop=false;marcar();
   say('Abrindo a câmera…');
   try{if(stream)stream.getTracks().forEach(t=>t.stop());
-    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1280},height:{ideal:720}},audio:false});
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1920},height:{ideal:1080}},audio:false});
     vid.srcObject=stream;await vid.play();say('');
   }catch(e){say('Não consegui abrir a câmera. Toque para tentar de novo.',true)}}
 addEventListener('camera-trocada',()=>{if(stream&&vid.srcObject!==stream)vid.srcObject=stream});
+/* Detalhe: número de gaussianas em escala logarítmica (celular 8 mil–150 mil, computador 10 mil–400 mil) */
+const DMIN=small?8000:10000,DMAX=small?150000:400000;
+const pontos=()=>Math.round(DMIN*Math.pow(DMAX/DMIN,+$('detail').value));
+const mostrarD=()=>{const n=pontos();$('dval').textContent=n>=1e3?Math.round(n/1e3)+' mil':n};
+try{const v=localStorage.getItem('gsplat-detalhe');$('detail').value=v!==null?v:(Math.log((small?40000:90000)/DMIN)/Math.log(DMAX/DMIN)).toFixed(2)}catch(_){$('detail').value=(Math.log((small?40000:90000)/DMIN)/Math.log(DMAX/DMIN)).toFixed(2)}
+mostrarD();$('detail').oninput=e=>{mostrarD();try{localStorage.setItem('gsplat-detalhe',e.target.value)}catch(_){}};
 function camSetup(){
   const[vw,vh]=dims();if(!vw)return false;
-  const target=small?17000:30000,asp=vw/vh;
+  const target=pontos(),asp=vw/vh;
   const gh=Math.round(Math.sqrt(target/asp)),gw=Math.round(gh*asp),n=gw*gh;
   if(cs&&cs.gw===gw&&cs.gh===gh)return true;
   cc.width=gw;cc.height=gh;
   const jx=new Float32Array(n),jy=new Float32Array(n),ang=new Float32Array(n);for(let i=0;i<n;i++){jx[i]=R()-.5;jy[i]=R()-.5;ang[i]=R()*TAU}
   const data=bufFor(n);
+  if(cs)gl.deleteTexture(cs.tex);
   cs={gw,gh,n,asp,jx,jy,ang,data,L:new Float32Array(n),Z:new Float32Array(n),pos:new Float32Array(n*3),tex:makeTex(data,n),order:new Uint32Array(n)};
   return true}
 function camFrame(){

@@ -67,6 +67,8 @@ select{min-height:44px;border:1px solid var(--line);background:var(--card);borde
     <div><span class="lbl">Acordes</span><div class="seg" id="segTet"><button data-v="0">Tríades</button><button data-v="1">Tétrades</button></div></div>
     <label><span class="lbl">Timbre</span><select id="timbre"><option value="ep">Piano elétrico</option><option value="pno">Piano</option><option value="org">Órgão</option><option value="pad">Pad</option><option value="pluck">Violão (pluck)</option></select></label>
     <div><span class="lbl">Execução</span><div class="seg" id="segArp"><button data-v="0">Bloco</button><button data-v="1">Arpejo</button></div></div>
+    <label class="arpo"><span class="lbl">Padrão do arpejo</span><select id="arpPat"><option value="up">Sobe</option><option value="down">Desce</option><option value="updown">Sobe e desce</option><option value="alberti">Alberti</option><option value="rand">Aleatório</option></select></label>
+    <label class="arpo"><span class="lbl">Ritmo do arpejo</span><select id="arpRate"><option value="2">Colcheias</option><option value="3">Tercinas</option><option value="4">Semicolcheias</option><option value="0">Uma vez (dedilhado)</option></select></label>
     <div><span class="lbl">Condução de vozes</span><div class="seg" id="segSmooth"><button data-v="1">Suave</button><button data-v="0">Posição fundamental</button></div></div>
     <label><span class="lbl">Volume</span><input type="range" id="vol" min="0" max="1" step="0.01" value="0.7"></label>
   </div>
@@ -235,7 +237,7 @@ const $=id=>document.getElementById(id);
 const acc=(L,pc)=>((pc-NAT[L])%12+18)%12-6;
 const ACC={'-2':'𝄫','-1':'♭','0':'','1':'♯','2':'𝄪'};
 const nm=n=>LET[n.L]+ACC[acc(n.L,n.pc)];
-let S={pc:0,mode:'maior',tet:1,timbre:'ep',arp:0,smooth:1,loop:1,bpm:90,click:'play',vol:.7,prog:[],ctype:'quintas',arrows:1};
+let S={pc:0,mode:'maior',tet:1,timbre:'ep',arp:0,smooth:1,loop:1,bpm:90,click:'play',vol:.7,prog:[],ctype:'quintas',arrows:1,arpPat:'up',arpRate:2};
 try{Object.assign(S,JSON.parse(localStorage.getItem('harmfunc')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('harmfunc',JSON.stringify(S))}catch(e){}};
 
@@ -274,7 +276,19 @@ function voice(ch){const pcs=ch.notes.map(n=>n.pc),bass=40+((ch.root.pc-40)%12+1
  let best;if(S.smooth&&lastUp){let bc=1e9;for(const c of cands){const v=c.v;let cost=0;v.forEach(x=>cost+=Math.min(...lastUp.map(y=>Math.abs(x-y))));lastUp.forEach(y=>cost+=Math.min(...v.map(x=>Math.abs(x-y))));const mean=v.reduce((a,b)=>a+b,0)/v.length;cost+=.3*Math.abs(mean-63);if(cost<bc){bc=cost;best=v}}}
  else{let bc=1e9;for(const c of cands)if(c.r===0&&Math.abs(c.v[0]-57)<bc){bc=Math.abs(c.v[0]-57);best=c.v}}
  lastUp=best;return[bass,...best]}
-function playChord(ch,t,dur,out){const ms=voice(ch);const step=S.arp?Math.min(.22,dur/(ms.length+1)):.012;ms.forEach((m,i)=>note(m,t+i*step,Math.max(.2,dur-i*step),(i?.16:.2),out));return ms}
+function arpOrder(ms,n){const a=ms.slice().sort((x,y)=>x-y),L=a.length,out=[];let last=-1;
+ for(let i=0;i<n;i++){let m;
+  if(S.arpPat==='down')m=a[L-1-i%L];
+  else if(S.arpPat==='updown'){const cyc=L>1?2*L-2:1,j=i%cyc;m=a[j<L?j:cyc-j]}
+  else if(S.arpPat==='alberti'){const mid=a[Math.max(1,Math.floor(L/2))],pat=[a[0],a[L-1],mid,a[L-1]];m=pat[i%4]}
+  else if(S.arpPat==='rand'){let j;do{j=Math.floor(Math.random()*L)}while(L>1&&j===last);last=j;m=a[j]}
+  else m=a[i%L];
+  out.push(m)}return out}
+function playChord(ch,t,dur,out){const ms=voice(ch);
+ if(!S.arp){ms.forEach((m,i)=>note(m,t+i*.012,Math.max(.2,dur-i*.012),(i?.16:.2),out));return ms}
+ if(!S.arpRate){const seq=arpOrder(ms,ms.length),step=Math.min(.22,dur/(ms.length+1));seq.forEach((m,i)=>note(m,t+i*step,Math.max(.2,dur-i*step),(i?.16:.2),out));return ms}
+ const step=60/S.bpm/S.arpRate,n=Math.max(1,Math.round(dur/step)),seq=arpOrder(ms,n);
+ seq.forEach((m,i)=>note(m,t+i*step,step*1.7,(i%S.arpRate===0?.19:.15),out));return ms}
 
 /* ---------- UI ---------- */
 let hiTimer;
@@ -283,7 +297,7 @@ function show(ch,ms,ref){if(S.ctype==='crom'){lastCh=ch;drawCircle()}document.qu
  document.querySelectorAll('.kb .on').forEach(e=>e.classList.remove('on'));ms.forEach(m=>{const k=document.querySelector(`.kb [data-m="${m}"]`);if(k){k.classList.add('on');k.style.setProperty('--c',col(ch.fn))}});
  const np=$('nowplay');np.innerHTML='';const b=document.createElement('b');b.textContent=ch.sym;b.style.color=col(ch.fn);const s=document.createElement('span');s.textContent=`${ch.roman} · ${FNAME[ch.fn]} — ${ch.desc} · notas: ${ch.notes.map(nm).join(' – ')}`;np.append(b,s)}
 function clearShow(){document.querySelectorAll('.now').forEach(e=>e.classList.remove('now'));document.querySelectorAll('.kb .on').forEach(e=>e.classList.remove('on'))}
-function playNow(ch,ref){initAudio();const ms=playChord(ch,ac.currentTime+.03,1.6);show(ch,ms,ref);clearTimeout(hiTimer);hiTimer=setTimeout(()=>{if(!playing)clearShow()},1700)}
+function playNow(ch,ref){initAudio();const d=S.arp&&S.arpRate?4*60/S.bpm:1.6;const ms=playChord(ch,ac.currentTime+.03,d);show(ch,ms,ref);clearTimeout(hiTimer);hiTimer=setTimeout(()=>{if(!playing)clearShow()},d*1000+100)}
 const refStr=r=>r.join(':');
 
 function cardHTML(c,ref,mini){return`<div class="card" data-r="${ref}" style="--c:${col(c.fn)}"><button class="play" data-r="${ref}"><span class="rn">${c.roman}</span><span class="sym">${c.sym}</span>${mini?'':`<span class="nt">${c.notes.map(nm).join(' ')}</span>`}<span class="fn">${FNAME[c.fn]} · ${c.desc}</span></button><button class="add" data-add="${ref}" aria-label="Adicionar ${c.sym} à progressão">+</button></div>`}
@@ -297,7 +311,7 @@ function renderAll(){compute();renderKeys();
  $('borLead').textContent=`Acordes de ${tonicName()} ${MODES[par][0].split(' (')[0].toLowerCase()} que não existem no campo atual: cor e surpresa sem mudar de tom.`;
  $('bors').innerHTML=bor||'<p>Nenhum acorde diferente neste modo.</p>';
  drawCircle();renderMap();renderProg();
- $('mode').value=S.mode;$('ctype').value=S.ctype;setSeg('segTet',S.tet);setSeg('segArp',S.arp);setSeg('segSmooth',S.smooth);setSeg('segLoop',S.loop);setSeg('segClick',S.click);setSeg('segArr',S.arrows);$('timbre').value=S.timbre;$('bpm').value=S.bpm;$('bpmv').textContent=S.bpm;$('vol').value=S.vol;
+ $('mode').value=S.mode;$('ctype').value=S.ctype;setSeg('segTet',S.tet);setSeg('segArp',S.arp);setSeg('segSmooth',S.smooth);setSeg('segLoop',S.loop);setSeg('segClick',S.click);setSeg('segArr',S.arrows);$('timbre').value=S.timbre;$('arpPat').value=S.arpPat;$('arpRate').value=String(S.arpRate);document.querySelectorAll('.arpo').forEach(e=>e.style.display=S.arp?'':'none');$('bpm').value=S.bpm;$('bpmv').textContent=S.bpm;$('vol').value=S.vol;
  $('modeNote').textContent=['maior','menor','harm','mel'].includes(S.mode)?'No modo menor, o V maior com sensível vem do menor harmônico — por isso a dominante V7 aparece entre as dominantes secundárias.':'Em modos gregos as funções são uma referência tonal aproximada: o centro modal se sustenta mais pelo acorde característico do que pela dominante.';save()}
 function setSeg(id,v){document.querySelectorAll('#'+id+' button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v==String(v))))}
 
@@ -410,7 +424,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,[data-m],
  if(t.classList.contains('seg-c')){circleClick(t);return}
  if(t.classList.contains('cn')){nodeClick(t);return}
  if(t.dataset.m){initAudio();note(+t.dataset.m,ac.currentTime+.02,.9,.2);t.classList.add('on');t.style.setProperty('--c','var(--T)');setTimeout(()=>t.classList.remove('on'),400);return}
- const seg=t.closest('.seg');if(seg){const v=t.dataset.v;const map={segTet:'tet',segArp:'arp',segSmooth:'smooth',segLoop:'loop',segClick:'click',segArr:'arrows'};const k=map[seg.id];S[k]=k==='click'?v:+v;if(k==='smooth')lastUp=null;if(k==='tet'||k==='click'||k==='arrows')renderAll();else{setSeg(seg.id,v);save()}}});
+ const seg=t.closest('.seg');if(seg){const v=t.dataset.v;const map={segTet:'tet',segArp:'arp',segSmooth:'smooth',segLoop:'loop',segClick:'click',segArr:'arrows'};const k=map[seg.id];S[k]=k==='click'?v:+v;if(k==='smooth')lastUp=null;if(k==='tet'||k==='click'||k==='arrows'||k==='arp')renderAll();else{setSeg(seg.id,v);save()}}});
 function circleClick(g){const pc=+g.dataset.pc,q=g.dataset.q;
  if(S.click==='key'&&q!=='d'){stop();S.pc=pc;S.mode=q==='M'?'maior':'menor';lastUp=null;renderAll();return}
  pick(`${pc}-${q}`);const k=tri.findIndex(c=>c.root.pc===pc&&c.q===q);if(k>=0){playNow(F[k],'f:'+k);return}
@@ -430,6 +444,8 @@ $('cadd').onclick=()=>{if(!CUR.seq.length)return;CUR.seq.forEach(ch=>S.prog.push
 $('mode').innerHTML=Object.entries(MODES).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');
 $('mode').onchange=e=>{stop();S.mode=e.target.value;lastUp=null;renderAll()};
 $('timbre').onchange=e=>{S.timbre=e.target.value;save()};
+$('arpPat').onchange=e=>{S.arpPat=e.target.value;save()};
+$('arpRate').onchange=e=>{S.arpRate=+e.target.value;save()};
 $('vol').oninput=e=>{S.vol=+e.target.value;if(master)master.gain.value=S.vol;save()};
 $('bpm').oninput=e=>{S.bpm=+e.target.value;$('bpmv').textContent=S.bpm;save()};
 $('playBtn').onclick=()=>playing?stop():start();

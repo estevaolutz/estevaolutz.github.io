@@ -116,12 +116,18 @@ body.awake #ui.hide ~ #showUi{opacity:.4;pointer-events:auto}
     </div>
   </details>
   <div class="sep">
+    <span>Entrada ao vivo (microfone ou interface)</span>
+    <div class="row" style="display:flex;gap:6px;flex-wrap:wrap"><button id="inBt">🎤 Ligar entrada</button><select id="inDev" style="flex:1;min-width:0"><option value="">Entrada padrão</option></select></div>
+    <label class="chk"><input type="checkbox" id="inMon"> Ouvir a entrada (use fone, senão microfonia)</label>
+    <label class="chk">Ganho <input type="range" id="inG" min="0" max="4" step="0.05" value="1" style="flex:1"></label>
+  </div>
+  <div class="sep">
     <span>Arquivo de áudio</span>
     <input type="file" id="file" accept="audio/*">
     <div id="player"></div>
     <label class="chk"><input type="checkbox" id="xy" checked> Desenhar o áudio real (L = X, R = Y)</label>
     <label class="chk"><input type="checkbox" id="anl"> Extrair harmônicos para o timbre</label>
-    <div id="f0d">Com o arquivo tocando, o Véu 3D vira um osciloscópio X/Y de verdade.</div>
+    <div id="f0d">Com o arquivo tocando ou a entrada ligada, o Véu 3D vira um osciloscópio X/Y de verdade.</div>
   </div>
 </div>
 
@@ -215,10 +221,42 @@ $('file').onchange=e=>{
     an=ac.createAnalyser();an.fftSize=8192;an.smoothingTimeConstant=.5;anL=ac.createAnalyser();anR=ac.createAnalyser();anL.fftSize=anR.fftSize=4096;
     src.connect(an);an.connect(ac.destination);src.connect(sp);sp.connect(anL,0);sp.connect(anR,1);
     td=new Float32Array(8192);fd=new Float32Array(4096);bl=new Float32Array(4096);br=new Float32Array(4096);
-    el.onplay=()=>{ctx()};
+    el.onplay=()=>{ctx();if(inOn)pararEntrada()};
     $('f0d').textContent=f.name+' — aperte play no player.';
   }catch(err){$('f0d').textContent='Não foi possível abrir esse arquivo neste navegador.'}
 };
+/* ---------- entrada ao vivo: microfone, interface de áudio ou áudio externo ---------- */
+let inSt=null,inSrc=null,inGain=null,inMonG=null,inOn=false;
+function prepAn(){if(an)return;an=ac.createAnalyser();an.fftSize=8192;an.smoothingTimeConstant=.5;anL=ac.createAnalyser();anR=ac.createAnalyser();anL.fftSize=anR.fftSize=4096;
+  td=new Float32Array(8192);fd=new Float32Array(4096);bl=new Float32Array(4096);br=new Float32Array(4096)}
+async function listarEntradas(){try{const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind=='audioinput');const sel=$('inDev'),v=sel.value||S.inDev||'';
+  sel.innerHTML='<option value="">Entrada padrão</option>'+ds.filter(d=>d.deviceId&&d.deviceId!='default').map((d,i)=>`<option value="${d.deviceId}">${(d.label||'Entrada '+(i+1)).replace(/</g,'&lt;')}</option>`).join('');
+  if([...sel.options].some(o=>o.value==v))sel.value=v}catch(e){}}
+function pararEntrada(){if(inSt)inSt.getTracks().forEach(t=>t.stop());try{inSrc&&inSrc.disconnect();inGain&&inGain.disconnect()}catch(e){}inSt=inSrc=inGain=null;inOn=false;$('inBt').classList.remove('on');$('inBt').textContent='🎤 Ligar entrada'}
+async function ligarEntrada(){
+  try{ctx();if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('sem');
+    if(inSt)pararEntrada();
+    const dev=$('inDev').value;
+    inSt=await navigator.mediaDevices.getUserMedia({audio:{deviceId:dev?{exact:dev}:undefined,echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:{ideal:2}}});
+    if(el&&!el.paused)el.pause();
+    prepAn();inSrc=ac.createMediaStreamSource(inSt);inGain=ac.createGain();inGain.gain.value=+$('inG').value;
+    if(!inMonG){inMonG=ac.createGain();inMonG.connect(ac.destination)}inMonG.gain.value=$('inMon').checked?1:0;
+    const sp=ac.createChannelSplitter(2);inSrc.connect(inGain);inGain.connect(anM);inGain.connect(an);inGain.connect(inMonG);inGain.connect(sp);sp.connect(anL,0);
+    // entrada mono (microfone): o mesmo sinal em X e Y, com Y atrasado ¼ de ciclo para abrir a figura
+    const ch=inSt.getAudioTracks()[0].getSettings().channelCount||inSrc.channelCount;
+    if(ch>=2)sp.connect(anR,1);else{const d=ac.createDelay(.05);d.delayTime.value=.0025;inGain.connect(d).connect(anR)}
+    inOn=true;$('inBt').classList.add('on');$('inBt').textContent='■ Desligar entrada';
+    $('f0d').textContent='Entrada ligada: '+(inSt.getAudioTracks()[0].label||'microfone')+(ch>=2?' (estéreo)':' (mono)');
+    listarEntradas();
+  }catch(err){pararEntrada();$('f0d').textContent=err&&err.name=='NotAllowedError'?'O navegador não deu acesso ao microfone. Libere no ícone do cadeado e tente de novo.':'Não foi possível abrir a entrada de áudio.'}
+}
+$('inBt').onclick=()=>inOn?pararEntrada():ligarEntrada();
+$('inDev').onchange=()=>{S.inDev=$('inDev').value;save();if(inOn)ligarEntrada()};
+$('inG').oninput=()=>{if(inGain)inGain.gain.setTargetAtTime(+$('inG').value,ac.currentTime,.03)};
+$('inMon').onchange=()=>{if(inMonG)inMonG.gain.setTargetAtTime($('inMon').checked?1:0,ac.currentTime,.03)};
+if(navigator.mediaDevices&&navigator.mediaDevices.addEventListener)navigator.mediaDevices.addEventListener('devicechange',listarEntradas);
+listarEntradas();
+
 function detPitch(){
   const sr=ac.sampleRate,L=2048,lo=Math.floor(sr/1000),hi=Math.floor(sr/55);let best=0,b=0,e0=0;
   for(let i=0;i<L;i++)e0+=td[i]*td[i];if(e0<1e-3)return 0;
@@ -226,7 +264,7 @@ function detPitch(){
   return best/e0>.3?sr/b:0;
 }
 function analyse(){
-  if(!an||!el||el.paused)return false;
+  if(!an||!(inOn||(el&&!el.paused)))return false;
   anL.getFloatTimeDomainData(bl);anR.getFloatTimeDomainData(br);
   if($('anl').checked&&++frm%6==0){an.getFloatTimeDomainData(td);const f=detPitch();
     if(f){detF=detF?detF*.7+f*.3:f;an.getFloatFrequencyData(fd);

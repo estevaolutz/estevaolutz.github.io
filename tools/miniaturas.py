@@ -86,6 +86,7 @@ EXEMPLO = {'clica': ['#kit-demo'], 'espera': 20}
 for _id in ('camara-de-nuvens', 'grade', 'harpa-de-ar', 'interferencia', 'neurografico', 'voxel'):
     PREPARO[_id] = EXEMPLO
 PREPARO['poeira-sonora'] = {'toque': False, 'clica': ['button[data-src=demo]'], 'espera': 12}
+PREPARO['osciloscopio-harmonicos'] = {'toque': False, 'js': "document.querySelectorAll('.semproj').forEach(e=>e.style.display='none')", 'espera': 3}
 
 
 def preparo(pid):

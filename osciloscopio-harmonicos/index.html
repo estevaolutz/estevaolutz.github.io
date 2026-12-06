@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Osciloscópio de Harmônicos</title>
+<!-- og:inicio — gerado por tools/metadados.py, não editar à mão -->
+<meta name="description" content="Três osciladores levemente desafinados em X, Y e Z: o batimento gira a figura de Lissajous e ela vira um véu de luz em 3D; com eco, cópias, caleidoscópio e um espectroscópio de harmônicos que reagem ao áudio">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Estevão Lutz">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:title" content="Osciloscópio de Harmônicos · Estevão Lutz">
+<meta property="og:description" content="Três osciladores levemente desafinados em X, Y e Z: o batimento gira a figura de Lissajous e ela vira um véu de luz em 3D; com eco, cópias, caleidoscópio e um espectroscópio de harmônicos que reagem ao áudio">
+<meta property="og:url" content="https://estevaolutz.github.io/osciloscopio-harmonicos/">
+<meta property="og:image" content="https://estevaolutz.github.io/miniaturas/og/osciloscopio-harmonicos.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<!-- og:fim -->
+<script src="../lib/projecao.js" data-calibrar></script>
+<script src="../lib/gravacao.js"></script>
+<script src="/lib/voltar.js" defer></script>
+<style>
+/* VOICE: osciloscópio harmônico em 3D — o som desenha a luz, nada mais na tela
+   IDEA: três osciladores em X, Y e Z levemente desafinados; o batimento faz a figura girar e virar véu
+   PICTURE: milhares de voltas de linha fina em azul-ciano somadas, dobras que estouram em branco, bloom suave
+   COLOUR and TYPE: preto absoluto, ciano #3aa8ff; painéis da obra Osciloscópio (#131722, acento #5eead4), system-ui 13px
+   LAYOUT: tela inteira; painel flutuante no alto à esquerda (H esconde), faders de harmônicos embaixo */
+:root{--bg:#090b10;--panel:#131722;--bd:#262d3f;--tx:#e8ecf6;--mu:#8e98b0;--ac:#5eead4}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#000;color:var(--tx);font:13px system-ui,sans-serif;overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-voltar="direita">
+<style>
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;background:#000;cursor:grab}
+#gl:active{cursor:grabbing}
+#ui{position:fixed;left:12px;top:12px;z-index:3;display:flex;flex-direction:column;gap:7px;background:rgba(19,23,34,.9);border:1px solid var(--bd);border-radius:10px;padding:9px 11px;width:min(370px,calc(100% - 24px));max-height:calc(100vh - 220px);overflow:auto}
+#ui.hide{display:none}
+#ui .t{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#ui .t b{font-size:13px;letter-spacing:.04em}
+.bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+button,select{min-height:32px;padding:5px 10px;border-radius:7px;border:1px solid var(--bd);background:#1b2131;color:var(--tx);cursor:pointer}
+button:hover{background:#252d42}
+button.on{background:#134e4a;border-color:var(--ac)}
+.sl{display:grid;grid-template-columns:6.4em minmax(0,1fr) 4.8em;align-items:center;gap:8px;color:var(--mu)}
+.sl output{text-align:right;color:var(--tx);font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--ac)}
+.chk{display:flex;gap:6px;align-items:center;color:var(--mu)}
+.chk input{accent-color:var(--ac);width:16px;height:16px}
+.sep{border-top:1px solid var(--bd);padding-top:7px;display:flex;flex-direction:column;gap:6px}
+.sep>span{color:var(--mu)}
+.sep input[type=file]{font-size:12px;color:var(--mu);max-width:100%}
+audio{width:100%;height:34px}
+#f0d{color:var(--mu);font-size:12px}
+details.fx{border-top:1px solid var(--bd);padding-top:7px}
+details.fx>summary{cursor:pointer;color:var(--tx);padding:2px 0;font-weight:600;letter-spacing:.04em}
+details.fx .in{display:flex;flex-direction:column;gap:7px;margin-top:7px}
+.mt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.mt div{font:600 10px system-ui,sans-serif;letter-spacing:.06em;color:var(--mu)}
+.mt i{display:block;height:5px;margin-top:3px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}
+.mt b{display:block;height:100%;width:0;background:var(--ac)}
+#showUi{position:fixed;left:12px;top:12px;z-index:5;opacity:0;pointer-events:none;transition:opacity .3s;background:rgba(19,23,34,.55)}
+#ui:not(.hide) ~ #showUi{display:none}
+body.awake #ui.hide ~ #showUi{opacity:.4;pointer-events:auto}
+#ui.hide ~ #showUi:hover,#ui.hide ~ #showUi:focus-visible{opacity:1;pointer-events:auto}
+</style>
+<canvas id="gl" aria-label="Figura de Lissajous 3D formada pelos osciladores"></canvas>
+
+<div id="ui" class="semproj">
+  <div class="t"><b>OSCILOSCÓPIO DE HARMÔNICOS</b><span class="bar"><button id="fs" title="Tela cheia (F)">⛶</button><button id="hideUi" title="Esconder painéis (H)">✕</button></span></div>
+  <div class="bar" id="modes" role="group" aria-label="Modo">
+    <button data-m="veu">Véu 3D</button><button data-m="cascata">Cascata</button><button data-m="helice">Hélice</button><button data-m="espectro">Espectro 3D</button>
+  </div>
+  <div class="bar">
+    <button id="play">▶ Tocar</button>
+    <select id="rat" aria-label="Razões X:Y:Z"></select>
+    <select id="pre" aria-label="Timbre"></select>
+    <label class="chk"><input type="checkbox" id="auto" checked> Girar</label>
+    <label class="chk"><input type="checkbox" id="fitc" checked> Tela cheia da figura</label>
+  </div>
+  <label class="sl">Fundamental <input type="range" id="iF" min="0" max="1000" value="380"><output id="oF">110 Hz</output></label>
+  <label class="sl">Batimento <input type="range" id="iS" min="0" max="200" value="25"><output id="oS">0,25 Hz</output></label>
+  <label class="sl">Véu <input type="range" id="iW" min="0" max="100" value="45"><output id="oW">45%</output></label>
+  <label class="sl">Voltas <input type="range" id="iM" min="4" max="400" value="180"><output id="oM">180</output></label>
+  <label class="sl">Densidade <input type="range" id="iD" min="5" max="120" value="60"><output id="oD">60 mil</output></label>
+  <label class="sl">Brilho <input type="range" id="iB" min="1" max="100" value="40"><output id="oB">40%</output></label>
+  <label class="sl">Cor <input type="range" id="iC" min="0" max="360" value="205"><output id="oC">205°</output></label>
+  <label class="sl">Fósforo <input type="range" id="iP" min="0" max="100" value="35"><output id="oP">35%</output></label>
+  <label class="sl">Harmônicos <input type="range" id="iN" min="1" max="32" value="12"><output id="oN">12</output></label>
+  <label class="sl">Volume <input type="range" id="iV" min="0" max="100" value="25"><output id="oV">25%</output></label>
+  <details class="fx" open>
+    <summary>EFEITOS DE IMAGEM (REAGEM AO ÁUDIO)</summary>
+    <div class="in">
+      <div class="mt"><div>GRAVES<i><b id="mL"></b></i></div><div>MÉDIOS<i><b id="mM"></b></i></div><div>AGUDOS<i><b id="mH"></b></i></div></div>
+      <div class="bar"><select id="cena" aria-label="Cena de efeitos"></select><select id="mir" aria-label="Espelho">
+        <option value="off">Espelho: desligado</option><option value="h">Espelho horizontal</option><option value="v">Espelho vertical</option><option value="q">Espelho em 4</option><option value="k6">Caleidoscópio 6</option><option value="k8">Caleidoscópio 8</option></select></div>
+      <div class="bar"><select id="cp" aria-label="Cópias"><option value="1">Cópias: só a original</option><option value="2">Duplicar</option><option value="3">Triplicar</option><option value="4">4 cópias</option><option value="5">5 cópias</option></select>
+        <select id="ca" aria-label="Arranjo das cópias"><option value="h">Lado a lado</option><option value="v">Empilhadas</option><option value="d">Diagonal</option><option value="c">Em volta</option></select>
+        <label class="chk"><input type="checkbox" id="cf" checked> Encolher para caber</label></div>
+      <label class="sl">Distância <input type="range" id="iK" min="0" max="150" value="80"><output id="oK">80%</output></label>
+      <label class="sl">Dist. nos graves <input type="range" id="iJ" min="0" max="100" value="0"><output id="oJ">0%</output></label>
+      <label class="sl">Brilho cópias <input type="range" id="iI" min="0" max="100" value="100"><output id="oI">100%</output></label>
+      <label class="sl">Reatividade <input type="range" id="iR" min="0" max="200" value="100"><output id="oR">100%</output></label>
+      <label class="sl">Eco <input type="range" id="iE" min="0" max="100" value="40"><output id="oE">40%</output></label>
+      <label class="sl">Zoom do eco <input type="range" id="iZ" min="-40" max="60" value="12"><output id="oZ">1,2%</output></label>
+      <label class="sl">Giro do eco <input type="range" id="iG" min="-50" max="50" value="3"><output id="oG">0,3°</output></label>
+      <label class="sl">Cor do eco <input type="range" id="iH" min="0" max="100" value="0"><output id="oH">0°</output></label>
+      <label class="sl">Arco-íris <input type="range" id="iA" min="0" max="100" value="0"><output id="oA">0%</output></label>
+      <label class="sl">Separação RGB <input type="range" id="iX" min="0" max="100" value="20"><output id="oX">20%</output></label>
+      <label class="sl">Pulso <input type="range" id="iU" min="0" max="100" value="35"><output id="oU">35%</output></label>
+      <label class="sl">Glitch <input type="range" id="iQ" min="0" max="100" value="0"><output id="oQ">0%</output></label>
+    </div>
+  </details>
+  <div class="sep">
+    <span>Arquivo de áudio</span>
+    <input type="file" id="file" accept="audio/*">
+    <div id="player"></div>
+    <label class="chk"><input type="checkbox" id="xy" checked> Desenhar o áudio real (L = X, R = Y)</label>
+    <label class="chk"><input type="checkbox" id="anl"> Extrair harmônicos para o timbre</label>
+    <div id="f0d">Com o arquivo tocando, o Véu 3D vira um osciloscópio X/Y de verdade.</div>
+  </div>
+</div>
+
+<style>
+#mix{position:fixed;left:12px;bottom:12px;z-index:3;width:min(720px,calc(100% - 24px));padding:10px 12px 8px;background:rgba(9,11,16,.45);border:1px solid rgba(255,255,255,.08);border-radius:10px;font:600 10px system-ui,sans-serif;letter-spacing:.06em;color:rgba(229,231,235,.75);user-select:none}
+#mix.hide{display:none}
+#mix .ed{position:relative;height:130px}
+#mix canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:ns-resize}
+#hov{display:flex;justify-content:space-between;gap:12px;margin-top:6px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
+#hov span{overflow:hidden;text-overflow:ellipsis}
+#rd{color:var(--ac)}
+@media(max-width:600px){#mix .ed{height:100px}#ui{max-height:calc(100vh - 190px)}}
+</style>
+<div id="mix" class="semproj">
+  <div class="ed"><canvas id="ed" aria-label="Faders de amplitude e fase dos harmônicos do timbre"></canvas></div>
+  <div id="hov"><span id="hv">TIMBRE DOS OSCILADORES · AMPLITUDE EM CIMA, FASE EMBAIXO</span><span id="rd"></span></div>
+</div>
+<button id="showUi" class="semproj">☰ Painel</button>
+
+<script>
+{
+const MAX=32,TL=4096,$=id=>document.getElementById(id);
+const S={N:12,amp:new Float32Array(MAX),ph:new Float32Array(MAX),mode:'veu',rat:'Jornada',fv:380,beat:.25,veu:.45,M:180,pts:60000,bri:.4,hue:205,fos:.35,vol:.25,auto:true,hide:false,fit:true,rea:1,eco:.4,ez:.012,er:.003,eh:0,rb:0,rgb:.2,pul:.35,gli:0,mir:'off',cp:1,ca:'h',cd:.8,cr:0,cb:1,cf:true};
+let norm=1,cent=1,t=0,beatPh=0,yaw=-.5,pitch=.35,zoom=1,last=performance.now();
+const TB=new Float32Array(TL);
+const NOTES=['Dó','Dó♯','Ré','Ré♯','Mi','Fá','Fá♯','Sol','Sol♯','Lá','Lá♯','Si'];
+const nf=(x,d=2)=>x.toLocaleString('pt-BR',{maximumFractionDigits:d,minimumFractionDigits:d});
+const f0=()=>30*2**(S.fv/1000*Math.log2(880/30));
+function note(f){const m=12*Math.log2(f/440)+69,r=Math.round(m),c=Math.round((m-r)*100);return NOTES[(r%12+12)%12]+(Math.floor(r/12)-1)+(c?` ${c>0?'+':''}${c}¢`:'')}
+const hsl=(h,s,l)=>{h=((h%360)+360)%360/360;const f=n=>{const k=(n+h*12)%12,a=s*Math.min(l,1-l);return l-a*Math.max(-1,Math.min(k-3,9-k,1))};return[f(0)*255|0,f(8)*255|0,f(4)*255|0]};
+
+/* ---------- timbres e razões ---------- */
+const PRE={
+ 'Senoide':n=>[n==1?1:0,0],
+ 'Seno + 3ª':n=>[({1:1,3:.18})[n]||0,0],
+ 'Triangular':n=>[n%2?1/(n*n):0,n%4==3?Math.PI:0],
+ 'Quadrada':n=>[n%2?1/n:0,0],
+ 'Dente de serra':n=>[1/n,n%2?0:Math.PI],
+ 'Órgão':n=>[({1:1,2:.8,3:.7,4:.6,6:.45,8:.35})[n]||0,0],
+ 'Clarinete':n=>[({1:1,3:.75,5:.5,7:.14,9:.5,11:.12,13:.17})[n]||(n%2?0:.02),0],
+ 'Aleatório':n=>[Math.random()**2/Math.sqrt(n),Math.random()*Math.PI*2]
+};
+const RAT={'Jornada':null,'1 : 1 : 1':[1,1,1],'1 : 2 : 3':[1,2,3],'2 : 3 : 4':[2,3,4],'3 : 4 : 5':[3,4,5],'1 : 3 : 5':[1,3,5],'2 : 3 : 5':[2,3,5],'3 : 5 : 7':[3,5,7],'1 : 2 : 2':[1,2,2],'4 : 5 : 6':[4,5,6]};
+const JOR=Object.values(RAT).filter(Boolean);
+let cur=[2,3,4],tgt=[2,3,4],jorT=0,jorI=3;
+$('pre').innerHTML='<option value="">Timbre…</option>'+Object.keys(PRE).map(k=>`<option>${k}</option>`).join('');
+$('pre').onchange=e=>{if(e.target.value)preset(e.target.value);e.target.value=''};
+$('rat').innerHTML=Object.keys(RAT).map(k=>`<option>${k}</option>`).join('');
+$('rat').onchange=e=>{S.rat=e.target.value;if(RAT[S.rat])tgt=[...RAT[S.rat]];else jorT=0;save()};
+function preset(k){for(let n=1;n<=MAX;n++){const[a,p]=PRE[k](n);S.amp[n-1]=a;S.ph[n-1]=p}recompute()}
+
+/* ---------- forma de onda (tabela) ---------- */
+function sum(th){let s=0;for(let n=0;n<S.N;n++){const a=S.amp[n];if(a>1e-4)s+=a*Math.sin((n+1)*th+S.ph[n])}return s}
+function cplx(th){let re=0,im=0;for(let n=0;n<S.N;n++){const a=S.amp[n];if(a>1e-4){const q=(n+1)*th+S.ph[n];re+=a*Math.sin(q);im+=a*Math.cos(q)}}return[re,im]}
+const TK=TL/(2*Math.PI);
+const w=th=>{const x=th*TK,i=Math.floor(x),f=x-i,a=TB[i&4095];return a+(TB[(i+1)&4095]-a)*f};
+function recompute(){
+  let m=0;for(let i=0;i<TL;i++){const v=sum(i/TL*Math.PI*2);TB[i]=v;m=Math.max(m,Math.abs(v))}norm=m||1;for(let i=0;i<TL;i++)TB[i]/=norm;
+  let e=0,h=0,act=0,cw=0;for(let n=0;n<S.N;n++){const a=S.amp[n];e+=a*a;cw+=a*a*(n+1);if(n)h+=a*a;if(a>.005)act++}
+  cent=e?cw/e:1;S._dht=S.amp[0]>1e-4?nf(Math.sqrt(h)/S.amp[0]*100,1)+'%':'—';
+  for(const o of oscs)o.setPeriodicWave(wave());
+  drawEd();save();
+}
+
+/* ---------- som: três osciladores X, Y, Z ---------- */
+let ac=null,gain=null,oscs=[];
+function wave(){const r=new Float32Array(MAX+1),i=new Float32Array(MAX+1);for(let n=0;n<S.N;n++){r[n+1]=S.amp[n]*Math.sin(S.ph[n]);i[n+1]=S.amp[n]*Math.cos(S.ph[n])}if(!S.amp.slice(0,S.N).some(a=>a>1e-4))i[1]=1e-6;return ac.createPeriodicWave(r,i)}
+let anM=null,fb=null,fdM=null;
+function ctx(){if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();gain=ac.createGain();gain.connect(ac.destination);
+  anM=ac.createAnalyser();anM.fftSize=4096;anM.smoothingTimeConstant=.6;fb=new Uint8Array(2048);fdM=new Float32Array(2048);gain.connect(anM);const z=ac.createGain();z.gain.value=0;anM.connect(z).connect(ac.destination)}if(ac.state=='suspended')ac.resume().catch(()=>{});return ac}
+const DET=[0,1,1.4];   // Y desafina 1× o batimento, Z 1,4×: é isso que gira a figura
+const fq=k=>f0()*cur[k]+S.beat*DET[k];
+function togglePlay(){
+  try{ctx();
+    if(oscs.length){gain.gain.setTargetAtTime(0,ac.currentTime,.04);const os=oscs;setTimeout(()=>os.forEach(o=>o.stop()),200);oscs=[]}
+    else{gain.gain.value=0;gain.gain.setTargetAtTime(S.vol,ac.currentTime,.05);
+      oscs=[-.9,.9,0].map((pan,k)=>{const o=ac.createOscillator(),gk=ac.createGain(),p=ac.createStereoPanner();o.setPeriodicWave(wave());o.frequency.value=fq(k);gk.gain.value=.33/Math.sqrt(cur[k]);p.pan.value=pan;o.connect(gk).connect(p).connect(gain);o.start();o._g=gk;return o})}
+  }catch(e){}
+  $('play').classList.toggle('on',!!oscs.length);$('play').textContent=oscs.length?'■ Parar':'▶ Tocar';
+}
+$('play').onclick=togglePlay;
+
+/* ---------- arquivo de áudio: X/Y real e análise ---------- */
+let an=null,anL=null,anR=null,el=null,td=null,bl=null,br=null,fd=null,frm=0,detF=0,pk=.05;
+$('file').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{ctx();
+    if(el){el.pause();el.remove()}
+    el=document.createElement('audio');el.controls=true;el.loop=true;el.src=URL.createObjectURL(f);$('player').append(el);
+    const src=ac.createMediaElementSource(el),sp=ac.createChannelSplitter(2);src.connect(anM);
+    an=ac.createAnalyser();an.fftSize=8192;an.smoothingTimeConstant=.5;anL=ac.createAnalyser();anR=ac.createAnalyser();anL.fftSize=anR.fftSize=4096;
+    src.connect(an);an.connect(ac.destination);src.connect(sp);sp.connect(anL,0);sp.connect(anR,1);
+    td=new Float32Array(8192);fd=new Float32Array(4096);bl=new Float32Array(4096);br=new Float32Array(4096);
+    el.onplay=()=>{ctx()};
+    $('f0d').textContent=f.name+' — aperte play no player.';
+  }catch(err){$('f0d').textContent='Não foi possível abrir esse arquivo neste navegador.'}
+};
+function detPitch(){
+  const sr=ac.sampleRate,L=2048,lo=Math.floor(sr/1000),hi=Math.floor(sr/55);let best=0,b=0,e0=0;
+  for(let i=0;i<L;i++)e0+=td[i]*td[i];if(e0<1e-3)return 0;
+  for(let l=lo;l<hi;l++){let c=0;for(let i=0;i<L;i++)c+=td[i]*td[i+l];if(c>best){best=c;b=l}}
+  return best/e0>.3?sr/b:0;
+}
+function analyse(){
+  if(!an||!el||el.paused)return false;
+  anL.getFloatTimeDomainData(bl);anR.getFloatTimeDomainData(br);
+  if($('anl').checked&&++frm%6==0){an.getFloatTimeDomainData(td);const f=detPitch();
+    if(f){detF=detF?detF*.7+f*.3:f;an.getFloatFrequencyData(fd);
+      const bw=ac.sampleRate/an.fftSize;let mx=0;const tmp=[];
+      for(let n=1;n<=S.N;n++){const b=Math.round(n*detF/bw);let v=-200;for(let k=b-2;k<=b+2;k++)if(fd[k]>v)v=fd[k];const a=10**(v/20);tmp.push(a);mx=Math.max(mx,a)}
+      tmp.forEach((a,i)=>{S.amp[i]=S.amp[i]*.6+(mx?a/mx:0)*.4;S.ph[i]=0});
+      S.fv=Math.max(0,Math.min(1000,1000*Math.log2(detF/30)/Math.log2(880/30)));$('iF').value=S.fv;
+      $('f0d').textContent='Fundamental: '+nf(detF,1)+' Hz · '+note(detF);readF();recompute()}}
+  return $('xy').checked;
+}
+
+/* ---------- tela: linha fina acumulada + bloom ---------- */
+const mk=()=>{const c=document.createElement('canvas');return[c,c.getContext('2d')]};
+const C=$('gl'),g=C.getContext('2d'),[O,o]=mk(),[B,b]=mk(),[Q,q]=mk(),[T,tt]=mk();let[F,f]=mk(),[F2,f2]=mk(),DP=1;
+let W=0,H=0,K=1;const hasF='filter' in g;
+function rs(){const d=Math.min(devicePixelRatio||1,1.5);W=innerWidth;H=innerHeight;
+  DP=d;for(const[c,x]of[[C,g],[O,o],[Q,q],[T,tt],[F,f],[F2,f2]]){c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0)}
+  B.width=Math.max(1,W/4|0);B.height=Math.max(1,H/4|0);K=Math.min(W,H)*1.1}
+rs();addEventListener('resize',rs);
+let cy_,sy_,cp_,sp_;
+function cam(){cy_=Math.cos(yaw);sy_=Math.sin(yaw);cp_=Math.cos(pitch);sp_=Math.sin(pitch)}
+let AS=1,OX=0,OY=0,bx0,bx1,by0,by1;   // enquadramento automático: a figura ocupa a tela
+function P(x,y,z,k=1){const x1=x*cy_+z*sy_,z1=-x*sy_+z*cy_,y1=y*cp_-z1*sp_,z2=y*sp_+z1*cp_,f=K*k*zoom*AS/(5+z2),X=W/2+OX+x1*f,Y=H/2+OY-y1*f;
+  if(X<bx0)bx0=X;if(X>bx1)bx1=X;if(Y<by0)by0=Y;if(Y>by1)by1=Y;return[X,Y]}
+function fit(){if(!S.fit){AS+=(1-AS)*.1;OX*=.9;OY*=.9;return}const bw=bx1-bx0,bh=by1-by0;if(!(bw>4&&bh>4))return;
+  const tgt=AS*Math.min(W*.94/bw,H*.92/bh),r=Math.max(.2,Math.min(4,tgt));AS+=(r-AS)*.06;OX-=((bx0+bx1)/2-W/2)*.06;OY-=((by0+by1)/2-H/2)*.06}
+let HUE=205,BM=1,VM=1,rbPh=0;
+const col=(a,dh=0)=>{const[r,gg,bb]=hsl(HUE+dh,.95,.56);return`rgba(${r},${gg},${bb},${a})`};
+function strokeChunks(fn,n,a,lw){   // pedaços separados para a luz somar onde as linhas se cruzam
+  o.strokeStyle=col(a);o.lineWidth=lw;const CH=140;
+  for(let c=0;c<n;c+=CH){o.beginPath();const e=Math.min(n,c+CH);for(let i=c;i<=e;i++){const q=fn(i);i==c?o.moveTo(q[0],q[1]):o.lineTo(q[0],q[1])}o.stroke()}
+}
+function veu(live){
+  if(live){let e=0;for(let i=0;i<4096;i+=4)e+=bl[i]*bl[i]+br[i]*br[i];const rms=Math.sqrt(e/2048);pk+=(Math.max(rms,.004)-pk)*(rms>pk?.3:.04);   // escala pela energia média, não pelo pico
+    const s=.55/pk*(1+LV.k*S.pul*.25),D=48;
+    strokeChunks(i=>P(bl[i]*s,br[i]*s,((bl[i+D]||0)+(br[i+D]||0))*.5*s,1.1),4096-D-1,Math.min(1,S.bri*1.6*BM),.9);return}
+  const n=S.pts,M=S.M,V=S.veu*2*Math.PI*VM,[a,bb,c]=cur,TW=2*Math.PI*M/n,py=beatPh,pz=beatPh*1.4+1.1;
+  const A=Math.min(1,(.005+S.bri*S.bri*.5)*(8e6/(n*M))*BM);
+  strokeChunks(i=>{const th=i*TW,s=i/n;return P(w(a*th),w(bb*th+py+s*V),w(c*th+pz+s*V*1.3),1)},n,A,.85);
+}
+const XS=240,TH=x=>(x+1.6)/3.2*4*Math.PI-t;
+function cascata(){
+  const Aa=.6,N=S.N,zOf=n=>-.55+(n-1)*(1.6/Math.max(N-1,1));let mx=0;for(let n=0;n<N;n++)mx=Math.max(mx,S.amp[n]);
+  for(let n=N;n>=1;n--){const a=S.amp[n-1]/norm;if(a<.002)continue;o.strokeStyle=col(.2+.5*S.amp[n-1]/(mx||1),n*4);o.lineWidth=1.1;o.beginPath();
+    for(let i=0;i<=XS;i++){const x=-1.6+3.2*i/XS,q=P(x,Aa*a*Math.sin(n*TH(x)+S.ph[n-1]),zOf(n),.55);i?o.lineTo(q[0],q[1]):o.moveTo(q[0],q[1])}o.stroke()}
+  o.strokeStyle=col(1);o.lineWidth=1.8;o.beginPath();for(let i=0;i<=XS*2;i++){const x=-1.6+3.2*i/(XS*2),q=P(x,Aa*w(TH(x)),-1,.55);i?o.lineTo(q[0],q[1]):o.moveTo(q[0],q[1])}o.stroke();
+}
+function helice(){
+  const A=.6/norm;o.lineWidth=1.6;o.strokeStyle=col(.9);o.beginPath();
+  for(let i=0;i<=XS*2;i++){const x=-1.6+3.2*i/(XS*2),[re,im]=cplx(TH(x)),q=P(x,A*re,A*im,.55);i?o.lineTo(q[0],q[1]):o.moveTo(q[0],q[1])}o.stroke();
+  o.strokeStyle=col(.3);o.lineWidth=1;o.beginPath();for(let i=0;i<=XS*2;i++){const x=-1.6+3.2*i/(XS*2),q=P(x,A*cplx(TH(x))[0],1,.55);i?o.lineTo(q[0],q[1]):o.moveTo(q[0],q[1])}o.stroke();
+  const th=TH(-1.6);let y=0,z=0;
+  for(let n=1;n<=S.N;n++){const a=S.amp[n-1]*A;if(a<.003)continue;const q=n*th+S.ph[n-1],ny=y+a*Math.sin(q),nz=z+a*Math.cos(q);
+    o.strokeStyle=col(.25,n*5);o.lineWidth=1;o.beginPath();for(let k=0;k<=32;k++){const u=k/32*Math.PI*2,p=P(-1.6,y+a*Math.sin(u),z+a*Math.cos(u),.55);k?o.lineTo(p[0],p[1]):o.moveTo(p[0],p[1])}o.stroke();
+    o.strokeStyle=col(.9,n*5);o.lineWidth=1.4;o.beginPath();let p=P(-1.6,y,z,.55);o.moveTo(p[0],p[1]);p=P(-1.6,ny,nz,.55);o.lineTo(p[0],p[1]);o.stroke();y=ny;z=nz}
+}
+/* ---------- espectroscópio de harmônicos 3D: cascata de espectros, frequência em escala log ---------- */
+const SP=240,SR=90,FL=30,FH=16000,sHist=[],lf=i=>FL*(FH/FL)**(i/(SP-1));
+let spAcc=0;
+function linhaEspectro(){
+  const r=new Float32Array(SP),ativo=ac&&(oscs.length||(el&&!el.paused));
+  if(ativo){anM.getFloatFrequencyData(fdM);const bw=ac.sampleRate/anM.fftSize;
+    for(let i=0;i<SP;i++){const b0=Math.max(1,Math.floor(lf(i-.5)/bw)),b1=Math.max(b0+1,Math.ceil(lf(i+.5)/bw));let m=-200;
+      for(let k=b0;k<b1&&k<fdM.length;k++)if(fdM[k]>m)m=fdM[k];r[i]=Math.max(0,Math.min(1,(m+95)/80))}}
+  else{ // sem som: espectro teórico dos três osciladores (timbre × razões), respirando com o batimento
+    const L0=Math.log(FL),LS=Math.log(FH/FL)/(SP-1),wd=.012*SP;
+    for(let k=0;k<3;k++)for(let n=1;n<=S.N;n++){const a=S.amp[n-1]/norm;if(a<.003)continue;const f=f0()*cur[k]*n;if(f>FH)break;
+      const pos=(Math.log(f)-L0)/LS,db=20*Math.log10(a/Math.sqrt(cur[k]))+6*Math.sin(beatPh*(k+1)+n),v=Math.max(0,(db+70)/72);
+      for(let i=Math.max(0,pos-wd*3|0);i<Math.min(SP,pos+wd*3);i++){const d=(i-pos)/wd;r[i]=Math.max(r[i],v*Math.exp(-d*d))}}}
+  return r;
+}
+function espectro(){
+  sHist.unshift(linhaEspectro());if(sHist.length>SR)sHist.pop();
+  const X=i=>-1.6+3.2*i/(SP-1),Y=v=>-.62+v*1.25,Zr=j=>-1+j*(2.4/SR),h0=HUE-205;
+  for(let j=sHist.length-1;j>=0;j--){const r=sHist[j],z=Zr(j),age=1-j/SR,pts=[];
+    for(let i=0;i<SP;i++)pts.push(P(X(i),Y(r[i]),z,.62));
+    const gr=o.createLinearGradient(pts[0][0],pts[0][1],pts[SP-1][0],pts[SP-1][1]);
+    for(let s2=0;s2<=6;s2++){const[cr,cg,cb]=hsl(h0+s2/6*270,.95,.58);gr.addColorStop(s2/6,`rgba(${cr},${cg},${cb},${j?(.05+.4*age*age)*S.bri*2:1})`)}
+    o.strokeStyle=gr;o.lineWidth=j?.9:2;o.beginPath();let on=false;   // só desenha onde há energia: o chão fica escuro
+    for(let i=0;i<SP;i++){const lit=r[i]>.02||r[i-1]>.02||r[i+1]>.02;if(lit){on?o.lineTo(pts[i][0],pts[i][1]):o.moveTo(pts[i][0],pts[i][1]);on=true}else on=false}o.stroke()}
+  {const a=P(X(0),-.62,-1,.62),b2=P(X(SP-1),-.62,-1,.62),[c1,c2,c3]=hsl(HUE-205+135,.6,.6);o.strokeStyle=`rgba(${c1},${c2},${c3},.25)`;o.lineWidth=1;o.beginPath();o.moveTo(a[0],a[1]);o.lineTo(b2[0],b2[1]);o.stroke()}
+  // linha da frente: raias espectrais nos picos (como as linhas de emissão de um espectroscópio)
+  const r=sHist[0];if(!r)return;
+  for(let i=1;i<SP-1;i++)if(r[i]>.3&&r[i]>=r[i-1]&&r[i]>r[i+1]){const[cr,cg,cb]=hsl(h0+i/(SP-1)*270,.95,.62),a=P(X(i),-.62,-1,.62),b2=P(X(i),Y(r[i]),-1,.62),c=P(X(i),-.62,1.4,.62);
+    o.strokeStyle=`rgba(${cr},${cg},${cb},${.35+.6*r[i]})`;o.lineWidth=2.2;o.beginPath();o.moveTo(a[0],a[1]);o.lineTo(b2[0],b2[1]);o.stroke();
+    o.strokeStyle=`rgba(${cr},${cg},${cb},${.15*r[i]})`;o.lineWidth=1;o.beginPath();o.moveTo(a[0],a[1]);o.lineTo(c[0],c[1]);o.stroke()}
+  // marcas discretas dos harmônicos da fundamental no chão
+  o.strokeStyle='rgba(255,255,255,.18)';o.lineWidth=1;
+  for(let n=1;n<=24;n++){const f=f0()*n;if(f>FH)break;const i=Math.log(f/FL)/Math.log(FH/FL)*(SP-1),a=P(X(i),-.62,-1.05,.62),b2=P(X(i),-.62,-1.13,.62);o.beginPath();o.moveTo(a[0],a[1]);o.lineTo(b2[0],b2[1]);o.stroke()}
+}
+function morph(dt){
+  if(S.rat=='Jornada'&&(jorT-=dt)<=0){jorT=9;let j;do j=Math.random()*JOR.length|0;while(j==jorI&&JOR.length>1);jorI=j;tgt=[...JOR[j]]}
+  const k=1-Math.exp(-dt/2.2);let ch=false;for(let i=0;i<3;i++){const d=tgt[i]-cur[i];if(Math.abs(d)>1e-4){cur[i]+=d*k;ch=true}else cur[i]=tgt[i]}
+  if(oscs.length)oscs.forEach((os,i)=>os.frequency.setTargetAtTime(fq(i),ac.currentTime,.05));
+  if(ch||frm%30==0)$('rd').textContent=`X : Y : Z  ${cur.map(v=>nf(v)).join(' : ')} · DHT ${S._dht||'—'}`;
+}
+/* ---------- bandas do áudio: graves, médios, agudos, ataques ---------- */
+const LV={l:0,m:0,h:0,ls:0,hs:0,k:0,gl:0};
+function bands(dt){
+  let l=0,m=0,h=0;
+  if(anM){anM.getByteFrequencyData(fb);const bw=ac.sampleRate/anM.fftSize,bi=f=>Math.max(1,Math.round(f/bw)),av=(a,z)=>{let s=0;for(let i=a;i<z;i++)s+=fb[i];return s/((z-a)*255)};
+    l=av(bi(25),bi(200));m=av(bi(200),bi(2000));h=av(bi(2000),bi(9000))}
+  const fall=x=>Math.exp(-dt*x);
+  LV.l=Math.max(l,LV.l*fall(4));LV.m=Math.max(m,LV.m*fall(4));LV.h=Math.max(h,LV.h*fall(5));
+  if(l-LV.ls>.07)LV.k=1;LV.ls+=(l-LV.ls)*.08;LV.k*=fall(7);
+  if(h-LV.hs>.05||l-LV.ls>.12)LV.gl=1;LV.hs+=(h-LV.hs)*.1;LV.gl*=fall(9);
+  if(frm%3==0){$('mL').style.width=LV.l*100+'%';$('mM').style.width=LV.m*100+'%';$('mH').style.width=LV.h*100+'%'}
+}
+/* ---------- eco, espelho, pulso, RGB, glitch ---------- */
+function eco(L,Mi){
+  if(S.eco<.01)return O;
+  f2.globalCompositeOperation='copy';f2.save();f2.translate(W/2,H/2);
+  f2.rotate(S.er*(1+Mi*2)*Math.PI/180);const z=1+S.ez*(1+L*2);f2.scale(z,z);f2.translate(-W/2,-H/2);
+  f2.globalAlpha=Math.min(.975,S.eco*.93+L*.06);if(S.eh>0&&hasF)f2.filter=`hue-rotate(${S.eh*45}deg)`;
+  f2.drawImage(F,0,0,W,H);f2.restore();f2.filter='none';f2.globalAlpha=1;
+  f2.globalCompositeOperation='lighter';f2.drawImage(O,0,0,W,H);
+  [F,F2]=[F2,F];[f,f2]=[f2,f];return F;
+}
+/* cópias: duplica/triplica a figura, com distância controlável (e respirando com os graves) */
+function copias(src){
+  const n=+S.cp;if(n<=1){q.drawImage(src,-W/2,-H/2,W,H);return}
+  const D=S.cd*(1+LV.l*S.rea*S.cr*2)*(S.ca=='v'?H:S.ca=='c'?Math.min(W,H)*.6:W),pos=[];   // 100% = cópias encostadas
+  if(S.ca=='c'){pos.push([0,0,1]);for(let i=0;i<n-1;i++){const a=i/(n-1)*2*Math.PI+t*.05-Math.PI/2;pos.push([Math.cos(a)*D,Math.sin(a)*D,0])}}
+  else for(let i=0;i<n;i++){const u=i-(n-1)/2,orig=Math.abs(u)<.6?1:0;pos.push(S.ca=='h'?[u*D,0,orig]:S.ca=='v'?[0,u*D,orig]:[u*D*.8,u*D*.6,orig])}
+  let sc=1;if(S.cf){const ex=Math.max(...pos.map(p=>Math.abs(p[0]))),ey=Math.max(...pos.map(p=>Math.abs(p[1])));sc=Math.min(1,W/(W+2*ex),H/(H+2*ey))}
+  q.save();q.scale(sc,sc);q.globalCompositeOperation='lighter';
+  for(const[dx,dy,o]of pos){q.globalAlpha=o?1:S.cb;q.drawImage(src,-W/2+dx,-H/2+dy,W,H)}
+  q.restore();q.globalAlpha=1;q.globalCompositeOperation='source-over';
+}
+function espelho(src,pz){
+  q.globalCompositeOperation='source-over';q.fillStyle='#000';q.fillRect(0,0,W,H);
+  q.save();q.translate(W/2,H/2);q.scale(pz,pz);const m=S.mir,dr=()=>copias(src);
+  const half=(sx,sy,rx,ry,rw,rh)=>{q.save();q.scale(sx,sy);q.beginPath();q.rect(rx,ry,rw,rh);q.clip();dr();q.restore()};
+  if(m=='h'){half(1,1,-W/2,-H/2,W/2,H);half(-1,1,-W/2,-H/2,W/2,H)}
+  else if(m=='v'){half(1,1,-W/2,-H/2,W,H/2);half(1,-1,-W/2,-H/2,W,H/2)}
+  else if(m=='q'){for(const sx of[1,-1])for(const sy of[1,-1])half(sx,sy,-W/2,-H/2,W/2,H/2)}
+  else if(m=='k6'||m=='k8'){const n=m=='k6'?6:8,a=Math.PI/n,R=Math.hypot(W,H);q.rotate(t*.03);
+    for(let k=0;k<n;k++){q.save();q.rotate(k*2*a);if(k%2)q.scale(1,-1);q.beginPath();q.moveTo(0,0);q.arc(0,0,R,-a,a);q.closePath();q.clip();q.rotate(-t*.03);dr();q.restore()}}
+  else dr();
+  q.restore();
+}
+function saida(Hi){
+  const off=S.rgb*(1.5+Hi*16+LV.gl*8);
+  if(off>.4){g.globalCompositeOperation='copy';g.fillStyle='#000';g.fillRect(0,0,W,H);
+    for(const[c,dx,dy]of[['#f00',-off,off*.3],['#0f0',0,0],['#00f',off,-off*.3]]){
+      tt.globalCompositeOperation='copy';tt.drawImage(Q,0,0,W,H);tt.globalCompositeOperation='multiply';tt.fillStyle=c;tt.fillRect(0,0,W,H);
+      g.globalCompositeOperation='lighter';g.drawImage(T,dx,dy,W,H)}}
+  else{g.globalCompositeOperation='copy';g.drawImage(Q,0,0,W,H)}
+  b.globalCompositeOperation='copy';if(hasF)b.filter='blur(3px)';b.drawImage(Q,0,0,B.width,B.height);b.filter='none';
+  g.globalCompositeOperation='lighter';g.globalAlpha=1;g.drawImage(B,0,0,W,H);g.globalAlpha=.6;g.drawImage(B,-4,-4,W+8,H+8);g.globalAlpha=1;
+  if(S.gli>0&&LV.gl>.15){const n=2+(LV.gl*10*S.gli|0);g.globalCompositeOperation='source-over';
+    for(let i=0;i<n;i++){const y=Math.random()*H,h=4+Math.random()*H*.09*S.gli,dx=(Math.random()-.5)*W*.2*S.gli*LV.gl;
+      g.globalCompositeOperation=Math.random()<.25?'difference':'source-over';g.drawImage(Q,0,y*DP,Q.width,h*DP,dx,y,W,h)}}
+  g.globalCompositeOperation='source-over';
+}
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;t+=dt*Math.PI*.5;beatPh+=dt*S.beat*2*Math.PI;frm++;
+  bands(dt);const Rr=S.rea,L=LV.l*Rr,Mi=LV.m*Rr,Hi=LV.h*Rr;
+  rbPh+=dt*S.rb*90;if(!S.rb){rbPh=((rbPh%360)+540)%360-180;rbPh*=Math.exp(-dt*1.2)}HUE=S.hue+rbPh+Hi*70;BM=1+L*1.4;VM=1+Mi*.7;
+  if(S.auto&&!drag)yaw+=dt*(.1+Mi*.5);morph(dt);cam();
+  const live=ac?analyse():false;
+  o.globalCompositeOperation='destination-out';o.fillStyle=`rgba(0,0,0,${1-S.fos*.92})`;o.fillRect(0,0,W,H);   // persistência do fósforo
+  o.globalCompositeOperation='lighter';o.lineJoin='round';
+  bx0=by0=1e9;bx1=by1=-1e9;({veu,cascata,helice,espectro})[S.mode](live);if(live&&S.mode=='veu'){AS+=(1.9-AS)*.06;OX*=.94;OY*=.94}else fit();
+  const src=eco(L,Mi);espelho(src,1+LV.k*Rr*S.pul*.18);saida(Hi);
+  requestAnimationFrame(frame);
+}
+
+/* ---------- gestos ---------- */
+let drag=null;
+C.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];C.setPointerCapture(e.pointerId)});
+C.addEventListener('pointermove',e=>{if(!drag)return;yaw+=(e.clientX-drag[0])*.008;pitch=Math.max(-1.4,Math.min(1.4,pitch+(e.clientY-drag[1])*.006));drag=[e.clientX,e.clientY]});
+C.addEventListener('pointerup',()=>drag=null);C.addEventListener('pointercancel',()=>drag=null);
+C.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.4,Math.min(3,zoom*Math.exp(-e.deltaY*.001)))},{passive:false});
+$('modes').onclick=e=>{const bt=e.target.closest('button');if(bt)setMode(bt.dataset.m)};
+function setMode(m){S.mode=m;document.querySelectorAll('#modes button').forEach(bt=>bt.classList.toggle('on',bt.dataset.m==m));save()}
+function fullscreen(){try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}}
+$('fs').onclick=fullscreen;
+function setHide(h){S.hide=h;$('ui').classList.toggle('hide',h);$('mix').classList.toggle('hide',h);save()}
+$('hideUi').onclick=()=>setHide(true);$('showUi').onclick=()=>setHide(false);
+let awT=0;addEventListener('pointermove',()=>{document.body.classList.add('awake');clearTimeout(awT);awT=setTimeout(()=>document.body.classList.remove('awake'),3000)});
+
+/* ---------- faders do timbre ---------- */
+const E=$('ed'),eg=E.getContext('2d');let EW=0,EH=0,hov=-1;
+function ers(){const d=devicePixelRatio||1;EW=E.clientWidth;EH=E.clientHeight;E.width=EW*d;E.height=EH*d;eg.setTransform(d,0,0,d,0,0);drawEd()}
+const roE=new ResizeObserver(ers);roE.observe(E);
+const AH=()=>EH-48,PY=()=>EH-28;
+function drawEd(){
+  if(!EW)return;eg.clearRect(0,0,EW,EH);const N=S.N,cw=EW/N,ah=AH(),py=PY(),tw=Math.min(18,cw*.6);
+  for(let n=0;n<N;n++){const cx=(n+.5)*cw,a=Math.min(1,S.amp[n]),on=n==hov;
+    eg.fillStyle='rgba(255,255,255,.07)';eg.fillRect(cx-tw/2,0,tw,ah);
+    eg.fillStyle=col(on?1:.8,n*4);eg.fillRect(cx-tw/2,ah*(1-a),tw,ah*a);
+    eg.fillStyle='#fff';eg.fillRect(cx-tw/2,ah*(1-a)-1.5,tw,3);
+    const rr=Math.min(9,cw*.38),cyy=py+11,q=S.ph[n];
+    eg.strokeStyle='rgba(255,255,255,.12)';eg.lineWidth=1;eg.beginPath();eg.arc(cx,cyy,rr,0,7);eg.stroke();
+    eg.strokeStyle=on?'#fff':col(.9,n*4);eg.lineWidth=2;eg.beginPath();eg.moveTo(cx,cyy);eg.lineTo(cx+rr*Math.sin(q),cyy-rr*Math.cos(q));eg.stroke();
+    if(cw>=16||(n+1)%4==0||n==0){eg.fillStyle=on?'#fff':'rgba(229,231,235,.6)';eg.font='600 10px system-ui,sans-serif';eg.textAlign='center';eg.fillText(n+1,cx,ah+11)}
+  }
+}
+function edSet(e){
+  const r=E.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,n=Math.max(0,Math.min(S.N-1,Math.floor(x/(EW/S.N))));hov=n;
+  if(e.buttons||e.type=='pointerdown'){
+    if(y<AH()+4)S.amp[n]=Math.max(0,Math.min(1,1-y/AH()));
+    else if(y>PY()-8){const cx=(n+.5)*EW/S.N,cy=PY()+11;if(Math.hypot(x-cx,y-cy)<3)return;S.ph[n]=(Math.atan2(x-cx,-(y-cy))+2*Math.PI)%(2*Math.PI)}
+    recompute()}else drawEd();
+  const f=f0()*(n+1);$('hv').textContent=`H${n+1} · ${nf(f,f<1000?1:0)} HZ · ${note(f).toUpperCase()} · AMP ${nf(S.amp[n])} · FASE ${Math.round(S.ph[n]*180/Math.PI)}°`;
+}
+E.addEventListener('pointerdown',e=>{E.setPointerCapture(e.pointerId);edSet(e)});
+E.addEventListener('pointermove',edSet);
+E.addEventListener('pointerleave',()=>{hov=-1;drawEd()});
+
+/* ---------- controles ---------- */
+function readF(){const f=f0();$('oF').textContent=nf(f,f<100?1:0)+' Hz'}
+const bind=(id,k,fn,fmt)=>{$(id).oninput=e=>{S[k]=fn(+e.target.value);$('o'+id.slice(1)).textContent=fmt(S[k]);if(k=='N')recompute();if(k=='hue')drawEd();if(k=='vol'&&gain&&oscs.length)gain.gain.setTargetAtTime(S.vol,ac.currentTime,.03);save()}};
+const UI=[['iS','beat',v=>v/100,v=>nf(v)+' Hz',v=>v*100],['iW','veu',v=>v/100,v=>Math.round(v*100)+'%',v=>v*100],['iM','M',v=>v,v=>v,v=>v],
+  ['iD','pts',v=>v*1000,v=>v/1000+' mil',v=>v/1000],['iB','bri',v=>v/100,v=>Math.round(v*100)+'%',v=>v*100],['iC','hue',v=>v,v=>v+'°',v=>v],
+  ['iP','fos',v=>v/100,v=>Math.round(v*100)+'%',v=>v*100],
+  ['iR','rea',v=>v/100,v=>Math.round(v*100)+'%',v=>v*100],['iE','eco',v=>v/100,v=>Math.round(v*100)+'%',v=>v*100],
+  ['iZ','ez',v=>v/1000,v=>nf(v*100,1)+'%',v=>v*1000],['iG','er',v=>v/10,v=>nf(v,1)+'°',v=>v*10],
+  ['iH','eh',v=>v/100,v=>Math.round(v*45)+'°',v=>v*100],['iA','rb',v=>v/100,v=>Math.round(v*100)+'%',v=>v*100],
+  ['iX','rgb',v=>v/100,v=>Math.round(v*100)+'%',v=>v*100],['iU','pul',v=>v/100,v=>Math.round(v*100)+'%',v=>v*100],
+  ['iQ','gli',v=>v/100,v=>Math.round(v*100)+'%',v=>v*100],['iK','cd',v=>v/100,v=>Math.round(v*100)+'%',v=>v*100],
+  ['iJ','cr',v=>v/100,v=>Math.round(v*100)+'%',v=>v*100],['iI','cb',v=>v/100,v=>Math.round(v*100)+'%',v=>v*100],['iN','N',v=>v,v=>v,v=>v],['iV','vol',v=>v/100,v=>Math.round(v*100)+'%',v=>v*100]];
+$('iF').oninput=e=>{S.fv=+e.target.value;readF();save()};
+$('auto').onchange=e=>{S.auto=e.target.checked;save()};
+$('fitc').onchange=e=>{S.fit=e.target.checked;save()};
+addEventListener('keydown',e=>{if(/INPUT|SELECT/.test(e.target.tagName)&&e.target.type!='range'&&e.target.type!='checkbox')return;
+  if(e.code=='Space'){e.preventDefault();togglePlay()}else if(e.key=='h'||e.key=='H')setHide(!S.hide);else if(e.key=='f'||e.key=='F')fullscreen();else if(e.key=='c'||e.key=='C'){S.cp=S.cp>=3?1:+S.cp+1;sync();save()}
+  else if(e.key>='1'&&e.key<='4')setMode(['veu','cascata','helice','espectro'][e.key-1])});
+
+/* ---------- memória local ---------- */
+function save(){try{localStorage.setItem('osc-harm3',JSON.stringify({...S,amp:[...S.amp],ph:[...S.ph]}))}catch(e){}}
+let ok=false;try{const d=JSON.parse(localStorage.getItem('osc-harm3'));if(d&&d.amp){Object.assign(S,d,{amp:Float32Array.from(d.amp),ph:Float32Array.from(d.ph)});ok=true}}catch(e){}
+const sync=()=>{for(const[id,k,fn,fmt,inv]of UI){$(id).value=inv(S[k]);$('o'+id.slice(1)).textContent=fmt(S[k])}$('mir').value=S.mir;$('cp').value=S.cp;$('ca').value=S.ca;$('cf').checked=S.cf};
+for(const[id,k,fn,fmt]of UI)bind(id,k,fn,fmt);sync();
+const CENA={'Limpo':{eco:0,ez:0,er:0,eh:0,rb:0,rgb:0,pul:0,gli:0,mir:'off',cp:1},
+ 'Trio':{eco:.5,ez:.01,er:0,eh:.15,rb:0,rgb:.2,pul:.4,gli:0,mir:'off',cp:3,ca:'h',cd:.85,cr:.5,cb:.8},
+ 'Eco suave':{eco:.55,ez:.012,er:.3,eh:0,rb:0,rgb:.2,pul:.35,gli:0,mir:'off'},
+ 'Túnel':{eco:.88,ez:.035,er:.6,eh:.25,rb:.1,rgb:.15,pul:.5,gli:0,mir:'off'},
+ 'Rastro para dentro':{eco:.85,ez:-.025,er:-.4,eh:.15,rb:0,rgb:.1,pul:.3,gli:0,mir:'off'},
+ 'Psicodélico':{eco:.8,ez:.015,er:1,eh:1,rb:.6,rgb:.5,pul:.5,gli:0,mir:'k6'},
+ 'Caleidoscópio':{eco:.7,ez:.02,er:.2,eh:.4,rb:.25,rgb:.2,pul:.4,gli:0,mir:'k8'},
+ 'Glitch':{eco:.4,ez:.006,er:0,eh:0,rb:0,rgb:.8,pul:.6,gli:.8,mir:'off'},
+ 'Espelho em 4':{eco:.6,ez:.01,er:0,eh:.1,rb:.1,rgb:.25,pul:.4,gli:.2,mir:'q'}};
+$('cena').innerHTML='<option value="">Cena de efeitos…</option>'+Object.keys(CENA).map(k=>`<option>${k}</option>`).join('');
+$('cena').onchange=e=>{const c=CENA[e.target.value];if(c){Object.assign(S,c);sync();save()}e.target.value=''};
+$('mir').onchange=e=>{S.mir=e.target.value;save()};
+$('cp').onchange=e=>{S.cp=+e.target.value;save()};$('ca').onchange=e=>{S.ca=e.target.value;save()};$('cf').onchange=e=>{S.cf=e.target.checked;save()};
+$('iF').value=S.fv;readF();$('auto').checked=S.auto;$('fitc').checked=S.fit!==false;S.fit=S.fit!==false;$('rat').value=S.rat;if(RAT[S.rat]){tgt=[...RAT[S.rat]];cur=[...tgt]}
+setMode(S.mode);setHide(S.hide);
+if(ok)recompute();else preset('Senoide');
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

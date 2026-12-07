@@ -36,7 +36,7 @@ Jogo de nave no estilo Space Invaders / River Raid, feito para jogar no projetor
 
 ## Joystick configurável (02/12/2026)
 
-- Tela "Controle" (menu e pausa): mostra o joystick ao vivo (botões e eixos numerados a partir de 1), cada ação (`ACOES`: atirar, esquiva, bomba, pausa, cima, baixo, esquerda, direita) tem uma lista de ligações — `bN` (botão) ou `aN+`/`aN-` (eixo além de 0,5). "Trocar" e "+ Outro" aprendem o próximo botão/eixo apertado (`learn`, compara com o estado na hora do clique; tira a ligação de outra ação se já estava lá); "Limpar"; alavanca analógica com eixos escolhidos, inverter e zona morta. Salvo em localStorage `pn_pad`; `PAD_PADRAO` = layout padrão (A, RT, RB atiram etc.).
+- Tela "Controle" (menu e pausa): mostra o joystick ao vivo (botões e eixos numerados a partir de 1), cada ação (`ACOES`: atirar, esquiva esquerda, esquiva direita, bomba, pausa, cima, baixo, esquerda, direita) tem uma lista de ligações — `bN` (botão) ou `aN+`/`aN-` (eixo além de 0,5). "Trocar" e "+ Outro" aprendem o próximo botão/eixo apertado (`learn`, compara com o estado na hora do clique; tira a ligação de outra ação se já estava lá); "Limpar"; alavanca analógica com eixos escolhidos, inverter e zona morta. Salvo em localStorage `pn_pad`; `PAD_PADRAO` = layout padrão (A, RT, RB atiram etc.).
 - Funções: `act(g,ação)`, `actEdge(g,ação,chave)`, `padMove(g)`. A mesma configuração vale para os dois joysticks.
 
 ## 2 jogadores (02/12/2026)
@@ -98,3 +98,7 @@ Ciclo: zona 2D (15 ondas, 3 naves-mãe) → portal → setor 3D → volta por ou
 - Poderes compartilhados no fácil com 2 jogadores: `collect(k)` aplica `collect1` às duas (2D) e `collect3d` idem; letreiro "(as duas)". Vida extra = +1 para cada.
 - Continues: `conts` = 3 no fácil (1 ou 2 jogadores). `gameOver` → tela `#cont` ("Continuar?", `showCont`/`doContinue`): volta na mesma onda, mesmo ponto, 5 vidas cada, bombas repostas. "Encerrar o jogo" ou Voltar do controle → `finalOver`. Joystick: atirar/start continua (ignora os primeiros 0,9 s, `stT`).
 - Placar (`rank`): no fim, se entrar nos 10 melhores, entra na hora com o último nome usado e mostra campos de nome (J1/J2 no modo 2); digitar atualiza o registro. Guarda pontos, onda, modo (1/2 jog., fácil, continues usados) e data. Menu → "Recordes": tabela + "Melhor de cada um" (cada nome com sua melhor marca; no modo 2 a marca vale para as duas). Digitando num campo de texto as teclas do jogo não funcionam (Enter passa para o próximo campo).
+
+## Esquiva para os dois lados e ícone (07/12/2026)
+- Esquiva virou duas ações do joystick, cada uma com seu botão: `dashL` (esquiva ◀ esquerda; padrão LB e LT = `b4`,`b6`) e `dashR` (esquiva ▶ direita; padrão RB e B = `b5`,`b1`). RB saiu de Atirar (agora A e RT). `want[i].dash` = −1/0/+1 dá a direção (2D: `P.dvx`; 3D: `c.vx`), não depende mais da alavanca. Configuração antiga salva com `dash` é convertida na carga para o padrão novo (tira os botões repetidos das outras ações).
+- Ícones refeitos por `android/patrulha-neon/gerar_icones.py` (web 512/192/apple 180 e Android 96/192): nave + chama inteiras dentro da zona segura dos ícones maskable (antes a ponta da chama encostava na borda e sumia no recorte). Cache do `sw.js` subiu para v3.

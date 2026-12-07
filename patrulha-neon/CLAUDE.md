@@ -11,7 +11,7 @@ Jogo de nave no estilo Space Invaders / River Raid, feito para jogar no projetor
 - Bônus em `POW` (letra, cor, nome, peso do sorteio); `collect(k)` aplica.
 - Som: Web Audio, `sfx` + zumbido contínuo do laser (`setLaser`). Música synthwave gerada ao vivo (objeto `M`, `PROG` com modos menu 96 bpm / play 122 / boss 140, agendador com lookahead em `sched`/`playStep`: pad, arpejo com delay, baixo, bumbo, caixa, chimbal, melodia). Música (N) e efeitos (M) separados.
 - Controles: teclado, joystick (configurável, ver abaixo) e arrastar dedo/mouse (atira sozinho, só o J1). Pausa sozinho ao perder o foco. Botão de pausa redondo na tela (`#pb`, canto de cima à direita, abaixo das vidas; só aparece jogando).
-- localStorage: `pn_cfg` (ajustes) e `pn_hi` (recorde).
+- localStorage: `pn_cfg` (ajustes), `pn_hi` (recorde), `pn_rank` (placar, 10 melhores) e `pn_names` (últimos nomes digitados).
 - Botão Voltar: `/lib/voltar.js` com `data-voltar="embaixo-direita"` (placar no canto de cima à esquerda, vidas à direita). Some durante o jogo (`body.playing #voltar-inicio`) para não cobrir o botão Bomba de toque; aparece nos menus e na pausa (04/12/2026).
 - Depois de qualquer mudança: commit e push no `main` (GitHub Pages).
 
@@ -92,3 +92,9 @@ Ciclo: zona 2D (15 ondas, 3 naves-mãe) → portal → setor 3D → volta por ou
 - 03/12/2026: esquiva sem limite e só no joystick (ação "dash" do `pad`; tirada do teclado — `dash:[]` em `KEY1`/`KEYSET` — e do botão de toque); recarga = só a duração da esquiva (`dcool` 0,23–0,26 s). Texto "ESQUIVA" removido do HUD. Bombas no HUD como as vidas: ícone de bomba + "×N" (`bombHud`; 2D embaixo, J1 à esquerda e J2 à direita na cor do jogador; 3D no painel da cabine).
 - 03/12/2026: mísseis teleguiados não miram rochas (2D `rocha`, 3D `rocha3`) nem fantasmas invisíveis; procuram naves. Se uma rocha estiver no caminho, ainda colide.
 - 04/12/2026: botão "Tela cheia" também no menu de pausa (`#fs2`); os dois botões viram "Sair da tela cheia" quando ela está ativa (`syncFs` no `fullscreenchange`).
+
+## Modo fácil: vidas, poderes, continues e placar (07/12/2026)
+- 2 jogadores no fácil (`SPLIT()`): vidas não são mais um monte só — cada uma tem `p.lv` = 5 (`VIDAS_F`); `lives` = soma (`sumLives`). Ao morrer gasta a própria; se acabou, `settle(p)` pega uma da outra (só se ela tiver ≥ 2, para não deixá-la sem nave) e mostra "J1 pegou uma vida da J2"; senão a jogadora fica de fora (`p.gone = OUT`) até ganhar vida (`addLife` dá +1 para cada e traz de volta quem estava fora) ou continuar. No 3D a nave é das duas (gasta da J1, depois da J2); `end3d` reaplica `settle`. HUD: duas naves com ×N na cor de cada uma (`livesHud`).
+- Poderes compartilhados no fácil com 2 jogadores: `collect(k)` aplica `collect1` às duas (2D) e `collect3d` idem; letreiro "(as duas)". Vida extra = +1 para cada.
+- Continues: `conts` = 3 no fácil (1 ou 2 jogadores). `gameOver` → tela `#cont` ("Continuar?", `showCont`/`doContinue`): volta na mesma onda, mesmo ponto, 5 vidas cada, bombas repostas. "Encerrar o jogo" ou Voltar do controle → `finalOver`. Joystick: atirar/start continua (ignora os primeiros 0,9 s, `stT`).
+- Placar (`rank`): no fim, se entrar nos 10 melhores, entra na hora com o último nome usado e mostra campos de nome (J1/J2 no modo 2); digitar atualiza o registro. Guarda pontos, onda, modo (1/2 jog., fácil, continues usados) e data. Menu → "Recordes": tabela + "Melhor de cada um" (cada nome com sua melhor marca; no modo 2 a marca vale para as duas). Digitando num campo de texto as teclas do jogo não funcionam (Enter passa para o próximo campo).

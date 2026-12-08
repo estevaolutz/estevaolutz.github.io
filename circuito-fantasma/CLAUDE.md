@@ -1,0 +1,16 @@
+# Circuito Fantasma
+
+Corrida de naves com construtor de pistas estilo Hot Wheels. Publicado em https://estevaolutz.github.io/circuito-fantasma/ (aba Jogos) em 08/12/2026. Protótipo nasceu como artefato no app do Claude (https://claude.ai/artifact/TipQ4bnPuwniWLokSV7zYG), em 07/12/2026.
+
+- Arquivo único `index.html` (HTML + CSS + JS, sem bibliotecas; fonte Chakra Petch do Google Fonts). Dois `<script>`: `#core` (vetores, peças `PIECES`, `rawPath`, `buildTrack`, `PRESETS`; sem DOM, dá para testar no Node) e o principal.
+- Visual pedido pelo Estevão: tudo em contornos de luz, vazado, inspirado de longe na Patrulha Neon mas com outra paleta (trilho rosa, paredes violeta, turbo amarelo, túnel verde-água). Motor 3D próprio em canvas 2D: `mkCam`, `tc`, `seg` (corte no plano próximo, 3 faixas de distância), `flush` (traços agrupados por estilo `STY`, glow + núcleo, `lighter`). Cenário: cidade de torres, planeta com anéis, lua, nebulosa, montanhas, grade do chão.
+- Pista: tartaruga 3D (yaw/pitch/roll/shift/rise por segmento) → conexão automática por Bézier até a largada → reamostragem a cada 1,5 m. Largura padrão 36 m. Flags por amostra em `T.fl`: 1 divisória (bifurcação), 2 vão só na pista da esquerda, 4 piso áspero na direita, 8 sem grade (cai), 16 faixa de recarga (lado direito; posta sozinha a cada ~1,1 km quando a pista não tem a peça), 32 turbo na pista da esquerda. Obstáculos em `T.obs` (gate, pend, piston; estado por `obsState(ob,t,w)`).
+- As 5 pistas prontas (5–11 km) foram geradas por um gerador procedural (caminhada aleatória por tema sem encostar em trechos já feitos, exceto pontes a 14+ m de altura, e busca de fechamento) e depois receberam peças novas no lugar de retas do mesmo comprimento.
+- Pilotagem: a nave guarda o ângulo `psi` em relação à pista; a curvatura gira a pista por baixo (`psi += -k·v·dt`), então sem virar ela bate na parede de fora. Drift (freio + curva, só humanos) carrega 3 níveis de turbo; vácuo (`slip`) atrás de outra nave; energia `en` (paredes, tiros, obstáculos; zerou → explode e volta 70 m). IA com feedforward de curvatura, limite de velocidade por curvatura à frente, escolha de pista na bifurcação, desvio de obstáculos e personalidades (`pers`: chefe, agressivo, bloqueio).
+- Modos (`cfg.gm`): race, elim, tt (contra o relógio com checkpoints), battle (3 vidas, 3 min) e campeonato (`champ`, as 5 pistas com pontos 10-8-6-5-4-3-2-1). Fantasma da melhor volta no localStorage `cf_g_<hash>`.
+- Som: Web Audio, motor a jato por jogador (`engineOn/engineUpd`), efeitos em `S`, trilha synth com agendador (`TEMPO` sobe na última volta).
+- Controles: teclado (J1 WASD+F/Espaço, J2 setas+Enter), toque, joystick remapeável (tela Controles; `padCfg` em `cf_pad`), menus navegáveis pelo joystick (navegação espacial `navMove`).
+- localStorage: `cf_pistas` (pistas salvas), `cf_cfg`, `cf_rec`, `cf_pad`, `cf_snd`, `cf_mus`, `cf_g_*`.
+- Botão Voltar: `/lib/voltar.js` com `data-voltar="embaixo-direita"`, escondido durante a corrida e no construtor (`body.playing`).
+- `window.__cf` e `window.__presets` ficam expostos para testes automáticos (simulação de corridas com Playwright).
+- Depois de qualquer mudança: commit e push no `main` e atualizar também o artefato do Claude.

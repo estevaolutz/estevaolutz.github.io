@@ -16,6 +16,7 @@ Corrida de naves com construtor de pistas estilo Hot Wheels. Publicado em https:
 - Aceleração manual por padrão (08/12/2026: "as naves ainda estão acelerando sozinhas"): `cfg.auto` começa em 0 e foi zerado uma vez para quem já tinha salvo (`cf_mig_auto`); a opção "Acelerar sozinho (ajuda)" continua no menu. No toque há botão ACEL.
 - Controles: teclado (J1 WASD+F/Espaço, J2 setas+Enter), toque, joystick remapeável (tela Controles; `padCfg` em `cf_pad`), menus navegáveis pelo joystick (navegação espacial `navMove`). 08/12/2026, pedido do Estevão: nos menus, o botão de atirar (botão 2 = X no Xbox / quadrado no PS, Start, ou o que estiver mapeado como "Usar item" no jogador 1) seleciona, e o botão de cima (botão 3 = Y / triângulo) volta; acelerar e frear não mexem mais nos menus. Uma faixa de dica aparece embaixo quando há controle conectado.
 - localStorage: `cf_pistas` (pistas salvas), `cf_cfg`, `cf_rec`, `cf_pad`, `cf_snd`, `cf_mus`, `cf_g_*`.
+- Tela cheia (08/12/2026): botão no menu principal e na pausa (`toggleFs`, com prefixo webkit), tecla T fora da corrida; rótulo troca para "Sair da tela cheia".
 - Botão Voltar: `/lib/voltar.js` com `data-voltar="embaixo-direita"`, escondido durante a corrida e no construtor (`body.playing`).
 - `window.__cf` e `window.__presets` ficam expostos para testes automáticos (simulação de corridas com Playwright).
 - Depois de qualquer mudança: commit e push no `main` e atualizar também o artefato do Claude.

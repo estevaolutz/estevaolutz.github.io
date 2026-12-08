@@ -64,7 +64,7 @@ body.idle #dot{opacity:0}
 
 <div id="inicio">
   <h1>Tudo o que você disser</h1>
-  <p>Fale. Cada palavra dita vira letra, e as letras desenham o seu retrato. No silêncio, tudo volta ao preto. Aponte uma palavra com o dedo indicador para pescá-la.</p>
+  <p>Fale. Cada palavra dita vira letra, e as letras desenham o seu retrato. Ele começa escrito com as palavras de quem esteve aqui antes, e fica mais nítido quanto mais você fala. No silêncio, tudo volta ao preto. Aponte uma palavra com o dedo indicador para pescá-la.</p>
   <p class="av" id="aviso" hidden></p>
   <div class="b">Começar</div>
 </div>
@@ -83,6 +83,9 @@ body.idle #dot{opacity:0}
    - dentro da silhueta (MediaPipe) a letra leva a luz e a sombra do rosto;
      fora dela vira uma trama fria e fraca
    - o dedo indicador (MediaPipe Hands) pesca a palavra para que ela cresça
+   - palavras herdadas: o retrato de quem chega começa com as palavras do visitante
+     anterior (frias e fracas), que a fala nova vai substituindo; revelação: a grade
+     de letras afina e o rosto ganha nitidez conforme o visitante fala (dez/2026)
    ===================================================================== */
 
 /* ---------------- controles ---------------- */
@@ -121,6 +124,13 @@ const DEF = [
   ['Esperar', 'Esperar a frase fechar (mais fiel)', true],
   ['Confianca', 'Confiança mínima da fala', 0.6, 0, 1, 0.01],
   ['Idioma', 'Idioma da fala', 'pt-BR', [['pt-BR', 'Português (Brasil)'], ['pt-PT', 'Português (Portugal)'], ['es-ES', 'Espanhol'], ['en-US', 'Inglês'], ['fr-FR', 'Francês'], ['it-IT', 'Italiano']]],
+  ['VISITANTES'],
+  ['Herdar', 'Começar com as palavras de quem veio antes', true],
+  ['Herancabrilho', 'Brilho das palavras herdadas', 0.55, 0.05, 1, 0.01],
+  ['Ausencia', 'Tempo fora da câmera = novo visitante (s)', 4, 1, 30, 0.5],
+  ['Revelar', 'Quanto mais fala, mais nítido', true],
+  ['Colunasmin', 'Colunas no começo (retrato grosso)', celular ? 22 : 34, 8, 200, 1],
+  ['Palavrasrevelar', 'Palavras até a nitidez total', 60, 5, 300, 1],
   ['PESCAR PALAVRAS'],
   ['Pescar', 'Pescar com o dedo', true],
   ['Tempoescolha', 'Tempo apontando para pescar (s)', 0.24, 0.05, 2, 0.01],
@@ -211,6 +221,7 @@ uniform vec4 uD;  // centro do tom, ganho automático, -, -
 uniform vec4 uE;  // fundo: intensidade, textura, tempo, -
 uniform vec4 uF;  // detalhe, mistura da câmera, -, -
 uniform vec4 uG;  // cor, saturação, -, -
+uniform vec4 uH;  // herança: brilho das herdadas, desfoque extra, contraste (revelação), -
 uniform float uLodBlur;
 out vec4 o;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -228,14 +239,15 @@ void main(){
   vec2 cUV = vec2((cx + .5) * uCel.x, (cy + .5) * uCel.y) / uRes;
   vec4 letra = texelFetch(uLetras, ivec2(int(cx), int(cy)), 0);
   float cod = floor(letra.r * 255. + .5), alfa = letra.g, dir = floor(letra.b * 255. + .5), prog = letra.a;
+  float herd = step(3.5, dir); dir -= 4. * herd;                   // palavra herdada do visitante anterior
   vec3 cor = vec3(0.);
   float m = textureLod(uCam, cUV, uC.y).a;
   if (m > uB.x) {
-    vec3 cc = textureLod(uCam, cUV, .6).rgb;
+    vec3 cc = textureLod(uCam, cUV, .6 + uH.y).rgb;
     float lum = dot(cc, vec3(.299, .587, .114));
-    float lumB = dot(textureLod(uCam, cUV, uLodBlur).rgb, vec3(.299, .587, .114));
+    float lumB = dot(textureLod(uCam, cUV, uLodBlur + uH.y).rgb, vec3(.299, .587, .114));
     lum = lum + uF.x * (lum - lumB);                              // realce local (olhos, nariz, boca)
-    float t = clamp((lum - uD.x) * uB.y * uD.y + .5, 0., 1.);
+    float t = clamp((lum - uD.x) * uB.y * uD.y * uH.z + .5, 0., 1.);
     t = pow(t, uB.z);
     if (alfa > .001 && cod > 0.) {
       float s = mix(uB.w, 1., t);
@@ -245,7 +257,8 @@ void main(){
       float lc = max(lum, .04);
       vec3 croma = clamp(mix(vec3(1.), cc / lc, uG.y), 0., 2.5);
       vec3 tinta = mix(vec3(1.), croma, uG.x);
-      cor = tinta * (g * alfa * mix(uC.w, 1., t) * uC.x);
+      tinta = mix(tinta, vec3(.68, .78, 1.), herd * .7);           // herdadas: frias e mais fracas
+      cor = min(tinta * (g * alfa * mix(uC.w, 1., t) * uC.x), vec3(1.)) * mix(1., uH.x, herd);
     }
     if (uF.y > 0.) {
       float cam = dot(textureLod(uCam, gl_FragCoord.xy * vec2(1., -1.) / uRes + vec2(0., 1.), 0.).rgb, vec3(.299, .587, .114));
@@ -336,7 +349,7 @@ function vidParaTela(x, y) { const e = camEscala(); if (P.Espelhar) x = 1 - x; r
 const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.15';
 const SEG_MODEL = 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite';
 const HAND_MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
-const IA = { seg: null, mao: null, ts: -1, n: 0, temMasc: false, mascF: null, mascW: 0, mascH: 0, dedo: null, dedoT: 0 };
+const IA = { seg: null, mao: null, ts: -1, n: 0, temMasc: false, presenca: 0, mascF: null, mascW: 0, mascH: 0, dedo: null, dedoT: 0 };
 async function carregarIA() {
   try {
     const mod = await import(MP + '/vision_bundle.mjs');
@@ -361,7 +374,9 @@ function rastrear() {
         const cm = r && r.confidenceMasks && r.confidenceMasks[0]; if (!cm) return;
         const f = cm.getAsFloat32Array(), w = cm.width, h = cm.height, n = w * h;
         if (!mascU8 || mascU8.length !== n) { mascU8 = new Uint8Array(n); IA.mascF = new Float32Array(n); }
-        for (let i = 0; i < n; i++) { mascU8[i] = f[i] * 255; IA.mascF[i] = f[i]; }
+        let dentro = 0;
+        for (let i = 0; i < n; i++) { mascU8[i] = f[i] * 255; IA.mascF[i] = f[i]; if (f[i] > 0.5) dentro++; }
+        IA.presenca = dentro / n;
         IA.mascW = w; IA.mascH = h;
         gl.bindTexture(gl.TEXTURE_2D, mascT);
         gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
@@ -409,16 +424,17 @@ let G = null;            // grade
 let hist = [];           // fala recente (só desta sessão)
 const registro = [];     // últimas palavras ouvidas (painel)
 function grade() {
-  const cols = Math.max(16, Math.round(P.Colunas));
+  const cols = colunasAtuais();
   const cw = W / cols, chh = cw * P.Aspecto;
   const rows = Math.ceil(H / chh);
   const m = Math.min(8, Math.max(0, +P.Multiplicar));
-  const n = Math.max(1, Math.min(256, Math.round(2 ** m)));
+  // pontos de escrita: com a grade grossa do começo, menos ecos (senão o retrato inteiro troca a cada palavra)
+  const n = Math.max(1, Math.min(256, Math.round(2 ** m), Math.max(4, Math.round(rows * cols / 90))));
   if (!G || G.cols !== cols || G.rows !== rows) {
     const N = rows * cols;
     G = { cols, rows, cw, chh, cod: new Uint8Array(N), nasc: new Float64Array(N).fill(-1e9),
       ent: new Float32Array(N).fill(0.03), dir: new Uint8Array(N), dur: new Float32Array(N).fill(1),
-      n: null, pos: [], ptr: [], livre: 0, cheio: 0, tex: new Uint8Array(N * 4) };
+      herd: new Uint8Array(N), n: null, pos: [], ptr: [], livre: 0, cheio: 0, novo: true, tex: new Uint8Array(N * 4) };
     gl.bindTexture(gl.TEXTURE_2D, letrasT);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, cols, rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, G.tex);
   }
@@ -444,7 +460,7 @@ function marca(g, k, n) {
   else if (m === 'baixo' || m === 'cima') { g.ent[k] = 0.03; g.dir[k] = m === 'baixo' ? 1 : 2; g.dur[k] = Math.max(0.5, n * DIGITACAO * 1.5); }
   else { g.ent[k] = 0.03; g.dir[k] = 0; g.dur[k] = 1; }
 }
-function escrever(g, i, palavra, t0) {
+function escrever(g, i, palavra, t0, herdada) {
   const cols = g.cols, rows = g.rows, N = cols * rows;
   palavra = Array.from(palavra).slice(0, cols).join('');
   const letras = Array.from(palavra), n = letras.length;
@@ -454,6 +470,7 @@ function escrever(g, i, palavra, t0) {
     const k = p + j;
     g.cod[k] = IDX[letras[j]] ?? DESCONHECIDA;
     g.nasc[k] = t0 + atraso(j, n);
+    g.herd[k] = herdada ? 1 : 0;
     marca(g, k, n);
   }
   const fim = (Math.floor(p / cols) + 1) * cols;   // apaga o resto da palavra antiga colada logo depois
@@ -478,6 +495,8 @@ function novaPalavra(texto) {
   const agora = agoraS();
   if (texto === ultimaPal.t && agora - ultimaPal.em < 3) return;   // a mesma palavra repetida em seguida
   ultimaPal = { t: texto, em: agora };
+  V.ultFala = agora;
+  if (!presencaCamera() && !V.presente) chegada();  // sem silhueta, a fala é que anuncia o visitante
   const g = grade();
   DIGITACAO = 1 / Math.max(1, +P.Velocidade);
   let t0 = Math.max(agora, g.livre);
@@ -488,23 +507,13 @@ function novaPalavra(texto) {
   const Hn = hist.length;
   while (g.ptr.length < g.n) g.ptr.push(rint(Math.max(1, Hn - 1)));
   const raj = rajada(g);
+  const her = P.Herdar ? herdadas : [], pH = chanceHerdada(Hn, her);
   for (let i = 0; i < g.n; i++) {
-    let w;
-    if (i === 0) w = texto;                         // ponto 0: a fala ao vivo
-    else {
-      // ecos: cada ponto relê a fala em ordem, a partir de um trecho anterior
-      g.ptr[i] = Math.max(0, g.ptr[i] - corte);
-      if (g.ptr[i] >= Hn - 1 || (Hn > 6 && Math.random() < 0.09)) g.ptr[i] = rint(Math.max(1, Hn - 1));
-      w = Hn > 1 ? hist[g.ptr[i]] : texto;
-      g.ptr[i]++;
-    }
-    escrever(g, i, w, t0);
-    if (i > 0 && Hn > 1) {                           // rajada: com o rosto vazio cada eco escreve várias
-      for (let r = 0; r < raj - 1; r++) {
-        if (g.ptr[i] >= Hn - 1) g.ptr[i] = rint(Math.max(1, Hn - 1));
-        escrever(g, i, hist[g.ptr[i]], t0);
-        g.ptr[i]++;
-      }
+    if (i === 0) { escrever(g, 0, texto, t0, false); continue; }   // ponto 0: a fala ao vivo
+    g.ptr[i] = Math.max(0, g.ptr[i] - corte);
+    eco(g, i, Hn, t0, pH, her, texto);
+    if (Hn > 1 || her.length) {                      // rajada: com o rosto vazio cada eco escreve várias
+      for (let r = 0; r < raj - 1; r++) eco(g, i, Hn, t0, pH, her, texto);
     }
   }
   const n = Array.from(texto).length, m = P.Entrada;
@@ -513,6 +522,60 @@ function novaPalavra(texto) {
   registro.push(texto); if (registro.length > 40) registro.shift();
   painelUltimas();
 }
+/* ---------------- visitantes: palavras herdadas e revelação ----------------
+   Cada visitante deixa as suas palavras para o próximo: quem chega encontra o próprio
+   rosto escrito com o que a pessoa anterior disse, e a própria fala vai substituindo
+   essas palavras. As palavras ficam só na memória da página, até o visitante seguinte.
+   Quanto mais o visitante fala, mais fina fica a grade de letras e mais nítido o rosto. */
+let herdadas = [];       // palavras do visitante anterior (só na memória)
+const V = { n: 0, presente: false, ultVisto: -1e9, ultFala: -1e9, rs: 0 };
+function presencaCamera() { return P.Mascara === 'pessoa' && IA.temMasc && CAM.on; }
+function revelacao() { return P.Revelar ? Math.min(1, hist.length / Math.max(1, +P.Palavrasrevelar)) : 1; }
+function colunasAtuais() {
+  const max = Math.max(16, Math.round(P.Colunas));
+  if (!P.Revelar) return max;
+  const mn = Math.max(8, Math.min(max, Math.round(P.Colunasmin)));
+  const NIV = 6;                                   // a grade afina em 6 degraus
+  const k = Math.floor(Math.pow(revelacao(), 0.8) * (NIV - 1) + 1e-6) / (NIV - 1);
+  return Math.round(mn + (max - mn) * k);
+}
+function chanceHerdada(Hn, her) {
+  if (!her.length) return 0;
+  if (Hn < 2) return 1;
+  return Math.max(0, 1 - Hn / Math.max(1, +P.Palavrasrevelar)) * 0.85;
+}
+function eco(g, i, Hn, t0, pH, her, viva) {
+  if (her.length && Math.random() < pH) { escrever(g, i, her[rint(her.length)], t0, true); return; }
+  // ecos: cada ponto relê a fala em ordem, a partir de um trecho anterior
+  if (g.ptr[i] >= Hn - 1 || (Hn > 6 && Math.random() < 0.09)) g.ptr[i] = rint(Math.max(1, Hn - 1));
+  escrever(g, i, Hn > 1 ? hist[g.ptr[i]] : (viva || ultimaPal.t), t0, false);
+  g.ptr[i]++;
+}
+function preencher(g) {                            // grade nova: o rosto se refaz com o que já foi dito
+  const her = P.Herdar ? herdadas : [], Hn = hist.length;
+  if (!her.length && Hn < 2) return;
+  const t0 = agoraS(), pH = chanceHerdada(Hn, her), raj = rajada(g);
+  while (g.ptr.length < g.n) g.ptr.push(rint(Math.max(1, Hn - 1)));
+  for (let i = 0; i < g.n; i++) for (let r = 0; r < raj; r++) eco(g, i, Hn, t0 + Math.random() * 1.2, pH, her);
+}
+function chegada() {
+  V.presente = true; V.n++; V.rs = 0;
+  hist = []; G = null; PS.mira = null;             // grade nova (grossa), refeita com as palavras herdadas
+}
+function partida() {
+  V.presente = false;
+  if (hist.length >= 3) herdadas = hist.slice(-200);   // quem disse pouco não apaga a herança anterior
+  hist = [];
+}
+function novoVisitante() { if (V.presente) partida(); chegada(); }
+function vigiarVisitante() {
+  const t = agoraS();
+  const aqui = presencaCamera() ? IA.presenca > 0.03 : t - V.ultFala < Math.max(20, +P.Ausencia * 3);
+  if (aqui) { V.ultVisto = t; if (!V.presente) chegada(); }
+  else if (V.presente && t - V.ultVisto > +P.Ausencia) partida();
+  V.rs += (revelacao() - V.rs) * 0.03;
+}
+
 function atualizarLetras() {
   const g = grade(), agora = agoraS(), N = g.cod.length;
   const vida = Math.max(2, +P.Vida), ini = vida * (1 - SAIDA);
@@ -528,7 +591,7 @@ function atualizarLetras() {
     }
     const pr = Math.min(1, Math.max(0, idade / Math.max(g.dur[k], 0.01)));
     const j = k * 4;
-    tx[j] = c; tx[j + 1] = a * 255; tx[j + 2] = g.dir[k]; tx[j + 3] = pr * 255;
+    tx[j] = c; tx[j + 1] = a * 255; tx[j + 2] = g.dir[k] + (g.herd[k] ? 4 : 0); tx[j + 3] = pr * 255;
   }
   g.cheio = vivas / N;
   gl.bindTexture(gl.TEXTURE_2D, letrasT);
@@ -536,7 +599,7 @@ function atualizarLetras() {
   gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, g.cols, g.rows, gl.RGBA, gl.UNSIGNED_BYTE, tx);
 }
 function limpar() {
-  G = null; hist = []; registro.length = 0; pescadas.length = 0; painelUltimas();
+  G = null; hist = []; herdadas = []; V.presente = false; V.rs = 0; registro.length = 0; pescadas.length = 0; painelUltimas();
 }
 function teste(frase) {
   frase = frase || 'tudo o que você disser vai virar o desenho do seu rosto cada palavra acende brilha e depois se apaga devagar';
@@ -680,6 +743,9 @@ function quadro() {
   }
   rastrear();
   medirRosto();
+  vigiarVisitante();
+  const gg = grade();
+  if (gg.novo) { gg.novo = false; PS.mira = null; preencher(gg); }
   pescar();
   atualizarLetras();
 
@@ -718,6 +784,7 @@ function quadro() {
   gl.uniform4f(u.uE, P.Fundo * 0.3, P.Fundotextura === 'texto' ? 1 : 0, t, 0);
   gl.uniform4f(u.uF, +P.Detalhe, +P.Misturacamera, 0, 0);
   gl.uniform4f(u.uG, +P.Cor, +P.Saturacao, 0, 0);
+  gl.uniform4f(u.uH, +P.Herancabrilho, P.Revelar ? (1 - V.rs) * 2.2 : 0, P.Revelar ? 0.55 + 0.45 * V.rs : 1, 0);
   gl.uniform1f(u.uLodBlur, Math.log2(Math.max(1, 28 * FW / 1280)) + 0.8);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 
@@ -740,8 +807,8 @@ function montarPainel() {
   }
   h += `<h3>Testes</h3>
   <input id="escrever" placeholder="Escreva e aperte Enter para testar" autocomplete="off">
-  <div class="bts"><button id="b_testar">Testar com frase</button><button id="b_limpar">Limpar palavras</button><button id="b_tela">Tela cheia</button><button id="b_padrao">Ajustes padrão</button></div>
-  <p class="dica">Teclas: M controles · F tela cheia · T testar · L limpar. Botões no canto inferior esquerdo (aparecem ao mexer o mouse): câmera e janela de projeção (Shift+P).</p>`;
+  <div class="bts"><button id="b_testar">Testar com frase</button><button id="b_limpar">Limpar palavras</button><button id="b_visitante">Novo visitante</button><button id="b_tela">Tela cheia</button><button id="b_padrao">Ajustes padrão</button></div>
+  <p class="dica">Teclas: M controles · F tela cheia · T testar · L limpar · N novo visitante. Botões no canto inferior esquerdo (aparecem ao mexer o mouse): câmera e janela de projeção (Shift+P).</p>`;
   painel.innerHTML = h;
   for (const d of DEF) {
     if (d.length === 1) continue;
@@ -754,6 +821,7 @@ function montarPainel() {
   }
   document.getElementById('b_testar').onclick = () => teste();
   document.getElementById('b_limpar').onclick = limpar;
+  document.getElementById('b_visitante').onclick = novoVisitante;
   document.getElementById('b_tela').onclick = telaCheia;
   document.getElementById('b_padrao').onclick = () => { Object.assign(P, PADRAO); salvar(); lerPainel(); reiniciarFala(); };
   const esc = document.getElementById('escrever');
@@ -780,10 +848,11 @@ function mudou(id) {
   if (id === 'Idioma' || id === 'Esperar') reiniciarFala();
   if (id === 'Mascara' && P.Mascara !== 'pessoa') IA.temMasc = false;
   if (id === 'Pescar' && !P.Pescar) { IA.dedo = null; }
+  if (id === 'Revelar' || id === 'Colunasmin' || id === 'Palavrasrevelar') V.rs = revelacao();
 }
 function painelEstado() {
   const el = document.getElementById('estado'); if (!el) return;
-  el.innerHTML = `Fala: <b>${estado.fala}</b>${estado.descartadas ? ` · ${estado.descartadas} frase(s) descartadas por pouca confiança` : ''}<br>Câmera: <b>${CAM.on ? 'ligada' : estado.camera}</b> · silhueta: <b>${estado.silhueta}</b> · dedo: <b>${estado.mao}</b>`;
+  el.innerHTML = `Fala: <b>${estado.fala}</b>${estado.descartadas ? ` · ${estado.descartadas} frase(s) descartadas por pouca confiança` : ''}<br>Câmera: <b>${CAM.on ? 'ligada' : estado.camera}</b> · silhueta: <b>${estado.silhueta}</b> · dedo: <b>${estado.mao}</b><br>Visitante: <b>${V.presente ? 'nº ' + V.n : 'ninguém'}</b> · ${hist.length} palavras dele · nitidez <b>${Math.round(revelacao() * 100)}%</b> · herdadas: <b>${herdadas.length}</b>`;
 }
 function painelUltimas() {
   const el = document.getElementById('ultimas'); if (!el) return;
@@ -804,6 +873,7 @@ addEventListener('keydown', (e) => {
   else if (k === 'f') telaCheia();
   else if (k === 't') teste();
   else if (k === 'l') limpar();
+  else if (k === 'n') novoVisitante();
 });
 let idleT = 0;
 function acordar() { document.body.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => document.body.classList.add('idle'), 3000); }
@@ -828,7 +898,7 @@ grade();
 montarPainel();
 requestAnimationFrame(quadro);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__obra = { P, novaPalavra, teste, limpar, estado, get G() { return G; }, IA, pescadas };
+window.__obra = { P, novaPalavra, teste, limpar, estado, get G() { return G; }, IA, pescadas, V, novoVisitante, get herdadas() { return herdadas; }, get hist() { return hist; } };
 </script>
 </body>
 </html>

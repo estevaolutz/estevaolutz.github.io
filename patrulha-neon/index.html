@@ -78,6 +78,7 @@ body.playing.touch #tb{display:flex}
 body.playing #voltar-inicio{display:none!important}
 #tb button{margin:0;font-size:16px;min-width:110px;background:rgba(0,0,0,.4)}
 #tbomb{color:#fff;border-color:#fff;box-shadow:0 0 12px #fff8}
+#tarma{color:#ffe14a;border-color:#ffe14a;box-shadow:0 0 12px #ffe14a88}
 .rank{margin:12px auto 4px;border-collapse:collapse;font-size:15px;color:#dffcff;max-width:100%}
 .rank th{padding:4px 10px;text-align:left;font-size:12px;font-weight:400;color:#9ffcff99}
 .rank td{padding:5px 10px;text-align:left;border-top:1px solid #29f3ff22;white-space:nowrap}
@@ -99,7 +100,7 @@ h3{margin:22px 0 0;font-size:20px;font-weight:400;color:#ff3df2;text-shadow:0 0 
 <body data-voltar="embaixo-direita">
 <canvas id="c"></canvas>
 <button id="pb" aria-label="Pausar" title="Pausar (P)"><i></i><i></i></button>
-<div id="tb"><button id="tbomb">Bomba</button></div>
+<div id="tb"><button id="tarma">Arma</button><button id="tbomb">Bomba</button></div>
 <div class="ov">
   <section id="menu">
     <h1>PATRULHA<br><span>NEON</span></h1>
@@ -121,7 +122,7 @@ h3{margin:22px 0 0;font-size:20px;font-weight:400;color:#ff3df2;text-shadow:0 0 
       <label>Brilho <input type="range" id="gl" min="0" max="2" step="0.1"></label>
       <label>Espessura do traço <input type="range" id="lw" min="0.6" max="2.6" step="0.1"></label>
     </div>
-    <p class="keys">Setas ou WASD movem · Espaço atira · B bomba · P pausa · F tela cheia · N música · M efeitos<br>2 jogadores: J1 WASD · Espaço · Q (bomba) — J2 setas · Enter · ponto (bomba) — cada joystick é um jogador<br>Joystick: esquiva para a esquerda (LB) e para a direita (RB), sem limite · configure os botões em "Controle" — ou arraste o dedo/mouse</p>
+    <p class="keys">Setas ou WASD movem · Espaço atira · B bomba · P pausa · F tela cheia · N música · M efeitos<br>2 jogadores: J1 WASD · Espaço · Q (bomba) — J2 setas · Enter · ponto (bomba) — cada joystick é um jogador<br>Joystick: esquiva para a esquerda (LB) e para a direita (RB), sem limite · Y troca a arma (E no teclado) — armas só gastam quando você atira · configure os botões em "Controle" — ou arraste o dedo/mouse</p>
     <div class="pw">
       <span style="color:#29f3ff"><b>T</b>Tiro triplo</span><span style="color:#ffe14a"><b>R</b>Tiro rápido</span>
       <span style="color:#ff3df2"><b>L</b>Laser</span><span style="color:#ff8a2a"><b>M</b>Mísseis</span><span style="color:#00ffb3"><b>O</b>Onda</span>
@@ -490,6 +491,16 @@ const C={player:'#29f3ff',pbul:'#bffdff',crab:'#ff3df2',crab2:'#a974ff',diver:'#
 const POW={T:{col:'#29f3ff',name:'Tiro triplo',w:14},R:{col:'#ffe14a',name:'Tiro rápido',w:12},L:{col:'#ff3df2',name:'Laser',w:10},M:{col:'#ff8a2a',name:'Mísseis',w:10},O:{col:'#00ffb3',name:'Onda',w:10},
   E:{col:'#6cff5a',name:'Escudo',w:12},D:{col:'#4d8bff',name:'Drones',w:9},Z:{col:'#fff0a8',name:'Refletor',w:8},B:{col:'#ffffff',name:'Bomba',w:10},V:{col:'#ff6b6b',name:'Vida extra',w:5}};
 const WEAP={base:'Canhão',laser:'Laser',missil:'Mísseis',onda:'Onda'};
+// munição (08/12/2026): armas e modificadores só gastam quando atiram — laser = segundos de feixe; mísseis, onda, triplo e rápido = disparos
+const AMMO={laser:{ganho:8,max:24},missil:{ganho:30,max:90},onda:{ganho:24,max:72},triple:{ganho:50,max:150},rapid:{ganho:70,max:210}};
+const ARMAS=['base','laser','missil','onda'],wcol=w=>w==='base'?'#9ffcff':POW[{laser:'L',missil:'M',onda:'O'}[w]].col;
+const fmtAmmo=(q,w)=>w==='laser'?q.ammo.laser.toFixed(1).replace('.',',')+' s':String(Math.ceil(w==='triple'||w==='rapid'?q[w]:q.ammo[w]));
+function addAmmo(q,w){const a=AMMO[w];if(w==='triple'||w==='rapid'){q[w]=Math.min(a.max,(q[w]||0)+a.ganho);return;}q.ammo[w]=Math.min(a.max,(q.ammo[w]||0)+a.ganho);if(q.weapon==='base')q.weapon=w;}
+function useAmmo(q,w,n){q.ammo[w]=Math.max(0,q.ammo[w]-n);if(q.ammo[w]<=0&&q.weapon===w){q.weapon='base';q.lasering=false;texts.push({x:V3.on?W/2:q.x,y:V3.on?H*0.3:q.y-60,txt:WEAP[w]+' acabou',col:wcol(w),life:1.1});}}
+function useMods(q,n){if(q.triple>0)q.triple=Math.max(0,q.triple-n);if(q.rapid>0)q.rapid=Math.max(0,q.rapid-n);}
+function nextWeapon(q){let i=ARMAS.indexOf(q.weapon);for(let k=1;k<=4;k++){const w=ARMAS[(i+k)%4];if(w==='base'||q.ammo[w]>0)return w;}return 'base';}
+function trocaArma(q){if(!q||q.gone)return;const w=nextWeapon(q);if(w===q.weapon)return;q.weapon=w;q.lasering=false;
+  texts.push({x:V3.on?W/2:q.x,y:V3.on?H*0.3:q.y-60,txt:WEAP[w]+(w==='base'?'':' · '+fmtAmmo(q,w)),col:wcol(w),life:1});if(ac&&cfg.sound)tone(520,780,0.07,'square',0.025);}
 
 function pathShape(sh,x,y,r,rot){const c=Math.cos(rot||0),s=Math.sin(rot||0);for(const p of sh){p.forEach((q,i)=>{const X=x+(q[0]*c-q[1]*s)*r,Y=y+(q[0]*s+q[1]*c)*r;i?ctx.lineTo(X,Y):ctx.moveTo(X,Y)});ctx.closePath();}}
 function neon(col,w,build,a=1){
@@ -505,7 +516,7 @@ let time=0,shake=0,flash=0,last=0;
 let bannerCol='#ff3df2',P,bul,ebul,ens,parts,rings,pows,texts,ghosts,form,score,lives,wave,waveQ,waveT,banner,bannerTxt,overT;
 const D=()=>cfg.easy?0.65:1;
 const stars=[0,1,2].map(l=>Array.from({length:[110,55,26][l]},()=>({x:Math.random(),y:Math.random()*H})));
-const want=[{dash:0,bomb:false},{dash:0,bomb:false}];let PL=[],NP=1;const PCOL=['#29f3ff','#ff6bd6'];
+const want=[{dash:0,bomb:false,troca:false},{dash:0,bomb:false,troca:false}];let PL=[],NP=1;const PCOL=['#29f3ff','#ff6bd6'];
 const slotX=i=>NP===1?W/2:W*(i?0.64:0.36);
 const anyAlive=()=>lives>0&&PL.some(p=>!p.gone);
 // modo fácil com 2 jogadores: cada uma tem as próprias 5 vidas; quando acabam, pega uma vida da outra
@@ -620,7 +631,7 @@ function drawZExtras(e){
 function killZ(e){
   if(e.type==='rocha'&&e.size>0){for(const d of[-1,1]){const c=spawn('rocha',e.x);const s=e.size-1;Object.assign(c,{y:e.y,size:s,r:s?30:17,hp:s?2:1,pts:s?60:30,vx:d*(80+Math.random()*80),vy:e.vy*0.8+40,sh:[rockPoly(9,0.45)]});}}
 }
-function newPlayer(i){return{idx:i,col:PCOL[i],x:slotX(i),y:H-110,vx:0,vy:0,r:30,sc:1,rot:0,cool:0,inv:2,shield:0,triple:0,rapid:0,gone:0,weapon:'base',wt:0,drones:0,dcoolF:0,reflect:0,bombs:cfg.easy?3:2,dash:0,dcool:0,dvx:0,dvy:0,lasering:false};}
+function newPlayer(i){return{idx:i,col:PCOL[i],x:slotX(i),y:H-110,vx:0,vy:0,r:30,sc:1,rot:0,cool:0,inv:2,shield:0,triple:0,rapid:0,gone:0,weapon:'base',ammo:{laser:0,missil:0,onda:0},drones:0,dcoolF:0,reflect:0,bombs:cfg.easy?3:2,dash:0,dcool:0,dvx:0,dvy:0,lasering:false};}
 function newGame(n){
   NP=n===2?2:1;PL=[];for(let i=0;i<NP;i++)PL.push(newPlayer(i));P=PL[0];
   bul=[];ebul=[];ens=[];parts=[];rings=[];pows=[];texts=[];ghosts=[];form=null;score=0;lives=(cfg.easy?5:3)+(NP===2?2:0);if(SPLIT()){for(const p of PL)p.lv=VIDAS_F;sumLives();}conts=cfg.easy?3:0;contUsed=0;rankNew=null;wave=0;zone=-1;overT=0;V3={on:false};portal=null;M.tr=0;
@@ -856,7 +867,7 @@ function dropPow(x,y,k){if(!k){const tot=Object.values(POW).reduce((a,p)=>a+p.w,
 function hurt(){
   if(P.inv>0||P.gone||P.dash>0)return;
   if(P.shield>0){P.shield--;P.inv=1.2;if(V3.on){rings.push({x:W/2,y:H/2,r:60,vr:900,col:POW.E.col,life:1});V3.hit=0.25;}else rings.push({x:P.x,y:P.y,r:P.r,vr:500,col:POW.E.col,life:1});sfx.hit();return;}
-  if(V3.on){V3.hit=0.8;V3.orbs=[];}else shatter(SH.player,P.x,P.y,P.r,P.rot,C.player,P.vx,P.vy);sfx.die();shake=0.6;ebul=[];P.gone=1.4;P.triple=0;P.rapid=0;P.weapon='base';P.wt=0;P.drones=0;P.reflect=0;setLaser(false);
+  if(V3.on){V3.hit=0.8;V3.orbs=[];}else shatter(SH.player,P.x,P.y,P.r,P.rot,C.player,P.vx,P.vy);sfx.die();shake=0.6;ebul=[];P.gone=1.4;P.triple=0;P.rapid=0;P.weapon='base';P.ammo={laser:0,missil:0,onda:0};P.drones=0;P.reflect=0;setLaser(false);
   if(SPLIT()){
     if(V3.on){const o=P.lv>0?P:PL.find(q=>q.lv>0);if(o)o.lv--;}  // no 3D a nave é das duas
     else{P.lv--;if(!settle(P))P.gone=OUT;}
@@ -913,9 +924,9 @@ const bounds3d=()=>V3.sector===1?{x:430,y0:-440,y1:330}:{x:CAMX,y0:-400,y1:320};
 function pickPow(){const tot=Object.values(POW).reduce((a,p)=>a+p.w,0);let r=Math.random()*tot;for(const k in POW){if((r-=POW[k].w)<0)return k;}return 'T';}
 function collect3d(k){const G=PL[1];if(k==='V')addLife();
   for(const q of SPLIT()?PL:[P]){
-  if(k==='T'){q.triple=14;if(G)G.triple=14;}if(k==='R'){q.rapid=14;if(G)G.rapid=14;}if(k==='E')q.shield=Math.min(3,q.shield+1);
+  if(k==='T'){addAmmo(q,'triple');if(G&&G!==q)addAmmo(G,'triple');}if(k==='R'){addAmmo(q,'rapid');if(G&&G!==q)addAmmo(G,'rapid');}if(k==='E')q.shield=Math.min(3,q.shield+1);
   if(k==='B')q.bombs=Math.min(5,q.bombs+1);if(k==='D')q.drones=15;if(k==='Z')q.reflect=10;
-  if(k==='L'){q.weapon='laser';q.wt=12;}if(k==='M'){q.weapon='missil';q.wt=15;}if(k==='O'){q.weapon='onda';q.wt=15;}}
+  if(k==='L')addAmmo(q,'laser');if(k==='M')addAmmo(q,'missil');if(k==='O')addAmmo(q,'onda');}
   sfx.power();texts.push({x:W/2,y:H*0.3,txt:POW[k].name,col:POW[k].col,life:1.4});rings.push({x:W/2,y:H/2,r:40,vr:700,col:POW[k].col,life:1});}
 function parts3d(){const B=V3.boss,out=[];if(B){if(B.segs)for(const s of B.segs)if(s.alive)out.push(s);if(B.sats)for(const s of B.sats)if(s.alive)out.push(s);}return out;}
 function targets3d(){const V=V3,t=V.en.slice();if(V.boss){t.push(...parts3d());t.push(V.boss);}return t;}
@@ -942,21 +953,20 @@ function start3d(){
   V3={on:true,phase:'tunel',t:0,cycle:cyc,sector,h:1+0.15*(cyc-1),goal:30+8*(cyc-1),spawned:0,kills:0,spawnT:0,en:[],orbs:[],bolts:[],waves:[],pows:[],crateT:5,rockT:1,boss:null,exitZ:0,dist:0,hit:0,
     cam:{x:0,y:0,vx:0,vy:0,roll:0},stars:Array.from({length:260},()=>({x:(Math.random()-0.5)*4000,y:(Math.random()-0.5)*2400,z:Math.random()*4000+20}))};
   portal=null;for(const q of PL){q.r=30;q.rot=0;q.sc=1;q.gone=0;q.cool=0;}P=PL[0];bul=[];ebul=[];ens=[];pows=[];form=null;
-  for(const q of PL)if(q.weapon!=='base'){q.wt=Math.max(q.wt,8);}
   banner=3;bannerTxt='SETOR 3D';bannerSub=SETORES[sector].nome;bannerCol=SETORES[sector].col;M.tr=0;musicMode('3d');boom(1.5);
 }
 function end3d(){V3.on=false;flash=1.2;for(const q of PL){q.x=slotX(q.idx);q.y=H-110;q.vx=q.vy=0;q.inv=2.5;q.gone=0;}if(SPLIT()){for(const q of PL)if(!settle(q))q.gone=OUT;sumLives();}P=PL[0];bul=[];ebul=[];ens=[];M.tr=0;boom(1.2);nextWave();}
 // teclado: 1 jogador = tudo; 2 jogadores = J1 WASD/Espaço/Q·B, J2 setas/Enter/ponto (esquiva só no joystick)
-const KEYSET=[{l:['KeyA'],r:['KeyD'],u:['KeyW'],d:['KeyS'],f:['Space','KeyF'],bomb:['KeyQ','KeyB']},
-  {l:['ArrowLeft'],r:['ArrowRight'],u:['ArrowUp'],d:['ArrowDown'],f:['Enter','NumpadEnter','Numpad0','KeyL'],bomb:['Period','Comma','NumpadDecimal']}];
-const KEY1={l:['ArrowLeft','KeyA'],r:['ArrowRight','KeyD'],u:['ArrowUp','KeyW'],d:['ArrowDown','KeyS'],f:['Space','KeyJ','Enter','NumpadEnter'],bomb:['KeyB','KeyX']};
+const KEYSET=[{l:['KeyA'],r:['KeyD'],u:['KeyW'],d:['KeyS'],f:['Space','KeyF'],bomb:['KeyQ','KeyB'],troca:['KeyE']},
+  {l:['ArrowLeft'],r:['ArrowRight'],u:['ArrowUp'],d:['ArrowDown'],f:['Enter','NumpadEnter','Numpad0','KeyL'],bomb:['Period','Comma','NumpadDecimal'],troca:['KeyK','Slash','NumpadAdd']}];
+const KEY1={l:['ArrowLeft','KeyA'],r:['ArrowRight','KeyD'],u:['ArrowUp','KeyW'],d:['ArrowDown','KeyS'],f:['Space','KeyJ','Enter','NumpadEnter'],bomb:['KeyB','KeyX'],troca:['KeyE','KeyC']};
 const keySet=i=>NP===1?KEY1:KEYSET[i];
 const kd=list=>list.some(k=>keys[k]);
 function getPads(){try{const ps=navigator.getGamepads?navigator.getGamepads():[];return[...ps].filter(Boolean);}catch(e){return[];}}
 function inputFor(i){
   const ks=keySet(i),g=getPads()[i]||null;let ax=0,ay=0,fire=false;
   if(kd(ks.l))ax-=1;if(kd(ks.r))ax+=1;if(kd(ks.u))ay-=1;if(kd(ks.d))ay+=1;if(kd(ks.f))fire=true;
-  if(g){const[mx,my]=padMove(g);ax+=mx;ay+=my;if(act(g,'fire'))fire=true;if(actEdge(g,'dashL',i))want[i].dash=-1;if(actEdge(g,'dashR',i))want[i].dash=1;if(actEdge(g,'bomb',i))want[i].bomb=true;}
+  if(g){const[mx,my]=padMove(g);ax+=mx;ay+=my;if(act(g,'fire'))fire=true;if(actEdge(g,'dashL',i))want[i].dash=-1;if(actEdge(g,'dashR',i))want[i].dash=1;if(actEdge(g,'bomb',i))want[i].bomb=true;if(actEdge(g,'troca',i))want[i].troca=true;}
   return{ax:clamp(ax,-1,1),ay:clamp(ay,-1,1),fire};
 }
 function readInput(){return inputFor(0);}
@@ -1027,26 +1037,26 @@ function update3d(dt){
     c.x=clamp(c.x+c.vx*dt,-bd.x,bd.x);c.y=clamp(c.y+c.vy*dt,bd.y0,bd.y1);
     P.cool-=dt;
     if(inp.fire&&V.phase!=='tunel'){
-      if(P.weapon==='laser')P.lasering=true;
-      else if(P.cool<=0){
+      if(P.weapon==='laser'){P.lasering=true;useAmmo(P,'laser',dt);useMods(P,dt*6);}
+      else if(P.cool<=0){const w0=P.weapon;
         if(P.weapon==='missil'){P.cool=P.rapid>0?0.22:0.34;for(const gx of P.triple>0?[-170,0,170]:[-150,150])V.bolts.push({x:c.x+gx,y:c.y+90,z:30,vx:gx*2,vy:-220,vz:1300,mis:1,life:3,dmg:2});sfx.missile();}
         else if(P.weapon==='onda'){P.cool=P.rapid>0?0.3:0.45;for(const oy of P.triple>0?[-130,0,130]:[0])V.waves.push({x:c.x,y:c.y+oy,z:60,r:160,hs:new Set()});sfx.onda();}
         else{P.cool=P.rapid>0?0.09:0.17;const guns=P.triple>0?[-170,0,170]:[-130,130];
           const tg=lockTarget();let ax=c.x,ay=c.y,az=2600;if(tg){ax=tg.x;ay=tg.y;az=Math.max(tg.z,300);}
-          for(const gx of guns){const sx=c.x+gx,sy=c.y+90,sz=30,dx=ax-sx,dy=ay-sy,dz=az-sz,d=Math.hypot(dx,dy,dz);V.bolts.push({x:sx,y:sy,z:sz,vx:dx/d*3400,vy:dy/d*3400,vz:dz/d*3400,dmg:1});}sfx.shot();}}}
+          for(const gx of guns){const sx=c.x+gx,sy=c.y+90,sz=30,dx=ax-sx,dy=ay-sy,dz=az-sz,d=Math.hypot(dx,dy,dz);V.bolts.push({x:sx,y:sy,z:sz,vx:dx/d*3400,vy:dy/d*3400,vz:dz/d*3400,dmg:1});}sfx.shot();}useMods(P,1);if(w0!=='base')useAmmo(P,w0,1);}}
     if(P.lasering){const tg=lockTarget();if(tg){damage3d(tg,(tg===V.boss?10:15)*dt,true);if(Math.random()<0.5){const p=proj(tg.x,tg.y,tg.z);spark(p[0],p[1],C.laserP,1);}}V.laserTg=tg;}
     if(P.drones>0){P.dcoolF-=dt;if(P.dcoolF<=0){P.dcoolF=0.5;for(const s of[-1,1])V.bolts.push({x:c.x+s*220,y:c.y+60,z:420,vx:0,vy:-100,vz:1500,mis:1,life:2.5,dmg:1});}}
   }
+  if(want[0].troca)trocaArma(P);want[0].troca=false;if(want[1])want[1].troca=false;
   want[0].dash=0;want[0].bomb=false;setLaser(P.lasering);setEngine(0,alive&&!P.gone,Math.hypot(c.vx,c.vy)/900+(V.phase==='tunel'?0.5:0),P.dash>0?1:(V.phase==='tunel'?0.35:0),W/2);setEngine(1,false);
   // jogador 2: artilheiro (mira livre na tela)
   if(NP===2){const G=PL[1],i2=inputFor(1),w2=want[1];V.aim2=V.aim2||{x:120,y:0};const a=V.aim2;
     a.x=clamp(a.x+i2.ax*720*dt,-W*0.42,W*0.42);a.y=clamp(a.y+i2.ay*560*dt,-H*0.4,H*0.3);G.cool-=dt;
     if(i2.fire&&G.cool<=0&&lives>0&&V.phase!=='tunel'){G.cool=G.rapid>0?0.09:0.15;const f=FOCAL(),tz=2600,tx=c.x+a.x*tz/f,ty=c.y+a.y*tz/f,guns=G.triple>0?[-60,0,60]:[0];
-      for(const gx of guns){const sx=c.x+gx,sy=c.y+150,sz=30,dx=tx-sx,dy=ty-sy,dz=tz-sz,d=Math.hypot(dx,dy,dz);V.bolts.push({x:sx,y:sy,z:sz,vx:dx/d*3400,vy:dy/d*3400,vz:dz/d*3400,p2:1,dmg:1});}sfx.shot();}
+      for(const gx of guns){const sx=c.x+gx,sy=c.y+150,sz=30,dx=tx-sx,dy=ty-sy,dz=tz-sz,d=Math.hypot(dx,dy,dz);V.bolts.push({x:sx,y:sy,z:sz,vx:dx/d*3400,vy:dy/d*3400,vz:dz/d*3400,p2:1,dmg:1});}sfx.shot();useMods(G,1);}
     if(w2.bomb&&G.bombs>0&&lives>0){G.bombs--;flash=0.6;shake=0.6;sfx.bomb();V.orbs=[];for(const e of targets3d())damage3d(e,e===V.boss?12:8,true);}
-    w2.dash=0;w2.bomb=false;for(const k of['triple','rapid'])G[k]=Math.max(0,G[k]-dt);}
-  for(const k of['inv','triple','rapid','dcool','drones','reflect'])P[k]=Math.max(0,P[k]-dt);
-  if(P.wt>0){P.wt-=dt;if(P.wt<=0)P.weapon='base';}
+    w2.dash=0;w2.bomb=false;}
+  for(const k of['inv','dcool','drones','reflect'])P[k]=Math.max(0,P[k]-dt);
   c.roll+=((-c.vx/560)*0.22-c.roll)*Math.min(1,dt*6);
   // fases do setor
   if(V.phase==='tunel'&&V.t>2.6){V.phase='luta';V.t=0;}
@@ -1240,8 +1250,7 @@ function draw3d(){
   if(NP===2){glowText('J1 PILOTA · J2 ARTILHEIRO',34,106,13,'#9ffcffaa','left');}
   glowText(V.phase==='luta'?'SETOR 3D · '+Math.min(V.spawned,V.goal)+'/'+V.goal:V.phase==='chefe'?'SETOR 3D · '+(V.boss?V.boss.nome.toUpperCase():''):'SETOR 3D',34,80,18,'#9ffcff','left');
   {let yy=NP===2?134:110;const bb=(l,v,m,col)=>{bar(l,v,m,col,yy);yy+=24;};
-    if(P.weapon!=='base')bb(WEAP[P.weapon],P.wt,P.weapon==='laser'?12:15,POW[{laser:'L',missil:'M',onda:'O'}[P.weapon]].col);
-    if(P.triple>0)bb('Triplo',P.triple,14,POW.T.col);if(P.rapid>0)bb('Rápido',P.rapid,14,POW.R.col);if(P.drones>0)bb('Drones',P.drones,15,POW.D.col);if(P.reflect>0)bb('Refletor',P.reflect,10,POW.Z.col);}
+    for(const[l,v,m,col]of armasHud(P).reverse())bb(l,v,m,col);if(P.drones>0)bb('Drones',P.drones,15,POW.D.col);if(P.reflect>0)bb('Refletor',P.reflect,10,POW.Z.col);}
   livesHud();
   if(V.boss){const B=V.boss,nar=W<900,bw=nar?W-68:Math.min(600,W*0.5),bx=nar?34:W/2-bw/2,by=nar?140:70;glowText(B.nome+(B.fury?' — FÚRIA':''),bx+bw,by+34,15,B.col,'right');neon(B.col,2,()=>ctx.rect(bx,by,bw,14));ctx.fillStyle=B.col;ctx.globalAlpha=0.8;ctx.fillRect(bx+3,by+3,(bw-6)*Math.max(0,B.hp/B.maxhp),8);ctx.globalAlpha=1;}
   if(banner>0){ctx.globalAlpha=Math.min(1,banner*1.5);glowText(bannerTxt,W/2,H*0.36,fitSize(bannerTxt,100,W*0.62),bannerCol,'center',true);if(bannerSub)glowText(bannerSub,W/2,H*0.36+75,fitSize(bannerSub,34,W*0.62),bannerCol,'center');ctx.globalAlpha=1;}
@@ -1258,6 +1267,7 @@ addEventListener('keydown',e=>{
   keys[code]=true;audio();
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Slash','Period','Comma','Enter'].includes(code)&&state==='play')e.preventDefault();
   if(e.repeat)return;
+  if(state==='play')for(let i=0;i<NP;i++)if((keySet(i).troca||[]).includes(code))want[i].troca=true;
   if(cfgOpen&&code==='Escape'){if(learn){learn.btn.classList.remove('learn');learn=null;$('aviso').textContent='';}else fecharCtl();return;}
   if(cfgOpen&&!/^Arrow/.test(code))return;
   if(code==='KeyP'||code==='Escape'){if(state==='play')setState('pause');else if(state==='pause')setState('play');}
@@ -1283,12 +1293,15 @@ cv.addEventListener('pointerdown',e=>{if(state!=='play')return;const p=toWorld(e
 cv.addEventListener('pointermove',e=>{if(!ptr.active)return;const p=toWorld(e);ptr.x=p.x;ptr.y=p.y-(ptr.touch?90:0);ptr.rx=p.x;ptr.ry=p.y;});
 const up=()=>{ptr.active=false};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 $('tbomb').addEventListener('pointerdown',e=>{e.preventDefault();want[0].bomb=true;});
+$('tarma').addEventListener('pointerdown',e=>{e.preventDefault();want[0].troca=true;});
 /* ---------- joystick configurável ---------- */
-const ACOES=[['fire','Atirar'],['dashL','Esquiva ◀ esquerda'],['dashR','Esquiva ▶ direita'],['bomb','Bomba'],['pause','Pausa / Start'],['up','Cima'],['down','Baixo'],['left','Esquerda'],['right','Direita']];
-const PAD_PADRAO={fire:['b0','b7'],dashL:['b4','b6'],dashR:['b5','b1'],bomb:['b2','b3'],pause:['b9'],up:['b12'],down:['b13'],left:['b14'],right:['b15'],ax:0,ay:1,invX:false,invY:false,dz:0.2,stick:true};
+const ACOES=[['fire','Atirar'],['dashL','Esquiva ◀ esquerda'],['dashR','Esquiva ▶ direita'],['bomb','Bomba'],['troca','Trocar arma'],['pause','Pausa / Start'],['up','Cima'],['down','Baixo'],['left','Esquerda'],['right','Direita']];
+const PAD_PADRAO={fire:['b0','b7'],dashL:['b4','b6'],dashR:['b5','b1'],bomb:['b2'],troca:['b3'],pause:['b9'],up:['b12'],down:['b13'],left:['b14'],right:['b15'],ax:0,ay:1,invX:false,invY:false,dz:0.2,stick:true};
 let pad=Object.assign(JSON.parse(JSON.stringify(PAD_PADRAO)),store.get('pad',{}));
 // 07/12/2026: esquiva única virou duas (esquerda e direita); configuração antiga ganha o padrão novo, sem botão repetido em outra ação
 if(pad.dash||!pad.dashL||!pad.dashR){delete pad.dash;pad.dashL=PAD_PADRAO.dashL.slice();pad.dashR=PAD_PADRAO.dashR.slice();const usados=[...pad.dashL,...pad.dashR];for(const[a]of ACOES)if(a!=='dashL'&&a!=='dashR'&&Array.isArray(pad[a]))pad[a]=pad[a].filter(k=>!usados.includes(k));try{localStorage.setItem('pn_pad',JSON.stringify(pad))}catch(e){}}
+// 08/12/2026: nova ação "Trocar arma" (Y); configuração antiga ganha o padrão, tirando o Y de outra ação
+if(!pad.troca){pad.troca=PAD_PADRAO.troca.slice();for(const[a]of ACOES)if(a!=='troca'&&Array.isArray(pad[a]))pad[a]=pad[a].filter(k=>!pad.troca.includes(k));try{localStorage.setItem('pn_pad',JSON.stringify(pad))}catch(e){}}
 function savePad(){store.set('pad',pad);}
 function bindOn(g,k){if(k[0]==='b'){const b=g.buttons[+k.slice(1)];return!!(b&&(b.pressed||b.value>0.5));}const i=parseInt(k.slice(1)),sg=k.endsWith('-')?-1:1;return(g.axes[i]||0)*sg>0.5;}
 function act(g,a){return!!g&&(pad[a]||[]).some(k=>bindOn(g,k));}
@@ -1366,9 +1379,9 @@ function update(dt){
     // drones
     if(P.drones>0){P.dcoolF-=dt;if(P.dcoolF<=0){P.dcoolF=0.4;for(let i=0;i<2;i++){const[dx,dy]=droneXY(i);bul.push({t:'d',x:dx,y:dy-10,vx:0,vy:-950,dmg:0.6});}}}
   }
+  if(wn.troca)trocaArma(P);wn.troca=false;
   wn.dash=0;wn.bomb=false;if(P.lasering)lz=true;
-  for(const k of['inv','triple','rapid','dcool','drones','reflect'])P[k]=Math.max(0,P[k]-dt);
-  if(P.wt>0){P.wt-=dt;if(P.wt<=0)P.weapon='base';}
+  for(const k of['inv','dcool','drones','reflect'])P[k]=Math.max(0,P[k]-dt);
   }
   setLaser(lz);for(let i=0;i<2;i++){const pl=PL[i];setEngine(i,!!pl&&!pl.gone&&lives>0,pl?Math.hypot(pl.vx,pl.vy)/700:0,pl&&pl.dash>0?1:0,pl?pl.x:null);}P=PL[0];
 
@@ -1450,13 +1463,16 @@ function collect(k){
   if(SPLIT()){const q=P;for(const p of PL){P=p;collect1(k);}P=q;}else collect1(k);
 }
 function collect1(k){
-  if(k==='T')P.triple=12;if(k==='R')P.rapid=12;if(k==='E')P.shield=Math.min(3,P.shield+1);
+  if(k==='T')addAmmo(P,'triple');if(k==='R')addAmmo(P,'rapid');if(k==='E')P.shield=Math.min(3,P.shield+1);
   if(k==='D')P.drones=15;if(k==='Z')P.reflect=8;if(k==='B')P.bombs=Math.min(5,P.bombs+1);
-  if(k==='L'){P.weapon='laser';P.wt=12;}if(k==='M'){P.weapon='missil';P.wt=15;}if(k==='O'){P.weapon='onda';P.wt=15;}
+  if(k==='L')addAmmo(P,'laser');if(k==='M')addAmmo(P,'missil');if(k==='O')addAmmo(P,'onda');
 }
-function firePlayer(){
-  if(P.weapon==='laser'){P.lasering=true;return;}
+function firePlayer(dt){
+  if(P.weapon==='laser'){P.lasering=true;useAmmo(P,'laser',dt);useMods(P,dt*6);return;}
   if(P.cool>0)return;
+  const w=P.weapon;fireShot();useMods(P,1);if(w!=='base')useAmmo(P,w,1);
+}
+function fireShot(){
   const fast=P.rapid>0;
   if(P.weapon==='missil'){P.cool=fast?0.22:0.34;for(const s of[-1,1])bul.push({t:'m',x:P.x+s*26,y:P.y,vx:s*260,vy:-240,dmg:2,life:3});if(P.triple>0)bul.push({t:'m',x:P.x,y:P.y-30,vx:0,vy:-400,dmg:2,life:3});sfx.missile(P.x);return;}
   if(P.weapon==='onda'){P.cool=fast?0.2:0.3;const angs=P.triple>0?[-0.3,0,0.3]:[0];for(const a of angs)bul.push({t:'w',x:P.x,y:P.y-30,vx:Math.sin(a)*720,vy:-Math.cos(a)*720,dmg:1.5,w:40,hs:new Set()});sfx.onda(P.x);return;}
@@ -1481,6 +1497,11 @@ function glowText(t,x,y,size,col,align,outline){
   ctx.shadowBlur=0;
 }
 function fitSize(t,size,maxW){ctx.font=`${size}px Audiowide, system-ui, sans-serif`;const w=ctx.measureText(t).width;return w>maxW?Math.floor(size*maxW/w):size;}
+// linhas do HUD com a munição: a arma em uso marcada com ▶ (de baixo para cima no 2D)
+function armasHud(q){const out=[],tem=['laser','missil','onda'].filter(w=>q.ammo[w]>0);
+  if(q.rapid>0)out.push(['Rápido '+fmtAmmo(q,'rapid'),q.rapid,AMMO.rapid.max,POW.R.col]);if(q.triple>0)out.push(['Triplo '+fmtAmmo(q,'triple'),q.triple,AMMO.triple.max,POW.T.col]);
+  for(const w of tem.slice().reverse())out.push([(q.weapon===w?'▶ ':'')+WEAP[w]+' '+fmtAmmo(q,w),q.ammo[w],AMMO[w].max,wcol(w)]);
+  if(tem.length)out.push([(q.weapon==='base'?'▶ ':'')+'Canhão',1,1,'#9ffcff']);return out;}
 function bombHud(x,y,n,col,al){const ix=al==='right'?x-62:x+12;neon(col,2,()=>{ctx.moveTo(ix+11,y+2);ctx.arc(ix,y+2,11,0,Math.PI*2);ctx.moveTo(ix+7,y-7);ctx.quadraticCurveTo(ix+12,y-16,ix+18,y-13);});glowText('×'+n,al==='right'?x:ix+18,y+3,22,col,al==='right'?'right':'left');}
 function bar(label,v,max,col,y,rt){const lx=rt?W-34:34,bx=rt?W-280:150;glowText(label,lx,y,14,col,rt?'right':'left');ctx.fillStyle=col;ctx.globalAlpha=0.85;ctx.fillRect(bx,y-3,Math.max(0,v/max)*130,6);ctx.globalAlpha=0.3;ctx.fillRect(bx,y-3,130,6);ctx.globalAlpha=1;}
 function draw(dtStars){
@@ -1537,9 +1558,7 @@ function draw(dtStars){
   for(const P of PL){const rt=P.idx===1,lx=rt?W-34:34,al=rt?'right':'left',bx=rt?W-150:150,dir=rt?-1:1;let yy=H-34;
   bombHud(lx,yy,P.bombs,NP===2?P.col:'#ffffff',al);yy-=34;
 
-  if(P.weapon!=='base'){bar(WEAP[P.weapon],P.wt,P.weapon==='laser'?12:15,POW[{laser:'L',missil:'M',onda:'O'}[P.weapon]].col,yy,rt);yy-=26;}
-  if(P.triple>0){bar('Triplo',P.triple,12,POW.T.col,yy,rt);yy-=26;}
-  if(P.rapid>0){bar('Rápido',P.rapid,12,POW.R.col,yy,rt);yy-=26;}
+  for(const[l,v,m,col]of armasHud(P)){bar(l,v,m,col,yy,rt);yy-=26;}
   if(P.drones>0){bar('Drones',P.drones,15,POW.D.col,yy,rt);yy-=26;}
   if(P.reflect>0){bar('Refletor',P.reflect,8,POW.Z.col,yy,rt);yy-=26;}}
   const boss=ens.find(e=>e.type==='boss');
@@ -1639,7 +1658,7 @@ $('gl').oninput=e=>{cfg.glow=+e.target.value;saveCfg();};
 $('lw').oninput=e=>{cfg.line=+e.target.value;saveCfg();};
 addEventListener('blur',()=>{if(state==='play')setState('pause');});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(state==='play')setState('pause');else musicStop();}});
-P={x:0,y:0,r:30,rot:0,gone:1,bombs:0,dcool:0,weapon:'base',shield:0,reflect:0,drones:0,inv:0,triple:0,rapid:0,wt:0,dash:0};PL=[P];
+P={x:0,y:0,r:30,rot:0,gone:1,bombs:0,dcool:0,weapon:'base',ammo:{laser:0,missil:0,onda:0},shield:0,reflect:0,drones:0,inv:0,triple:0,rapid:0,dash:0};PL=[P];
 bul=[];ebul=[];ens=[];parts=[];rings=[];pows=[];texts=[];ghosts=[];lives=0;wave=0;score=0;
 // app Android: botão Voltar do controle remoto e pausa ao sair
 window.voltarApp=()=>{if(state==='play'){setState('pause');return true;}if(state==='cont'){conts=0;finalOver();return true;}if(state==='rank'){setState('menu');return true;}if(state==='pause'||state==='over'){setState('menu');return true;}return false;};

@@ -9,6 +9,7 @@ Jogo infantil (5 anos) para iPad e computador, publicado em https://estevaolutz.
 - Todo gesto usa Pointer Events (dedo e mouse); no toque, o ponto ativo fica 46 px acima do dedo.
 - Falas: tabela `FALA` (número → texto). As falas não citam o nome do bicho (o nome só aparece na tela) para poderem ser gravadas. Gravações em `audio/NN.mp3`, listadas em `audio/lista.json` (ex.: [1,2,3]); sem gravação, usa a voz do aparelho (speechSynthesis). 38 e 39 (Au au, Miau) só tocam se gravadas. Para incluir: mp3 mono (ffmpeg -i in -ac 1 -ar 44100 -q:a 3, com corte de silêncio e normalização), salvar como NN.mp3 e pôr o número em lista.json.
 - Vozes gravadas pelo Estevão (03/dez/2026), 39 falas em audio/01–39.mp3, cortadas de uma gravação única (alinhamento por pausas e contagem de sílabas). Ao terminar um passo, a próxima instrução espera a fala gravada acabar (até 4,5 s).
+- Sons do banho (09/dez/2026): texturas contínuas com ruído em loop (`TEX`: chuveiro, espuma, toalha, secador), volume seguindo a velocidade do dedo (`som.textura` no `mover`, `som.paraTudo` ao soltar/concluir); `som.bolha` (estouro), `som.xampu` (esguicho + ploc), `som.pingo` (respingo). Nada de varreduras de tom longas (soavam como tiro de nave).
 - Estrelas no localStorage `vetSofiaEstrelas`.
 - Botão "Voltar": `/lib/voltar.js` (posto por `python3 tools/voltar.py`).
 - Depois de qualquer mudança: commit e push no `main` (GitHub Pages).

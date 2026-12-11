@@ -94,6 +94,7 @@ body.idle #dot{opacity:0}
     <option value="modern">Moderno</option><option value="analog">Analógico (BBD)</option><option value="tape">Fita</option><option value="digital">Digital vintage</option><option value="diffusion">Difusão</option>
   </select></div>
   <div class="l"><label for="dSync">Sincronia</label><select id="dSync" style="grid-column:span 2">
+    <option value="bq">Batidas · 1/4</option><option value="be">Batidas · 1/8</option><option value="bde">Batidas · 1/8 pontuada</option><option value="bet">Batidas · 1/8 tercina</option><option value="bs">Batidas · 1/16</option>
     <option value="free">Livre (ms)</option><option value="q">Sync 1/4</option><option value="e">Sync 1/8</option><option value="de">Sync 1/8 pontuada</option><option value="et">Sync 1/8 tercina</option><option value="s">Sync 1/16</option>
   </select></div>
   <div id="delayCtl"></div>
@@ -109,10 +110,11 @@ const glc=$('gl'),video=$('vid');
 
 /* ---------- ajustes (lembrados neste navegador) ---------- */
 const PADRAO={n:5,e:.985,damp:.04,color:'arco',trail:.5,giro:1,bloom:1,ondas:1,aberr:1,deriva:.5,vol:.75,canto:.6,rev:.45,bordao:.5,auto:true,maos:true,
-  dEstilo:'analog',dSync:'de',dEnvio:.6,dTempo:.15,dFb:.45,dMix:.7,dStereo:.3,dLow:.14,dHi:.34,dSat:.3,dDuck:.3,dDepth:.38,dRate:.26,dDiff:0,dSize:.4};
+  dEstilo:'analog',dSync:'bde',dEnvio:.6,dTempo:.15,dFb:.45,dMix:.7,dStereo:.3,dLow:.14,dHi:.34,dSat:.3,dDuck:.3,dDepth:.38,dRate:.26,dDiff:0,dSize:.4};
 const CHAVE='pendulo-de-luz-v1';
 const S=Object.assign({},PADRAO);
 try{Object.assign(S,JSON.parse(localStorage.getItem(CHAVE)||'{}'))}catch(e){}
+if(!S.dBatidaV){S.dSync='bde';S.dBatidaV=1}
 let tSalva=0;const salvar=()=>{clearTimeout(tSalva);tSalva=setTimeout(()=>{try{localStorage.setItem(CHAVE,JSON.stringify(S))}catch(e){}},400)};
 
 /* ---------- geometria ---------- */
@@ -361,7 +363,17 @@ const ESTILOS={
   diffusion:{dHi:.6, dLow:.15,dSat:0,  dDepth:.3, dRate:.2, dStereo:.5, dDiff:.8,dSize:.62}
 };
 const dmap={sec:v=>.1+v*.9,fb:v=>v*.9,bpm:v=>50+110*v,low:v=>20*Math.pow(40,v),hi:v=>800*Math.pow(25,v),rate:v=>.15*Math.pow(40,v)};
-const delaySec=()=>S.dSync==='free'?dmap.sec(S.dTempo):clamp(60/dmap.bpm(S.dTempo)*SYNC[S.dSync],.02,1.8);
+// andamento das batidas: o intervalo entre batidas seguidas das esferas é a semínima (começa no meio período teórico)
+let beatSec=Math.PI/Math.sqrt(W2),tBat=0;const ints=[];
+const pelasBatidas=()=>S.dSync[0]==='b';
+function registraBatida(){
+  const now=performance.now()/1000,dt=now-tBat;tBat=now;
+  if(dt<.25||dt>3)return;
+  ints.push(dt);if(ints.length>6)ints.shift();
+  const m=[...ints].sort((a,b)=>a-b)[ints.length>>1];
+  if(Math.abs(m-beatSec)/beatSec>.02){beatSec=m;if(pelasBatidas()){applyDelay(.35);pintaTempo()}}
+}
+const delaySec=()=>pelasBatidas()?clamp(beatSec*SYNC[S.dSync.slice(1)],.02,2.4):S.dSync==='free'?dmap.sec(S.dTempo):clamp(60/dmap.bpm(S.dTempo)*SYNC[S.dSync],.02,1.8);
 function mkDelay(ctx){
   const gn=()=>ctx.createGain();
   const send=gn(),dL=ctx.createDelay(2.5),dR=ctx.createDelay(2.5),inR=gn();
@@ -391,11 +403,11 @@ function diffIR(ctx,size){
   for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.4)}
   return b;
 }
-function applyDelay(){
+function applyDelay(rampaTempo){
   const d=A.D;if(!d||!A.ctx)return;
   const c=A.ctx.currentTime,st=S.dStereo,t=delaySec(),fb=dmap.fb(S.dFb),tape=S.dEstilo==='tape',rp=(p,v)=>p.setTargetAtTime(v,c,.03);
   rp(d.send.gain,S.dEnvio);rp(d.ret.gain,S.dMix);
-  d.dL.delayTime.setTargetAtTime(t,c,.08);d.dR.delayTime.setTargetAtTime(t*(1+.33*st),c,.08);
+  const tr=rampaTempo||.08;d.dL.delayTime.setTargetAtTime(t,c,tr);d.dR.delayTime.setTargetAtTime(Math.min(2.45,t*(1+.33*st)),c,tr);
   rp(d.selfL.gain,fb*(1-st));rp(d.selfR.gain,fb*(1-st));rp(d.crossL.gain,fb*st);rp(d.crossR.gain,fb*st);rp(d.inR.gain,1-st);
   [d.lL,d.lR].forEach(L=>{L.hp.frequency.setTargetAtTime(dmap.low(S.dLow),c,.03);L.lp.frequency.setTargetAtTime(dmap.hi(S.dHi),c,.03)});
   const ck=S.dEstilo+Math.round(S.dSat*40);
@@ -490,7 +502,7 @@ function effects(dt){
     const v=Math.min(1,maxS/3.2);
     // a nota é a da esfera que sai voando
     let j=0,best=0;for(let i=0;i<S.n;i++)if(Math.abs(om[i])>best){best=Math.abs(om[i]);j=i}
-    duckDelay();bell(tone(j),v,bx(j)/W*2-1,.9);
+    registraBatida();duckDelay();bell(tone(j),v,bx(j)/W*2-1,.9);
     if(v>.35)bell(tone(iMax)-12,v*.4,bx(iMax)/W*2-1,.4);
     flashAll=Math.max(flashAll,v);
     if(v>.45&&++batidas>=14)proximoAcorde();
@@ -678,13 +690,14 @@ const CTL=[['iN','n',v=>v],['iE','e',v=>Math.round(v*100)],['iD','damp',v=>Math.
   ['iV','vol',v=>Math.round(v*100)],['iS','canto',v=>Math.round(v*100)],['iR','rev',v=>Math.round(v*100)],['iO','bordao',v=>Math.round(v*100)]];
 CTL.forEach(([id,k,fmt])=>{const el=$(id),out=el.nextElementSibling;el.value=S[k];out.textContent=fmt(+S[k]);
   el.addEventListener('input',()=>{const v=+el.value;out.textContent=fmt(v);if(k==='n'){reset(v);drop(1,-1)}else S[k]=v;salvar()})});
-const DCTL=[['dEnvio','Envio',v=>Math.round(v*100)],['dTempo','Tempo',v=>S.dSync==='free'?Math.round(dmap.sec(v)*1000)+'ms':Math.round(dmap.bpm(v))+'bpm'],
+const DCTL=[['dEnvio','Envio',v=>Math.round(v*100)],['dTempo','Tempo',v=>pelasBatidas()?Math.round(60/beatSec)+'bpm':S.dSync==='free'?Math.round(dmap.sec(v)*1000)+'ms':Math.round(dmap.bpm(v))+'bpm'],
   ['dFb','Repetições',v=>Math.round(v*100)],['dMix','Retorno',v=>Math.round(v*100)],['dStereo','Estéreo',v=>Math.round(v*100)],
   ['dLow','Low cut',v=>{const f=dmap.low(v);return f<1000?Math.round(f):(f/1000).toFixed(1)+'k'}],['dHi','Hi cut',v=>{const f=dmap.hi(v);return f<1000?Math.round(f):(f/1000).toFixed(1)+'k'}],
   ['dSat','Saturação',v=>Math.round(v*100)],['dDuck','Ducking',v=>Math.round(v*100)],['dDepth','Modulação',v=>Math.round(v*100)],
   ['dRate','Taxa',v=>dmap.rate(v).toFixed(1)],['dDiff','Difusão',v=>Math.round(v*100)],['dSize','Tamanho',v=>Math.round(v*100)]];
 $('delayCtl').innerHTML=DCTL.map(([k,l])=>`<div class="l"><label for="${k}">${l}</label><input type="range" id="${k}" min="0" max="1" step="0.01"><output></output></div>`).join('');
-const pintaDelay=()=>DCTL.forEach(([k,,fmt])=>{const el=$(k);el.value=S[k];el.nextElementSibling.textContent=fmt(+S[k])});
+const pintaDelay=()=>{DCTL.forEach(([k,,fmt])=>{const el=$(k);el.value=S[k];el.nextElementSibling.textContent=fmt(+S[k])});$('dTempo').disabled=pelasBatidas();$('dTempo').title=pelasBatidas()?'O tempo segue as batidas das esferas':''};
+function pintaTempo(){const el=$('dTempo');if(el)el.nextElementSibling.textContent=DCTL[1][2](S.dTempo)}
 DCTL.forEach(([k,,fmt])=>{const el=$(k);el.addEventListener('input',()=>{S[k]=+el.value;el.nextElementSibling.textContent=fmt(S[k]);applyDelay();salvar()})});
 $('dEstilo').value=S.dEstilo;$('dSync').value=S.dSync;pintaDelay();
 $('dEstilo').addEventListener('change',e=>{S.dEstilo=e.target.value;Object.assign(S,ESTILOS[S.dEstilo]);pintaDelay();applyDelay();salvar()});

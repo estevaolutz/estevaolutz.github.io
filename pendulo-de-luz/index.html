@@ -36,7 +36,7 @@ body.idle #dot{opacity:0}
 #panel.on{display:block}
 #panel h3{margin:14px 0 8px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#8b96a3;font-weight:600}
 #panel h3:first-child{margin-top:0}
-.l{display:grid;grid-template-columns:100px minmax(0,1fr) 34px;align-items:center;gap:8px;margin:7px 0}
+.l{display:grid;grid-template-columns:100px minmax(0,1fr) 46px;align-items:center;gap:8px;margin:7px 0}
 .l label{color:#aab4bf}
 .l output{color:#7d8794;font-variant-numeric:tabular-nums;text-align:right;font-size:12px}
 #panel input[type=range]{width:100%;accent-color:#8fb0ff;margin:0;height:24px}
@@ -88,6 +88,15 @@ body.idle #dot{opacity:0}
   <div class="l"><label for="iS">Canto</label><input type="range" id="iS" min="0" max="1" step="0.01"><output></output></div>
   <div class="l"><label for="iR">Reverberação</label><input type="range" id="iR" min="0" max="1" step="0.01"><output></output></div>
   <div class="l"><label for="iO">Bordão</label><input type="range" id="iO" min="0" max="1" step="0.01"><output></output></div>
+
+  <h3>Delay (aux)</h3>
+  <div class="l"><label for="dEstilo">Estilo</label><select id="dEstilo" style="grid-column:span 2" title="Inspirado no Replika XT: cada estilo ajusta os controles abaixo; depois dá para mexer em tudo">
+    <option value="modern">Moderno</option><option value="analog">Analógico (BBD)</option><option value="tape">Fita</option><option value="digital">Digital vintage</option><option value="diffusion">Difusão</option>
+  </select></div>
+  <div class="l"><label for="dSync">Sincronia</label><select id="dSync" style="grid-column:span 2">
+    <option value="free">Livre (ms)</option><option value="q">Sync 1/4</option><option value="e">Sync 1/8</option><option value="de">Sync 1/8 pontuada</option><option value="et">Sync 1/8 tercina</option><option value="s">Sync 1/16</option>
+  </select></div>
+  <div id="delayCtl"></div>
   <p class="nota">Pinça perto de uma esfera: pega · mão aberta: o dedo empurra · duas mãos pegam as duas pontas.<br>Teclas: F tela cheia · H controles · 1–4 soltam esferas · espaço para · C câmera · A sozinho</p>
 </section>
 <div id="st" role="status"></div>
@@ -99,7 +108,8 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const glc=$('gl'),video=$('vid');
 
 /* ---------- ajustes (lembrados neste navegador) ---------- */
-const PADRAO={n:5,e:.985,damp:.04,color:'arco',trail:.5,giro:1,bloom:1,ondas:1,aberr:1,deriva:.5,vol:.75,canto:.6,rev:.45,bordao:.5,auto:true,maos:true};
+const PADRAO={n:5,e:.985,damp:.04,color:'arco',trail:.5,giro:1,bloom:1,ondas:1,aberr:1,deriva:.5,vol:.75,canto:.6,rev:.45,bordao:.5,auto:true,maos:true,
+  dEstilo:'analog',dSync:'de',dEnvio:.6,dTempo:.15,dFb:.45,dMix:.7,dStereo:.3,dLow:.14,dHi:.34,dSat:.3,dDuck:.3,dDepth:.38,dRate:.26,dDiff:0,dSize:.4};
 const CHAVE='pendulo-de-luz-v1';
 const S=Object.assign({},PADRAO);
 try{Object.assign(S,JSON.parse(localStorage.getItem(CHAVE)||'{}'))}catch(e){}
@@ -323,12 +333,9 @@ function audioInit(){
   master.connect(comp);comp.connect(c.destination);
   const rev=c.createConvolver();rev.buffer=impulse(c,4.2);
   const revG=c.createGain();revG.gain.value=S.rev*1.4;rev.connect(revG);revG.connect(master);
-  // eco pingue-pongue, colcheia pontuada a 66 bpm
-  const din=c.createGain(),dlf=c.createBiquadFilter(),dl=c.createDelay(2),dr=c.createDelay(2),fb1=c.createGain(),fb2=c.createGain(),mer=c.createChannelMerger(2),dout=c.createGain();
-  dlf.type='lowpass';dlf.frequency.value=2600;dl.delayTime.value=.68;dr.delayTime.value=.68;fb1.gain.value=.36;fb2.gain.value=.36;din.gain.value=.18;dout.gain.value=1;
-  din.connect(dlf);dlf.connect(dl);dl.connect(fb1);fb1.connect(dr);dr.connect(fb2);fb2.connect(dl);
-  dl.connect(mer,0,0);dr.connect(mer,0,1);mer.connect(dout);dout.connect(master);dout.connect(rev);
-  A.master=master;A.dry=master;A.revIn=rev;A.revG=revG;A.dlyIn=din;
+  // delay aux inspirado no Replika XT (o mesmo motor da obra Gotas); o retorno também entra no reverb
+  const D=mkDelay(c);D.ret.connect(master);D.ret.connect(rev);
+  A.master=master;A.dry=master;A.revIn=rev;A.revG=revG;A.dlyIn=D.send;A.D=D;applyDelay();
   // ruído para respiros e tensão
   const nb=c.createBuffer(1,c.sampleRate*2,c.sampleRate),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;A.noise=nb;
   // tensão ao segurar
@@ -342,6 +349,68 @@ function audioInit(){
   const dp=c.createStereoPanner();df.connect(dg);dg.connect(dp);rota(dp,.7,0);
   buildVoices();
 }
+// ---------- delay aux (inspirado no Replika XT, Native Instruments) ----------
+// Duas linhas (E/D) com feedback próprio e cruzado (ping-pong), low/hi cut e saturação dentro do laço,
+// modulação do tempo (wow/flutter/chorus), difusão por convolução curta e ducking a cada batida.
+const SYNC={q:1,e:.5,de:.75,et:1/3,s:.25};
+const ESTILOS={
+  modern:   {dHi:.5, dLow:.1, dSat:0,  dDepth:.15,dRate:.3, dStereo:.35,dDiff:0, dSize:.4},
+  analog:   {dHi:.34,dLow:.14,dSat:.3, dDepth:.38,dRate:.26,dStereo:.3, dDiff:0, dSize:.4},
+  tape:     {dHi:.38,dLow:.2, dSat:.45,dDepth:.45,dRate:.5, dStereo:.2, dDiff:0, dSize:.4},
+  digital:  {dHi:.72,dLow:.1, dSat:.1, dDepth:.1, dRate:.62,dStereo:.5, dDiff:0, dSize:.4},
+  diffusion:{dHi:.6, dLow:.15,dSat:0,  dDepth:.3, dRate:.2, dStereo:.5, dDiff:.8,dSize:.62}
+};
+const dmap={sec:v=>.1+v*.9,fb:v=>v*.9,bpm:v=>50+110*v,low:v=>20*Math.pow(40,v),hi:v=>800*Math.pow(25,v),rate:v=>.15*Math.pow(40,v)};
+const delaySec=()=>S.dSync==='free'?dmap.sec(S.dTempo):clamp(60/dmap.bpm(S.dTempo)*SYNC[S.dSync],.02,1.8);
+function mkDelay(ctx){
+  const gn=()=>ctx.createGain();
+  const send=gn(),dL=ctx.createDelay(2.5),dR=ctx.createDelay(2.5),inR=gn();
+  const mkLoop=()=>{const hp=ctx.createBiquadFilter();hp.type='highpass';hp.Q.value=.5;const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.Q.value=.5;const sh=ctx.createWaveShaper();sh.oversample='2x';hp.connect(lp);lp.connect(sh);return{hp,lp,sh}};
+  const lL=mkLoop(),lR=mkLoop(),selfL=gn(),crossL=gn(),selfR=gn(),crossR=gn();
+  send.connect(dL);send.connect(inR);inR.connect(dR);
+  dL.connect(lL.hp);dR.connect(lR.hp);
+  lL.sh.connect(selfL);selfL.connect(dL);lL.sh.connect(crossL);crossL.connect(dR);
+  lR.sh.connect(selfR);selfR.connect(dR);lR.sh.connect(crossR);crossR.connect(dL);
+  const dOut=gn(),tapL=gn(),tapR=gn();tapL.gain.value=tapR.gain.value=.72;
+  const pL=ctx.createStereoPanner(),pR=ctx.createStereoPanner();
+  lL.sh.connect(tapL);tapL.connect(pL);pL.connect(dOut);lR.sh.connect(tapR);tapR.connect(pR);pR.connect(dOut);
+  const lfo=ctx.createOscillator(),lfoGL=gn(),lfoGR=gn(),flut=ctx.createOscillator(),flutG=gn();
+  lfo.connect(lfoGL);lfoGL.connect(dL.delayTime);lfo.connect(lfoGR);lfoGR.connect(dR.delayTime);
+  flut.frequency.value=6.3;flut.connect(flutG);flutG.connect(dL.delayTime);flutG.connect(dR.delayTime);lfo.start();flut.start();
+  const dDry=gn(),diffConv=ctx.createConvolver(),dDiff=gn(),dF=gn(),duck=gn(),ret=gn();
+  dOut.connect(dDry);dDry.connect(dF);dOut.connect(diffConv);diffConv.connect(dDiff);dDiff.connect(dF);dF.connect(duck);duck.connect(ret);
+  return{send,ret,dL,dR,inR,lL,lR,selfL,crossL,selfR,crossR,pL,pR,lfo,lfoGL,lfoGR,flutG,dDry,dDiff,diffConv,duck,curveKey:'',irKey:''};
+}
+function loopCurve(style,sat){
+  const n=4096,cv=new Float32Array(n),k=1+sat*5,steps=256;
+  for(let i=0;i<n;i++){const x=i/(n-1)*2-1;let y=sat>.005?Math.tanh(k*x)/k:x;if(style==='digital')y=Math.round(y*steps)/steps;cv[i]=y}
+  return cv;
+}
+function diffIR(ctx,size){
+  const rate=ctx.sampleRate,len=Math.floor(rate*(.03+.3*size)),b=ctx.createBuffer(2,len,rate);
+  for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.4)}
+  return b;
+}
+function applyDelay(){
+  const d=A.D;if(!d||!A.ctx)return;
+  const c=A.ctx.currentTime,st=S.dStereo,t=delaySec(),fb=dmap.fb(S.dFb),tape=S.dEstilo==='tape',rp=(p,v)=>p.setTargetAtTime(v,c,.03);
+  rp(d.send.gain,S.dEnvio);rp(d.ret.gain,S.dMix);
+  d.dL.delayTime.setTargetAtTime(t,c,.08);d.dR.delayTime.setTargetAtTime(t*(1+.33*st),c,.08);
+  rp(d.selfL.gain,fb*(1-st));rp(d.selfR.gain,fb*(1-st));rp(d.crossL.gain,fb*st);rp(d.crossR.gain,fb*st);rp(d.inR.gain,1-st);
+  [d.lL,d.lR].forEach(L=>{L.hp.frequency.setTargetAtTime(dmap.low(S.dLow),c,.03);L.lp.frequency.setTargetAtTime(dmap.hi(S.dHi),c,.03)});
+  const ck=S.dEstilo+Math.round(S.dSat*40);
+  if(ck!==d.curveKey){d.curveKey=ck;d.lL.sh.curve=loopCurve(S.dEstilo,S.dSat);d.lR.sh.curve=loopCurve(S.dEstilo,S.dSat)}
+  d.pL.pan.setTargetAtTime(-.9*st,c,.05);d.pR.pan.setTargetAtTime(.9*st,c,.05);
+  const depth=S.dDepth*.004*(tape?1.6:1);
+  d.lfo.frequency.setTargetAtTime(dmap.rate(S.dRate),c,.1);rp(d.lfoGL.gain,depth);rp(d.lfoGR.gain,depth*(1-2*st));
+  rp(d.flutG.gain,tape?S.dDepth*.0007:0);
+  rp(d.dDry.gain,1-.6*S.dDiff);rp(d.dDiff.gain,S.dDiff*1.3);
+  const ik=Math.round(S.dSize*20);if(ik!==d.irKey){d.irKey=ik;d.diffConv.buffer=diffIR(A.ctx,S.dSize)}
+}
+function duckDelay(){ // o eco abaixa no instante da batida e volta devagar
+  const a=S.dDuck;if(a<.02||!A.D)return;const g=A.D.duck.gain,c=A.ctx.currentTime;
+  g.cancelScheduledValues(c);g.setTargetAtTime(1-.92*a,c,.012);g.setTargetAtTime(1,c+.12,.25+.2*a);
+}
 function rota(no,rev,dly){no.connect(A.dry);if(rev>0){const g=A.ctx.createGain();g.gain.value=rev;no.connect(g);g.connect(A.revIn)}if(dly>0){const g=A.ctx.createGain();g.gain.value=dly;no.connect(g);g.connect(A.dlyIn)}}
 // canto: cada esfera tem uma voz contínua que soa com a velocidade dela
 function buildVoices(){
@@ -353,7 +422,7 @@ function buildVoices(){
     const o1=c.createOscillator(),o2=c.createOscillator(),fl=c.createBiquadFilter(),g=c.createGain(),g2=c.createGain(),p=c.createStereoPanner();
     o1.type='triangle';o1.frequency.value=f;o2.type='sine';o2.frequency.value=f*2;g2.gain.value=.25;
     fl.type='lowpass';fl.frequency.value=600;fl.Q.value=1.2;g.gain.value=0;
-    o1.connect(fl);o2.connect(g2);g2.connect(fl);fl.connect(g);g.connect(p);rota(p,.55,.25);
+    o1.connect(fl);o2.connect(g2);g2.connect(fl);fl.connect(g);g.connect(p);rota(p,.55,.35);
     o1.start();o2.start();
     A.voices.push({o1,o2,f:fl,g,p});
   }
@@ -362,7 +431,7 @@ function buildVoices(){
 function bell(m,vel,pan,bright){
   const c=A.ctx;if(!c||S.vol<=0)return;
   const t=c.currentTime,f=mtof(m);
-  const out=c.createGain(),p=c.createStereoPanner();p.pan.value=clamp(pan,-.95,.95);out.connect(p);rota(p,.6,.32);
+  const out=c.createGain(),p=c.createStereoPanner();p.pan.value=clamp(pan,-.95,.95);out.connect(p);rota(p,.6,.5);
   const car=c.createOscillator(),mod=c.createOscillator(),mg=c.createGain();
   car.frequency.value=f;mod.frequency.value=f*3.5;
   mg.gain.setValueAtTime(f*(1.2+5*vel*bright),t);mg.gain.exponentialRampToValueAtTime(f*.04,t+1.4);
@@ -421,7 +490,7 @@ function effects(dt){
     const v=Math.min(1,maxS/3.2);
     // a nota é a da esfera que sai voando
     let j=0,best=0;for(let i=0;i<S.n;i++)if(Math.abs(om[i])>best){best=Math.abs(om[i]);j=i}
-    bell(tone(j),v,bx(j)/W*2-1,.9);
+    duckDelay();bell(tone(j),v,bx(j)/W*2-1,.9);
     if(v>.35)bell(tone(iMax)-12,v*.4,bx(iMax)/W*2-1,.4);
     flashAll=Math.max(flashAll,v);
     if(v>.45&&++batidas>=14)proximoAcorde();
@@ -609,6 +678,17 @@ const CTL=[['iN','n',v=>v],['iE','e',v=>Math.round(v*100)],['iD','damp',v=>Math.
   ['iV','vol',v=>Math.round(v*100)],['iS','canto',v=>Math.round(v*100)],['iR','rev',v=>Math.round(v*100)],['iO','bordao',v=>Math.round(v*100)]];
 CTL.forEach(([id,k,fmt])=>{const el=$(id),out=el.nextElementSibling;el.value=S[k];out.textContent=fmt(+S[k]);
   el.addEventListener('input',()=>{const v=+el.value;out.textContent=fmt(v);if(k==='n'){reset(v);drop(1,-1)}else S[k]=v;salvar()})});
+const DCTL=[['dEnvio','Envio',v=>Math.round(v*100)],['dTempo','Tempo',v=>S.dSync==='free'?Math.round(dmap.sec(v)*1000)+'ms':Math.round(dmap.bpm(v))+'bpm'],
+  ['dFb','Repetições',v=>Math.round(v*100)],['dMix','Retorno',v=>Math.round(v*100)],['dStereo','Estéreo',v=>Math.round(v*100)],
+  ['dLow','Low cut',v=>{const f=dmap.low(v);return f<1000?Math.round(f):(f/1000).toFixed(1)+'k'}],['dHi','Hi cut',v=>{const f=dmap.hi(v);return f<1000?Math.round(f):(f/1000).toFixed(1)+'k'}],
+  ['dSat','Saturação',v=>Math.round(v*100)],['dDuck','Ducking',v=>Math.round(v*100)],['dDepth','Modulação',v=>Math.round(v*100)],
+  ['dRate','Taxa',v=>dmap.rate(v).toFixed(1)],['dDiff','Difusão',v=>Math.round(v*100)],['dSize','Tamanho',v=>Math.round(v*100)]];
+$('delayCtl').innerHTML=DCTL.map(([k,l])=>`<div class="l"><label for="${k}">${l}</label><input type="range" id="${k}" min="0" max="1" step="0.01"><output></output></div>`).join('');
+const pintaDelay=()=>DCTL.forEach(([k,,fmt])=>{const el=$(k);el.value=S[k];el.nextElementSibling.textContent=fmt(+S[k])});
+DCTL.forEach(([k,,fmt])=>{const el=$(k);el.addEventListener('input',()=>{S[k]=+el.value;el.nextElementSibling.textContent=fmt(S[k]);applyDelay();salvar()})});
+$('dEstilo').value=S.dEstilo;$('dSync').value=S.dSync;pintaDelay();
+$('dEstilo').addEventListener('change',e=>{S.dEstilo=e.target.value;Object.assign(S,ESTILOS[S.dEstilo]);pintaDelay();applyDelay();salvar()});
+$('dSync').addEventListener('change',e=>{S.dSync=e.target.value;pintaDelay();applyDelay();salvar()});
 $('iC').value=S.color;$('iC').addEventListener('change',e=>{S.color=e.target.value;salvar()});
 function marca(){$('bAuto').classList.toggle('on',!!S.auto);$('bMaos').classList.toggle('on',!!S.maos);$('bCam').classList.toggle('on',camOn)}
 $('bAuto').addEventListener('click',()=>{S.auto=!S.auto;marca();salvar()});

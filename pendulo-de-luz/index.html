@@ -210,10 +210,14 @@ function applyHolds(){
   }
 }
 function push(g){
-  const {L,r}=geo,R=r*.55;
+  const {L,r}=geo,R=r*.7;
+  const ax=g.qx??g.px,ay=g.qy??g.py,sx=g.px-ax,sy=g.py-ay,s2=sx*sx+sy*sy;
   for(let i=0;i<S.n;i++){
     if(held[i])continue;
-    const dx=bx(i)-g.px,dy=by(i)-g.py,d=Math.hypot(dx,dy);
+    const cx0=bx(i),cy0=by(i);
+    const t=s2>1?clamp(((cx0-ax)*sx+(cy0-ay)*sy)/s2,0,1):1;   // ponto do caminho do dedo mais perto da esfera
+    const qx=ax+sx*t,qy=ay+sy*t;
+    const dx=cx0-qx,dy=cy0-qy,d=Math.hypot(dx,dy);
     if(d<r+R&&d>.01){
       const nx=dx/d,ny=dy/d,tx=Math.cos(th[i]),ty=-Math.sin(th[i]),nt=nx*tx+ny*ty;
       th[i]+=(r+R-d)*nt/L;
@@ -227,14 +231,16 @@ let lift=0;
 function updateInputs(dt){
   lift=0;
   for(const g of Object.values(inputs)){
-    if(g.lpx!==null){const vx=(g.px-g.lpx)/dt,vy=(g.py-g.lpy)/dt;g.pvx=g.pvx*.5+vx*.5;g.pvy=g.pvy*.5+vy*.5}
+    if(g.mao){g.pvx=g.hvx||0;g.pvy=g.hvy||0}
+    else if(g.lpx!==null){const vx=(g.px-g.lpx)/dt,vy=(g.py-g.lpy)/dt;g.pvx=g.pvx*.5+vx*.5;g.pvy=g.pvy*.5+vy*.5}
     g.lpx=g.px;g.lpy=g.py;
     if(g.down){if(g.ball<0&&!g.tried){g.tried=true;grabStart(g)}if(g.ball>=0)grabUpdate(g,dt)}
     else{if(g.ball>=0)soltou(g);g.ball=-1;g.tried=false}
     if(g.ball>=0)lift=Math.max(lift,Math.min(1,Math.abs(g.target)/Math.PI));
   }
   applyHolds();
-  for(const g of Object.values(inputs))if(g.canPush&&g.ball<0)push(g);
+  // só a pinça agarra; a ponta do indicador de cada mão (ou o mouse/dedo que não pegou esfera) sempre empurra
+  for(const g of Object.values(inputs)){if(g.canPush&&g.ball<0)push(g);g.qx=g.px;g.qy=g.py}
 }
 function soltou(g){whoosh(Math.min(1,Math.abs(g.target)/Math.PI*1.6),bx(g.ball)/W*2-1)}
 
@@ -295,7 +301,10 @@ function handsFrame(now){
     const mx=(h.pts[4].x+h.pts[8].x)/2,my=(h.pts[4].y+h.pts[8].y)/2;
     h.sx=h.sx===null?mx:h.sx*.4+mx*.6;h.sy=h.sy===null?my:h.sy*.4+my*.6;
     const tp=h.pts[8];h.tx=h.tx===null?tp.x:h.tx*.35+tp.x*.65;h.ty=h.ty===null?tp.y:h.ty*.35+tp.y*.65;
-    const g=inp('h'+key);g.x=h.sx;g.y=h.sy;g.down=h.pinch;g.px=h.tx;g.py=h.ty;g.canPush=!h.pinch;
+    const g=inp('h'+key);g.x=h.sx;g.y=h.sy;g.down=h.pinch;g.canPush=!h.pinch;
+    const tv=performance.now()/1000;
+    if(g.tv&&tv-g.tv>.005){const k=Math.min(1,(tv-g.tv)*12);g.hvx=(g.hvx||0)*(1-k)+(h.tx-g.px)/(tv-g.tv)*k;g.hvy=(g.hvy||0)*(1-k)+(h.ty-g.py)/(tv-g.tv)*k}
+    g.tv=tv;g.px=h.tx;g.py=h.ty;g.mao=true;
     ultimoToque=performance.now();
   });
   for(const k of Object.keys(hands))if(!seen.has(k)){const g=inputs['h'+k];if(g&&g.ball>=0)soltou(g);delete hands[k];delete inputs['h'+k]}
@@ -571,7 +580,7 @@ function drawScene(){
     sx.lineCap='round';sx.strokeStyle=rgba(hc,.22);sx.lineWidth=1.2;sx.beginPath();
     for(const[a,b]of CONN){sx.moveTo(P[a].x,P[a].y);sx.lineTo(P[b].x,P[b].y)}sx.stroke();
     sx.fillStyle=rgba(hc,.55);for(const p of P){sx.beginPath();sx.arc(p.x,p.y,1.8,0,7);sx.fill()}
-    const cx0=h.pinch?h.sx:h.tx,cy0=h.pinch?h.sy:h.ty,R=r*(h.pinch?.6:.4);
+    const cx0=h.pinch?h.sx:h.tx,cy0=h.pinch?h.sy:h.ty,R=r*(h.pinch?.6:.7);
     const g=sx.createRadialGradient(cx0,cy0,0,cx0,cy0,R*2);g.addColorStop(0,rgba(hc,.6));g.addColorStop(1,rgba(hc,0));
     sx.fillStyle=g;sx.beginPath();sx.arc(cx0,cy0,R*2,0,7);sx.fill();
   }

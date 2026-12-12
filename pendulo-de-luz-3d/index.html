@@ -102,7 +102,7 @@ body.idle #dot{opacity:0}
     <option value="posicao">Pela posição na esfera</option><option value="esfera">Fixa por esfera</option>
   </select></div>
   <div class="l"><label for="iV">Volume</label><input type="range" id="iV" min="0" max="1" step="0.01"><output></output></div>
-  <div class="l"><label for="iS">Canto</label><input type="range" id="iS" min="0" max="1" step="0.01"><output></output></div>
+  <div class="l"><label for="iS">Caminho</label><input type="range" id="iS" min="0" max="1" step="0.01"><output></output></div>
   <div class="l"><label for="iR">Reverberação</label><input type="range" id="iR" min="0" max="1" step="0.01"><output></output></div>
 
   <h3>Delay (aux)</h3>
@@ -525,10 +525,12 @@ const TIMBRES=[
   {nome:'Piano preparado',parts:[[1,1,1.4],[2.03,.5,.6],[3.71,.3,.3],[5.2,.15,.15]],click:900,cl:.6},
   {nome:'Gongo',fm:1.41,ix:3,parts:[[1,1,4.5],[1.5,.3,3],[2.33,.2,2]],click:700,cl:.3}
 ];
+// notas do caminho: toque curto e macio, sem sustentação
+const T_CAMINHO={nome:'Caminho',parts:[[1,1,.45],[2,.22,.22],[3,.06,.1]],click:2200,cl:.06};
 const timbreDe=i=>S.timbres==='cada'?TIMBRES[i%TIMBRES.length]:TIMBRES[+S.timbres]||TIMBRES[0];
-function bell(m,vel,pan,bright,pos,i){
+function bell(m,vel,pan,bright,pos,i,Tx){
   const c=A.ctx;if(!c||S.vol<=0)return;
-  const T=timbreDe(i??0),dur=Math.max(...T.parts.map(x=>x[2]))*(.6+.6*vel)+.1,t=quandoGrade();
+  const T=Tx||timbreDe(i??0),dur=Math.max(...T.parts.map(x=>x[2]))*(.6+.6*vel)+.1,t=quandoGrade();
   if(!vagaSino(vel,dur+(t-c.currentTime),t))return;
   const f=mtof(m),out=c.createGain(),p=daPool(pos,pan);out.connect(p);
   const a=.26*Math.pow(vel,1.25)+.015;
@@ -558,14 +560,30 @@ function whoosh(k,pan,pos){
   ns.connect(f);f.connect(g);g.connect(p);ns.start(t,Math.random());ns.stop(t+1.1);
   setTimeout(()=>{try{g.disconnect()}catch(e){}},1500);
 }
+// caminho na órbita: a latitude divide a esfera em faixas (uma por nota do acorde); ao cruzar para outra faixa, a esfera toca aquela nota
+const faixa=[],ultimaNota=[];
+function notasDoCaminho(){
+  const c=A.ctx;if(!c||S.canto<=0)return;
+  const nt=PROG[acorde].t.length,agora=c.currentTime;
+  for(let i=0;i<S.n;i++){
+    const lon=Math.atan2(P[i][2],P[i][0]),sp=len(V[i]),f=Math.floor(clamp((P[i][1]+1)/2,0,.9999)*nt)+(lon<-Math.PI/3?-100:lon>Math.PI/3?100:0);
+    if(faixa[i]===undefined){faixa[i]=f;continue}
+    if(f!==faixa[i]){faixa[i]=f;
+      if(sp>.35&&agora-(ultimaNota[i]||0)>.12&&!held[i]){ultimaNota[i]=agora;
+        const q=PR[i]||proj(P[i]),vel=(.22+Math.min(.45,sp/7))*S.canto*(q.z>0?.7:1);
+        bell(alturaEm(P[i],i),vel,q.x/W*2-1,.3,aud(P[i]),i,T_CAMINHO);
+      }
+    }
+  }
+}
 function audioFrame(eS){
+  notasDoCaminho();
   const c=A.ctx;if(!c)return;const t=c.currentTime;
   A.master.gain.setTargetAtTime(S.vol,t,.05);A.revG.gain.setTargetAtTime(S.rev*1.4,t,.1);
   for(let i=0;i<A.voices.length&&i<S.n;i++){
     const v=A.voices[i],sp=len(V[i]),q=PR[i]||proj(P[i]),hgt=(P[i][1]+1)/2,vz=view(V[i])[2];
-    v.g.gain.setTargetAtTime(Math.pow(Math.min(1,sp/3.5),1.7)*.09*S.canto*(q.z>0?.6:1),t,.05);
+    v.g.gain.setTargetAtTime(0,t,.05);   // voz contínua desligada (sem glissando nem nota longa)
     v.o1.detune.setTargetAtTime(S.escuta==='diante'?clamp(-vz*10,-40,40):0,t,.05);
-    if(S.altura==='posicao'&&sp>.2){const fm=mtof(alturaEm(P[i],i));v.o1.frequency.setTargetAtTime(fm,t,.12);v.o2.frequency.setTargetAtTime(fm*2,t,.12)}   // Doppler (só olhando de fora: de dentro a distância não muda)
     v.f.frequency.setTargetAtTime(350+2600*hgt+700*Math.min(1,sp/3.5),t,.07);
     if(v.p.pan&&!window.Espacial)v.p.pan.setTargetAtTime(clamp(q.x/W*2-1,-.95,.95),t,.05);else mover(v.p,aud(P[i]),.04);
   }

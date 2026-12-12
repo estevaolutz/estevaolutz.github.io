@@ -73,7 +73,7 @@ body.idle #dot{opacity:0}
   <div class="l"><label for="iGr">Gravidade</label><input type="range" id="iGr" min="0" max="1" step="0.01"><output></output></div>
   <div class="l"><label for="iE">Elasticidade</label><input type="range" id="iE" min="0.5" max="1" step="0.01"><output></output></div>
   <div class="l"><label for="iD">Atrito</label><input type="range" id="iD" min="0" max="1" step="0.01"><output></output></div>
-  <div class="seg"><button id="bAuto">Sozinho</button><button id="bMaos">Mãos visíveis</button><button id="bCam">Câmera</button></div>
+  <div class="seg"><button id="bSub">Sub grave</button><button id="bAuto">Sozinho</button><button id="bMaos">Mãos visíveis</button><button id="bCam">Câmera</button></div>
 
   <h3>Imagem</h3>
   <div class="l"><label for="iVis">Visual</label><select id="iVis" style="grid-column:span 2" title="Tecla V alterna"></select></div>
@@ -127,7 +127,7 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const glc=$('gl'),video=$('vid');
 
 /* ---------- ajustes (lembrados neste navegador) ---------- */
-const PADRAO={rBrilho:1,tam:1,grade:'16',bpm:84,timbres:'cada',altura:'posicao',visual:'poeira',borda:1,escuta:'dentro',vel:1,n:5,grav:0,e:.9,damp:.12,rastro:.5,orbita:.35,color:'arco',trail:.5,giro:1,bloom:1,ondas:1,aberr:1,deriva:.5,vol:.75,canto:.6,rev:.45,bordao:.5,auto:true,maos:true,
+const PADRAO={sub:true,rBrilho:1,tam:1,grade:'16',bpm:84,timbres:'cada',altura:'posicao',visual:'poeira',borda:1,escuta:'dentro',vel:1,n:5,grav:0,e:.9,damp:.12,rastro:.5,orbita:.35,color:'arco',trail:.5,giro:1,bloom:1,ondas:1,aberr:1,deriva:.5,vol:.75,canto:.6,rev:.45,bordao:.5,auto:true,maos:true,
   dEstilo:'analog',dSync:'bde',dEnvio:.6,dTempo:.15,dFb:.45,dMix:.7,dStereo:.3,dLow:.14,dHi:.34,dSat:.3,dDuck:.3,dDepth:.38,dRate:.26,dDiff:0,dSize:.4};
 const CHAVE='pendulo-de-luz-3d-v1';
 const S=Object.assign({},PADRAO);
@@ -529,9 +529,26 @@ const TIMBRES=[
 ];
 // notas do caminho: toque curto e macio, sem sustentação
 const T_CAMINHO={nome:'Caminho',parts:[[1,1,.45],[2,.22,.22],[3,.06,.1]],click:2200,cl:.06};
-const timbreDe=i=>S.timbres==='cada'?TIMBRES[i%TIMBRES.length]:TIMBRES[+S.timbres]||TIMBRES[0];
+// sub grave: a primeira esfera toca a nota do acorde na região mais grave (seno redondo, centralizado, sem delay)
+const T_SUB={nome:'Sub grave',sub:true};
+const ehSub=i=>S.sub&&i===0;
+const timbreDe=i=>ehSub(i)?T_SUB:S.timbres==='cada'?TIMBRES[i%TIMBRES.length]:TIMBRES[+S.timbres]||TIMBRES[0];
+function tocaSub(m,vel){
+  const c=A.ctx,t=quandoGrade();if(!vagaSino(vel,1.8,t))return;
+  const raiz=PROG[acorde].root-12;let ms=m;while(ms>=raiz+12)ms-=12;while(ms<raiz)ms+=12;   // a nota do acorde trazida para a oitava do sub
+  const f=mtof(ms),out=c.createGain(),o=c.createOscillator(),o2=c.createOscillator(),g2=c.createGain(),lp=c.createBiquadFilter();
+  o.frequency.setValueAtTime(f*1.04,t);o.frequency.exponentialRampToValueAtTime(f,t+.04);   // pequeno ataque de "pancada"
+  o2.frequency.value=f*2;g2.gain.value=.28;lp.type='lowpass';lp.frequency.value=260;
+  const a=.55*Math.pow(vel,1.1)+.05,d=.9+.9*vel;
+  out.gain.setValueAtTime(0,t);out.gain.linearRampToValueAtTime(a,t+.006);out.gain.exponentialRampToValueAtTime(.0001,t+d);
+  o.connect(lp);o2.connect(g2);g2.connect(lp);lp.connect(out);out.connect(A.master);
+  const rv=c.createGain();rv.gain.value=.08;out.connect(rv);rv.connect(A.revIn);
+  o.start(t);o2.start(t);o.stop(t+d+.05);o2.stop(t+d+.05);
+  setTimeout(()=>{try{out.disconnect()}catch(e){}},(d+(t-c.currentTime))*1000+300);
+}
 function bell(m,vel,pan,bright,pos,i,Tx){
   const c=A.ctx;if(!c||S.vol<=0)return;
+  if(ehSub(i??-1)){tocaSub(m,Tx?vel*.7:vel);return}
   const T=Tx||timbreDe(i??0),dur=Math.max(...T.parts.map(x=>x[2]))*(.6+.6*vel)+.1,t=quandoGrade();
   if(!vagaSino(vel,dur+(t-c.currentTime),t))return;
   const f=mtof(m),out=c.createGain(),p=daPool(pos,pan);out.connect(p);
@@ -1021,7 +1038,8 @@ $('iTim').innerHTML='<option value="cada">Um por esfera</option>'+TIMBRES.map((t
 $('iBpm').addEventListener('input',()=>{registraBatida()});
 $('iEsc').value=S.escuta;$('iEsc').addEventListener('change',e=>{S.escuta=e.target.value;salvar()});
 $('iC').value=S.color;$('iC').addEventListener('change',e=>{S.color=e.target.value;salvar()});
-function marca(){$('bAuto').classList.toggle('on',!!S.auto);$('bMaos').classList.toggle('on',!!S.maos);$('bCam').classList.toggle('on',camOn)}
+function marca(){$('bSub').classList.toggle('on',!!S.sub);$('bAuto').classList.toggle('on',!!S.auto);$('bMaos').classList.toggle('on',!!S.maos);$('bCam').classList.toggle('on',camOn)}
+$('bSub').addEventListener('click',()=>{S.sub=!S.sub;marca();salvar()});
 $('bAuto').addEventListener('click',()=>{S.auto=!S.auto;marca();salvar()});
 $('bMaos').addEventListener('click',()=>{S.maos=!S.maos;marca();salvar()});
 $('bCam').addEventListener('click',()=>{audioInit();startCamera()});

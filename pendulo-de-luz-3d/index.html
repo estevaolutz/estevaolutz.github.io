@@ -75,6 +75,7 @@ body.idle #dot{opacity:0}
   <div class="seg"><button id="bAuto">Sozinho</button><button id="bMaos">Mãos visíveis</button><button id="bCam">Câmera</button></div>
 
   <h3>Imagem</h3>
+  <div class="l"><label for="iVis">Visual</label><select id="iVis" style="grid-column:span 2" title="Tecla V alterna"></select></div>
   <div class="l"><label for="iC">Cor</label><select id="iC" style="grid-column:span 2">
     <option value="arco">Arco-íris</option><option value="branca">Luz branca</option><option value="ambar">Âmbar</option><option value="ciano">Ciano</option><option value="vel">Pela velocidade</option>
   </select></div>
@@ -106,7 +107,7 @@ body.idle #dot{opacity:0}
     <option value="free">Livre (ms)</option><option value="q">Sync 1/4</option><option value="e">Sync 1/8</option><option value="de">Sync 1/8 pontuada</option><option value="et">Sync 1/8 tercina</option><option value="s">Sync 1/16</option>
   </select></div>
   <div id="delayCtl"></div>
-  <p class="nota">Pinça perto de uma esfera: pega e arrasta pela superfície · mão aberta: o dedo empurra · arrastar fora da esfera gira a vista.<br>Teclas: F tela cheia · H controles · 1–4 impulsos · espaço para · 0 recomeça · [ ] velocidade · C câmera · A sozinho</p>
+  <p class="nota">Pinça perto de uma esfera: pega e arrasta pela superfície · mão aberta: o dedo empurra · arrastar fora da esfera gira a vista.<br>Teclas: F tela cheia · H controles · V visual · 1–4 impulsos · espaço para · 0 recomeça · [ ] velocidade · C câmera · A sozinho</p>
 </section>
 <div id="st" role="status"></div>
 
@@ -117,7 +118,7 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const glc=$('gl'),video=$('vid');
 
 /* ---------- ajustes (lembrados neste navegador) ---------- */
-const PADRAO={borda:1,escuta:'dentro',vel:1,n:5,grav:0,e:.9,damp:.12,rastro:.5,orbita:.35,color:'arco',trail:.5,giro:1,bloom:1,ondas:1,aberr:1,deriva:.5,vol:.75,canto:.6,rev:.45,bordao:.5,auto:true,maos:true,
+const PADRAO={visual:'classico',borda:1,escuta:'dentro',vel:1,n:5,grav:0,e:.9,damp:.12,rastro:.5,orbita:.35,color:'arco',trail:.5,giro:1,bloom:1,ondas:1,aberr:1,deriva:.5,vol:.75,canto:.6,rev:.45,bordao:.5,auto:true,maos:true,
   dEstilo:'analog',dSync:'bde',dEnvio:.6,dTempo:.15,dFb:.45,dMix:.7,dStereo:.3,dLow:.14,dHi:.34,dSat:.3,dDuck:.3,dDepth:.38,dRate:.26,dDiff:0,dSize:.4};
 const CHAVE='pendulo-de-luz-3d-v1';
 const S=Object.assign({},PADRAO);
@@ -547,7 +548,7 @@ function effects(dt){
   for(const im of porPar.values()){
     if(im.s<.08)continue;const q=proj(im.p),k=Math.min(1,im.s/4);
     flash[im.i]=Math.max(flash[im.i],k);flash[im.j]=Math.max(flash[im.j],k);
-    if(im.s>.3)onda(q.x,q.y,k*(q.z>0?.5:1)*dens());
+    if(im.s>.3){onda(q.x,q.y,k*(q.z>0?.5:1)*dens());ondaSup(im.p,k)}
     if(im.s>maxS){maxS=im.s;best=im}
   }
   if(best&&maxS>.15){
@@ -559,6 +560,7 @@ function effects(dt){
   }
   for(let i=0;i<S.n;i++)flash[i]*=Math.pow(.002,dt);
   flashAll*=Math.pow(.01,dt);
+  ondasSupPasso(dt);if(S.visual==='poeira')poeiraPasso(Math.min(dt,.033));
   for(let i=ondas.length-1;i>=0;i--){const w=ondas[i];w.r+=dt*.55;w.a*=Math.pow(.25,dt);if(w.a<.01||w.r>1.6)ondas.splice(i,1)}
   // energia, centro de luz
   let ek=0,sx0=0,sy0=0,sw=0;
@@ -614,7 +616,7 @@ function rastros(frente){
     for(let s=0;s<m-1;s+=6){
       const e=Math.min(m-1,s+6),mid=pts[(s+e)>>1];
       if((mid.z<=0)!==frente)continue;
-      const age=Math.pow((e+1)/m,1.4),a=(.12+.5*age)*(frente?1:.32)*(.3+.7*dens());
+      const age=Math.pow((e+1)/m,1.4),a=(.12+.5*age)*(frente?1:.32)*(.3+.7*dens())*(S.visual==='classico'||S.visual==='plexo'?1:.45);
       sx.strokeStyle=rgba(c,a);sx.lineWidth=(.8+1.6*age)*mid.k;
       sx.beginPath();sx.moveTo(pts[s].x,pts[s].y);for(let k=s+1;k<=e;k++)sx.lineTo(pts[k].x,pts[k].y);sx.stroke();
     }
@@ -631,7 +633,111 @@ function vidro(){
   s.addColorStop(0,'rgba(255,255,255,.09)');s.addColorStop(1,'rgba(255,255,255,0)');
   g.fillStyle=s;g.beginPath();g.ellipse(hx,hy,R*.34,R*.2,-.6,0,7);g.fill();
 }
-function drawScene(){
+/* ---------- visuais: camadas desenhadas sobre a superfície da esfera grande ---------- */
+const VISUAIS=[['classico','Clássico'],['malha','Malha viva'],['territorio','Território'],['poeira','Poeira'],['plexo','Plexo'],['campo','Linhas de campo']];
+const fib=(N,off)=>{const a=[];for(let i=0;i<N;i++){const y=1-(i+.5)/N*2,rr=Math.sqrt(1-y*y),t=i*2.39996+(off||0);a.push([Math.cos(t)*rr,y,Math.sin(t)*rr])}return a};
+const AMOSTRA=fib(3200,.3);
+// ondas que correm pela superfície a partir de cada batida (anel que se abre em ângulo)
+const ondasSup=[];
+function ondaSup(c,a){if(ondasSup.length>=12)ondasSup.shift();ondasSup.push({c,t:0,a})}
+function ondasSupPasso(dt){for(let k=ondasSup.length-1;k>=0;k--){const w=ondasSup[k];w.t+=dt;if(w.t>3)ondasSup.splice(k,1)}}
+function anel(p){let s=0;for(const w of ondasSup){const ang=Math.acos(clamp(dot(w.c,p),-1,1)),r=w.t*1.4,d=(ang-r)/.07;s+=w.a*Math.exp(-d*d)*Math.max(0,1-w.t/3)}return s}
+// brilho que cada esfera projeta na superfície em volta dela
+function luzEm(p,raio){let s=0,best=-1,bv=0;const c2=Math.cos(raio);for(let i=0;i<S.n;i++){const d=dot(P[i],p);if(d<c2)continue;const a=Math.acos(clamp(d,-1,1))/raio,v=(1-a*a)*(.45+Math.min(1,len(V[i])/3)*.8);s+=v;if(v>bv){bv=v;best=i}}return{s,best}}
+const prof=z=>z>0?.28:1;   // o que está atrás do vidro aparece mais apagado
+
+// 1. Malha viva: meridianos e paralelos que acendem perto das esferas e se deformam com as ondas das batidas
+function vMalha(){
+  const LAT=14,LON=24,ST=56,raio=.55*Math.max(.5,Math.sqrt(7/S.n));
+  const linha=pts=>{
+    let prev=null;
+    for(const p0 of pts){
+      const w=anel(p0),p=mul(p0,1+.07*w),q=proj(p);
+      if(prev){const L=luzEm(p0,raio),c=L.best>=0?colorOf(L.best):[150,175,255],a=(.05+.45*Math.min(1.4,L.s)+.7*w)*prof(q.z);
+        sx.strokeStyle=rgba(mixC([140,165,255],c,Math.min(1,L.s)),Math.min(.9,a));sx.lineWidth=(.6+1.2*Math.min(1,L.s+w))*q.k;
+        sx.beginPath();sx.moveTo(prev.x,prev.y);sx.lineTo(q.x,q.y);sx.stroke()}
+      prev=q;
+    }
+  };
+  for(let i=1;i<LAT;i++){const th=i/LAT*Math.PI,y=Math.cos(th),r=Math.sin(th),pts=[];for(let k=0;k<=ST;k++){const f=k/ST*Math.PI*2;pts.push([Math.cos(f)*r,y,Math.sin(f)*r])}linha(pts)}
+  for(let j=0;j<LON;j++){const f=j/LON*Math.PI*2,pts=[];for(let k=0;k<=ST/2;k++){const th=k/(ST/2)*Math.PI;pts.push([Math.cos(f)*Math.sin(th),Math.cos(th),Math.sin(f)*Math.sin(th)])}linha(pts)}
+}
+// 2. Território: a superfície se divide entre as esferas (Voronoi esférico); as fronteiras brilham
+function vTerritorio(){
+  const N=S.n>40?2000:AMOSTRA.length,dn=dens();
+  for(let k=0;k<N;k++){
+    const p=AMOSTRA[k];let d1=-2,d2=-2,i1=0;
+    for(let i=0;i<S.n;i++){const d=dot(P[i],p);if(d>d1){d2=d1;d1=d;i1=i}else if(d>d2)d2=d}
+    const q=proj(p),fr=Math.max(0,1-(d1-d2)/.035),w=anel(p),perto=Math.pow(Math.max(0,d1),6);
+    const c=fr>0?mixC(colorOf(i1),[255,255,255],fr*.8):colorOf(i1);
+    const a=(.14+.6*perto+.7*fr+.8*w)*prof(q.z)*(.6+.4*dn);
+    sx.fillStyle=rgba(c,Math.min(.95,a));const s=(1.8+1.6*fr+2*w)*q.k;sx.fillRect(q.x-s/2,q.y-s/2,s,s);
+  }
+}
+// 3. Poeira: milhares de grãos sobre a superfície; as esferas abrem esteiras e redemoinhos
+const PO={N:3000,p:null,v:null,e:null,c:null};
+function poeiraInit(){PO.p=fib(PO.N,1.1).map(x=>x.slice());PO.v=PO.p.map(()=>[0,0,0]);PO.e=new Float32Array(PO.N);PO.c=new Int16Array(PO.N)}
+function poeiraPasso(dt){
+  if(!PO.p)poeiraInit();
+  const raio=.32*Math.max(.55,Math.sqrt(7/S.n)),c2=Math.cos(raio);
+  for(let k=0;k<PO.N;k++){
+    const p=PO.p[k];let v=PO.v[k];
+    for(let i=0;i<S.n;i++){const d=dot(P[i],p);if(d<c2)continue;const w=(d-c2)/(1-c2);
+      v=add(v,mul(V[i],w*dt*5));v=add(v,mul(cross(P[i],sub(p,P[i])),w*dt*len(V[i])*6));   // esteira e redemoinho
+      if(w>PO.e[k]*.8){PO.c[k]=i}PO.e[k]=Math.min(1,PO.e[k]+w*dt*4)}
+    const w=anel(p);if(w>.05)v=add(v,mul(tang(sub(p,ondasSup.length?ondasSup[ondasSup.length-1].c:p),p),w*dt*2));
+    v=mul(v,Math.pow(.25,dt));const np=nrm(add(p,mul(v,dt)));PO.p[k]=np;PO.v[k]=tang(v,np);PO.e[k]*=Math.pow(.35,dt);
+  }
+}
+function vPoeira(){
+  for(let k=0;k<PO.N;k++){
+    const q=proj(PO.p[k]),e=PO.e[k],c=e>.02?mixC([170,185,230],colorOf(PO.c[k]),Math.min(1,e*1.5)):[170,185,230];
+    sx.fillStyle=rgba(c,(.12+.75*e)*prof(q.z));const s=(1+1.6*e)*q.k;sx.fillRect(q.x-s/2,q.y-s/2,s,s);
+  }
+}
+// 4. Plexo: arcos de círculo máximo ligando cada esfera às vizinhas, com pulsos de luz correndo por eles
+function vPlexo(now){
+  const thr=Math.min(2.2,1.6*Math.sqrt(7/S.n)+.25),viz=S.n>12?3:S.n-1,feitos=new Set();
+  for(let i=0;i<S.n;i++){
+    const lista=[];for(let j=0;j<S.n;j++)if(j!==i){const a=Math.acos(clamp(dot(P[i],P[j]),-1,1));if(a<thr)lista.push([a,j])}
+    lista.sort((x,y)=>x[0]-y[0]);
+    for(const[a,j]of lista.slice(0,viz)){
+      const key=i<j?i*128+j:j*128+i;if(feitos.has(key))continue;feitos.add(key);
+      const f=Math.pow(1-a/thr,1.5),ci=colorOf(i),cj=colorOf(j),st=Math.max(6,Math.ceil(a*14)),so=Math.sin(a)||1e-6;
+      let prev=null;
+      for(let k=0;k<=st;k++){const t=k/st,wa=Math.sin((1-t)*a)/so,wb=Math.sin(t*a)/so,p=add(mul(P[i],wa),mul(P[j],wb)),q=proj(p);
+        if(prev){sx.strokeStyle=rgba(mixC(ci,cj,t),(.08+.55*f)*prof(q.z));sx.lineWidth=(.5+1.4*f)*q.k;sx.beginPath();sx.moveTo(prev.x,prev.y);sx.lineTo(q.x,q.y);sx.stroke()}
+        prev=q}
+      // pulso que corre pelo arco, mais rápido quando as esferas se movem
+      const sp=.35+.4*(len(V[i])+len(V[j])),t=((now/1000)*sp+((i*7+j*13)%10)/10)%1,wa=Math.sin((1-t)*a)/so,wb=Math.sin(t*a)/so,q=proj(add(mul(P[i],wa),mul(P[j],wb)));
+      const g=sx.createRadialGradient(q.x,q.y,0,q.x,q.y,5*q.k);g.addColorStop(0,rgba(mixC(ci,cj,t),(.5+.5*f)*prof(q.z)));g.addColorStop(1,rgba(ci,0));
+      sx.fillStyle=g;sx.beginPath();sx.arc(q.x,q.y,5*q.k,0,7);sx.fill();
+    }
+  }
+}
+// 5. Linhas de campo: fios que nascem em volta de cada esfera e seguem o campo do movimento delas pela superfície
+function vCampo(){
+  const raio=.9*Math.max(.45,Math.sqrt(7/S.n)),seeds=S.n>30?3:S.n>10?6:10;
+  for(let i=0;i<S.n;i++){
+    const c=colorOf(i),u=nrm(tang(Math.abs(P[i][1])<.9?[0,1,0]:[1,0,0],P[i])),w2=cross(P[i],u);
+    for(let s=0;s<seeds;s++){
+      const ang=s/seeds*Math.PI*2;let p=nrm(add(P[i],mul(add(mul(u,Math.cos(ang)),mul(w2,Math.sin(ang))),RB*1.3)));
+      let prev=proj(p);
+      for(let k=0;k<26;k++){
+        // campo: soma do movimento das esferas próximas + giro em volta delas (dipolos que se deslocam)
+        let f=[0,0,0];
+        for(let j=0;j<S.n;j++){const d=sub(p,P[j]),L=len(d)+.05;if(L>raio)continue;const g=1/(L*L);f=add(f,mul(add(mul(nrm(d),.4),add(mul(V[j],.35),mul(cross(P[j],d),.9/L))),g))}
+        f=tang(f,p);const lf=len(f);if(lf<1e-5)break;
+        p=nrm(add(p,mul(f,.035/lf)));const q=proj(p),a=(1-k/26)*(.12+.5*Math.min(1,len(V[i])/2.5+.25))*prof(q.z)+anel(p)*.6;
+        sx.strokeStyle=rgba(c,Math.min(.9,a));sx.lineWidth=(.5+.9*(1-k/26))*q.k;sx.beginPath();sx.moveTo(prev.x,prev.y);sx.lineTo(q.x,q.y);sx.stroke();prev=q;
+      }
+    }
+  }
+}
+function camadaVisual(now){
+  switch(S.visual){case'malha':vMalha();break;case'territorio':vTerritorio();break;case'poeira':vPoeira();break;case'plexo':vPlexo(now);break;case'campo':vCampo();break}
+}
+function drawScene(now){
   const n=S.n;
   sx.setTransform(1,0,0,1,0,0);sx.globalCompositeOperation='source-over';sx.fillStyle='#000';sx.fillRect(0,0,sc.width,sc.height);
   sx.setTransform(RS,0,0,RS,0,0);sx.globalCompositeOperation='lighter';sx.lineCap='round';sx.lineJoin='round';
@@ -649,6 +755,7 @@ function drawScene(){
   rastros(false);
   ordem.filter(i=>PR[i].z>0).forEach(bola);
   vidro();
+  camadaVisual(now);
   rastros(true);
   ordem.filter(i=>PR[i].z<=0).forEach(bola);
   if(S.maos)for(const h of Object.values(hands)){
@@ -712,7 +819,7 @@ const wv=new Float32Array(32);
 function bind(t,unit,loc){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t);gl.uniform1i(loc,unit)}
 function pass(pr,target,w,h){gl.useProgram(pr.p);gl.bindFramebuffer(gl.FRAMEBUFFER,target?target.b:null);gl.viewport(0,0,w,h)}
 function draw(now){
-  drawScene();
+  drawScene(now);
   if(!G){c2.setTransform(1,0,0,1,0,0);c2.drawImage(sc,0,0);return}
   const w=G.w,h=G.h;
   gl.bindTexture(gl.TEXTURE_2D,G.sTex);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
@@ -788,6 +895,7 @@ DCTL.forEach(([k,,fmt])=>{const el=$(k);el.addEventListener('input',()=>{S[k]=+e
 $('dEstilo').value=S.dEstilo;$('dSync').value=S.dSync;pintaDelay();
 $('dEstilo').addEventListener('change',e=>{S.dEstilo=e.target.value;Object.assign(S,ESTILOS[S.dEstilo]);pintaDelay();applyDelay();salvar()});
 $('dSync').addEventListener('change',e=>{S.dSync=e.target.value;pintaDelay();applyDelay();salvar()});
+$('iVis').innerHTML=VISUAIS.map(([k,l])=>`<option value="${k}">${l}</option>`).join('');$('iVis').value=S.visual;$('iVis').addEventListener('change',e=>{S.visual=e.target.value;salvar()});
 $('iEsc').value=S.escuta;$('iEsc').addEventListener('change',e=>{S.escuta=e.target.value;salvar()});
 $('iC').value=S.color;$('iC').addEventListener('change',e=>{S.color=e.target.value;salvar()});
 function marca(){$('bAuto').classList.toggle('on',!!S.auto);$('bMaos').classList.toggle('on',!!S.maos);$('bCam').classList.toggle('on',camOn)}
@@ -812,6 +920,7 @@ addEventListener('keydown',e=>{
   const k=e.key.toLowerCase();
   if(k==='f'){e.preventDefault();toggleFs()}
   else if(k==='h')painel();
+  else if(k==='v'){const i=VISUAIS.findIndex(v=>v[0]===S.visual);S.visual=VISUAIS[(i+1)%VISUAIS.length][0];$('iVis').value=S.visual;salvar();status('Visual: '+VISUAIS.find(v=>v[0]===S.visual)[1],1800)}
   else if(k==='c'){audioInit();startCamera()}
   else if(k==='a'){S.auto=!S.auto;marca();salvar();status(S.auto?'Sozinho: ligado':'Sozinho: desligado')}
   else if(k===' '){e.preventDefault();parar();ultimoToque=performance.now()}

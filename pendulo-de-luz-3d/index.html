@@ -78,6 +78,7 @@ body.idle #dot{opacity:0}
   <div class="l"><label for="iC">Cor</label><select id="iC" style="grid-column:span 2">
     <option value="arco">Arco-íris</option><option value="branca">Luz branca</option><option value="ambar">Âmbar</option><option value="ciano">Ciano</option><option value="vel">Pela velocidade</option>
   </select></div>
+  <div class="l"><label for="iBd">Borda</label><input type="range" id="iBd" min="0" max="1" step="0.01"><output></output></div>
   <div class="l"><label for="iRa">Rastro</label><input type="range" id="iRa" min="0" max="1" step="0.01"><output></output></div>
   <div class="l"><label for="iOr">Órbita</label><input type="range" id="iOr" min="0" max="1" step="0.01"><output></output></div>
   <div class="l"><label for="iT">Eco</label><input type="range" id="iT" min="0" max="1" step="0.01"><output></output></div>
@@ -116,7 +117,7 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const glc=$('gl'),video=$('vid');
 
 /* ---------- ajustes (lembrados neste navegador) ---------- */
-const PADRAO={escuta:'dentro',vel:1,n:5,grav:0,e:.9,damp:.12,rastro:.5,orbita:.35,color:'arco',trail:.5,giro:1,bloom:1,ondas:1,aberr:1,deriva:.5,vol:.75,canto:.6,rev:.45,bordao:.5,auto:true,maos:true,
+const PADRAO={borda:1,escuta:'dentro',vel:1,n:5,grav:0,e:.9,damp:.12,rastro:.5,orbita:.35,color:'arco',trail:.5,giro:1,bloom:1,ondas:1,aberr:1,deriva:.5,vol:.75,canto:.6,rev:.45,bordao:.5,auto:true,maos:true,
   dEstilo:'analog',dSync:'bde',dEnvio:.6,dTempo:.15,dFb:.45,dMix:.7,dStereo:.3,dLow:.14,dHi:.34,dSat:.3,dDuck:.3,dDepth:.38,dRate:.26,dDiff:0,dSize:.4};
 const CHAVE='pendulo-de-luz-3d-v1';
 const S=Object.assign({},PADRAO);
@@ -168,6 +169,7 @@ function physics(dt){
       v=mul(v,Math.max(0,1-S.damp*h));
       const spd=Math.min(VMAX,len(v)),np=nrm(add(p,mul(v,h)));
       v=tang(v,np);const l=len(v);v=l>1e-9?mul(v,spd/l):[0,0,0];   // a velocidade acompanha a curva da superfície
+      if(!isFinite(np[0]+np[1]+np[2]+v[0]+v[1]+v[2])){P[i]=inicio(S.n)[i];V[i]=[0,0,0];continue}
       P[i]=np;V[i]=v;
     }
     collide();
@@ -358,7 +360,7 @@ function fonte(c,pos,pan){
   if(window.Espacial){const n=Espacial.no(c,{ref:1.2,rolloff:.6});Espacial.posicao(n,pos[0],pos[1],pos[2],0);return n}
   const n=c.createStereoPanner();n.pan.value=clamp(pan,-.95,.95);return n;
 }
-const mover=(n,pos,tc)=>{if(window.Espacial&&n)Espacial.posicao(n,pos[0],pos[1],pos[2],tc)};
+const mover=(n,pos,tc)=>{if(window.Espacial&&n&&isFinite(pos[0]+pos[1]+pos[2]))Espacial.posicao(n,pos[0],pos[1],pos[2],tc)};
 function audioInit(){
   if(A.ctx){if(A.ctx.state==='suspended')A.ctx.resume();return}
   let c;try{c=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return}
@@ -382,8 +384,22 @@ function audioInit(){
   const mk=(m,det,tp)=>{const o=c.createOscillator();o.type=tp;o.frequency.value=mtof(m);o.detune.value=det;o.connect(df);o.start();return o};
   const r0=PROG[acorde].root;A.dr={a:mk(r0,-5,'sawtooth'),b:mk(r0+7,4,'sawtooth'),c:mk(r0+12,2,'triangle'),g:dg,f:df};
   const dp=c.createStereoPanner();df.connect(dg);dg.connect(dp);rota(dp,.7,0);
+  // fontes 3D fixas, reaproveitadas pelos sinos e respiros (criar uma HRTF nova a cada batida sobrecarrega o áudio)
+  A.pool=[];A.pi=0;for(let k=0;k<8;k++){const n=fonte(c,[0,0,-1.5],0);rota(n,.6,.5);A.pool.push(n)}
   buildVoices();
 }
+const daPool=(pos,pan)=>{const n=A.pool[A.pi++%A.pool.length];if(window.Espacial)mover(n,pos||[pan*2,0,-1.5],0);else if(n.pan)n.pan.value=clamp(pan,-.95,.95);return n};
+// limite de vozes: no máximo 10 sinos soando juntos e um novo a cada 60 ms (batidas fortes sempre passam);
+// sem isso, com muitas colisões o processador de áudio do navegador engasga e emudece
+let sinosAtivos=0,ultimoSino=0;
+function vagaSino(vel,dur){
+  const c=A.ctx,now=c.currentTime;
+  if(sinosAtivos>=10||(now-ultimoSino<.06&&vel<.8))return false;
+  ultimoSino=now;sinosAtivos++;setTimeout(()=>{sinosAtivos=Math.max(0,sinosAtivos-1)},dur*1000);return true;
+}
+// se o navegador suspender o áudio (aba em segundo plano, troca de saída), volta no próximo gesto
+addEventListener('pointerdown',()=>{if(A.ctx&&A.ctx.state!=='running')try{A.ctx.resume()}catch(e){}});
+addEventListener('keydown',()=>{if(A.ctx&&A.ctx.state!=='running')try{A.ctx.resume()}catch(e){}});
 // ---------- delay aux (inspirado no Replika XT, Native Instruments) ----------
 // Duas linhas (E/D) com feedback próprio e cruzado (ping-pong), low/hi cut e saturação dentro do laço,
 // modulação do tempo (wow/flutter/chorus), difusão por convolução curta e ducking a cada batida.
@@ -474,9 +490,9 @@ function buildVoices(){
 }
 // sino de vidro (FM inarmônico) na batida
 function bell(m,vel,pan,bright,pos){
-  const c=A.ctx;if(!c||S.vol<=0)return;
+  const c=A.ctx;if(!c||S.vol<=0||!vagaSino(vel,3.5))return;
   const t=c.currentTime,f=mtof(m);
-  const out=c.createGain(),p=fonte(c,pos||[pan*2,0,-1.5],pan);out.connect(p);rota(p,.6,.5);
+  const out=c.createGain(),p=daPool(pos,pan);out.connect(p);
   const car=c.createOscillator(),mod=c.createOscillator(),mg=c.createGain();
   car.frequency.value=f;mod.frequency.value=f*3.5;
   mg.gain.setValueAtTime(f*(1.2+5*vel*bright),t);mg.gain.exponentialRampToValueAtTime(f*.04,t+1.4);
@@ -491,16 +507,16 @@ function bell(m,vel,pan,bright,pos){
   ns.buffer=A.noise;nf.type='bandpass';nf.frequency.value=4200;nf.Q.value=1.4;
   ng.gain.setValueAtTime(.35*vel,t);ng.gain.exponentialRampToValueAtTime(.0001,t+.03);
   ns.connect(nf);nf.connect(ng);ng.connect(out);ns.start(t,Math.random()*1.5);ns.stop(t+.05);
-  setTimeout(()=>{try{p.disconnect()}catch(e){}},3800);
+  setTimeout(()=>{try{out.disconnect()}catch(e){}},3800);
 }
 // respiro ao soltar
 function whoosh(k,pan,pos){
   const c=A.ctx;if(!c||k<.08)return;
-  const t=c.currentTime,ns=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain(),p=fonte(c,pos||[pan*2,0,-1.5],pan);
+  const t=c.currentTime,ns=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain(),p=daPool(pos,pan);
   ns.buffer=A.noise;f.type='bandpass';f.Q.value=2.5;f.frequency.setValueAtTime(400+2400*k,t);f.frequency.exponentialRampToValueAtTime(180,t+.9);
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.12*k,t+.05);g.gain.exponentialRampToValueAtTime(.0001,t+1);
-  ns.connect(f);f.connect(g);g.connect(p);rota(p,.5,0);ns.start(t,Math.random());ns.stop(t+1.1);
-  setTimeout(()=>{try{p.disconnect()}catch(e){}},1500);
+  ns.connect(f);f.connect(g);g.connect(p);ns.start(t,Math.random());ns.stop(t+1.1);
+  setTimeout(()=>{try{g.disconnect()}catch(e){}},1500);
 }
 function audioFrame(eS){
   const c=A.ctx;if(!c)return;const t=c.currentTime;
@@ -581,7 +597,9 @@ function orb(x,y,r,c,f,a){
     g.fillStyle=h;g.beginPath();g.arc(x,y,R,0,7);g.fill()}
   const b=g.createRadialGradient(x-r*.22,y-r*.26,r*.04,x,y,r);
   b.addColorStop(0,`rgba(255,255,255,${a})`);b.addColorStop(.2,rgba(mixC(c,[255,255,255],.5+.15*f),.95*a));
-  b.addColorStop(.5,rgba(c,(.72+.1*f)*a));b.addColorStop(.78,rgba(c,.32*a));b.addColorStop(1,rgba(c,0));   // beirada que se dissolve, sem aro
+  const bd=S.borda;   // Borda: 1 = aro claro de Fresnel, 0 = beirada que se dissolve
+  b.addColorStop(.52,rgba(c,(.7+.1*f)*a));b.addColorStop(.83,rgba(mixC(c,deep,bd),(.32+.28*bd)*a));
+  if(bd>.01)b.addColorStop(.965,rgba(rim,.95*bd*a));b.addColorStop(1,rgba(bd>.01?rim:c,0));
   g.fillStyle=b;g.beginPath();g.arc(x,y,r,0,7);g.fill();
   const sx0=x-r*.38,sy0=y-r*.42,s=g.createRadialGradient(sx0,sy0,0,sx0,sy0,r*.3);
   s.addColorStop(0,`rgba(255,255,255,${.85*a})`);s.addColorStop(1,'rgba(255,255,255,0)');
@@ -606,9 +624,9 @@ function vidro(){
   const g=sx,R=RSIL,f=flashAll;
   const b=g.createRadialGradient(CX,CY,R*.5,CX,CY,R);
   b.addColorStop(0,'rgba(140,170,255,0)');b.addColorStop(.8,`rgba(150,180,255,${.025+.03*f})`);
-  b.addColorStop(.97,`rgba(200,220,255,${.07+.12*f})`);b.addColorStop(1,'rgba(220,235,255,0)');
+  b.addColorStop(.97,`rgba(200,220,255,${(.06+.06*S.borda)+(.1+.06*S.borda)*f})`);b.addColorStop(1,'rgba(220,235,255,0)');
   g.fillStyle=b;g.beginPath();g.arc(CX,CY,R,0,7);g.fill();
-  g.strokeStyle=`rgba(210,225,255,${.06+.12*f})`;g.lineWidth=1;g.beginPath();g.arc(CX,CY,R,0,7);g.stroke();
+  g.strokeStyle=`rgba(210,225,255,${(.04+.1*S.borda)+(.08+.12*S.borda)*f})`;g.lineWidth=1;g.beginPath();g.arc(CX,CY,R,0,7);g.stroke();
   const hx=CX-R*.42,hy=CY-R*.46,s=g.createRadialGradient(hx,hy,0,hx,hy,R*.34);
   s.addColorStop(0,'rgba(255,255,255,.09)');s.addColorStop(1,'rgba(255,255,255,0)');
   g.fillStyle=s;g.beginPath();g.ellipse(hx,hy,R*.34,R*.2,-.6,0,7);g.fill();
@@ -622,7 +640,9 @@ function drawScene(){
   const bola=i=>{
     const dn=dens(),q=PR[i],r=RB*SC*q.k,c=colorOf(i),f=flash[i]*dn,atras=q.z>0,a=(atras?.45:1)*(.35+.65*dn);
     const ps=prevS[i]||q,dist=Math.hypot(q.x-ps.x,q.y-ps.y),steps=Math.min(S.n>20?3:8,1+Math.floor(dist/(r*.25)));
-    for(let k=1;k<steps;k++){const t=k/steps,x=ps.x+(q.x-ps.x)*t,y=ps.y+(q.y-ps.y)*t,gg=sx.createRadialGradient(x,y,0,x,y,r);gg.addColorStop(0,rgba(c,.35/steps*k*a));gg.addColorStop(1,rgba(c,0));sx.fillStyle=gg;sx.beginPath();sx.arc(x,y,r,0,7);sx.fill()}
+    for(let k=1;k<steps;k++){const t=k/steps,x=ps.x+(q.x-ps.x)*t,y=ps.y+(q.y-ps.y)*t;
+      if(S.borda>.01)orb(x,y,r,c,f,.28/steps*k*a);   // com borda: cópias inteiras, como antes
+      else{const gg=sx.createRadialGradient(x,y,0,x,y,r);gg.addColorStop(0,rgba(c,.35/steps*k*a));gg.addColorStop(1,rgba(c,0));sx.fillStyle=gg;sx.beginPath();sx.arc(x,y,r,0,7);sx.fill()}}
     orb(q.x,q.y,r,c,f,a);
     prevS[i]={x:q.x,y:q.y};
   };
@@ -751,7 +771,7 @@ function loop(now){
 }
 
 /* ---------- controles ---------- */
-const CTL=[['iVel','vel',v=>'×'+(+v).toFixed(2)],['iN','n',v=>v],['iGr','grav',v=>Math.round(v*100)],['iE','e',v=>Math.round(v*100)],['iD','damp',v=>Math.round(v*100)],['iRa','rastro',v=>Math.round(v*100)],['iOr','orbita',v=>Math.round(v*100)],['iT','trail',v=>Math.round(v*100)],['iG','giro',v=>Math.round(v*100)],
+const CTL=[['iVel','vel',v=>'×'+(+v).toFixed(2)],['iN','n',v=>v],['iGr','grav',v=>Math.round(v*100)],['iE','e',v=>Math.round(v*100)],['iD','damp',v=>Math.round(v*100)],['iBd','borda',v=>Math.round(v*100)],['iRa','rastro',v=>Math.round(v*100)],['iOr','orbita',v=>Math.round(v*100)],['iT','trail',v=>Math.round(v*100)],['iG','giro',v=>Math.round(v*100)],
   ['iB','bloom',v=>Math.round(v*100)],['iW','ondas',v=>Math.round(v*100)],['iA','aberr',v=>Math.round(v*100)],['iH','deriva',v=>Math.round(v*100)],
   ['iV','vol',v=>Math.round(v*100)],['iS','canto',v=>Math.round(v*100)],['iR','rev',v=>Math.round(v*100)],['iO','bordao',v=>Math.round(v*100)]];
 CTL.forEach(([id,k,fmt])=>{const el=$(id),out=el.nextElementSibling;el.value=S[k];out.textContent=fmt(+S[k]);

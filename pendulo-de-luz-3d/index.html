@@ -68,7 +68,7 @@ body.idle #dot{opacity:0}
     <button data-kick="1">Impulso 1</button><button data-kick="2">Impulso 2</button><button data-kick="3">Impulso 3</button><button id="bTodas">Todas</button><button id="bStop">Parar</button><button id="bReset">Recomeçar</button>
   </div>
   <div class="l"><label for="iVel">Velocidade</label><input type="range" id="iVel" min="0.1" max="3" step="0.05"><output></output></div>
-  <div class="l"><label for="iN">Quantidade</label><input type="range" id="iN" min="2" max="9" step="1"><output></output></div>
+  <div class="l"><label for="iN">Quantidade</label><input type="range" id="iN" min="2" max="100" step="1"><output></output></div>
   <div class="l"><label for="iGr">Gravidade</label><input type="range" id="iGr" min="0" max="1" step="0.01"><output></output></div>
   <div class="l"><label for="iE">Elasticidade</label><input type="range" id="iE" min="0.5" max="1" step="0.01"><output></output></div>
   <div class="l"><label for="iD">Atrito</label><input type="range" id="iD" min="0" max="1" step="0.01"><output></output></div>
@@ -123,7 +123,9 @@ let tSalva=0;const salvar=()=>{clearTimeout(tSalva);tSalva=setTimeout(()=>{try{l
 
 /* ---------- geometria 3D: esferas pequenas presas à superfície de uma esfera grande de vidro (raio 1) ---------- */
 const W2=14;            // só para o andamento inicial do delay (meio período de um pêndulo deste tamanho)
-const RB=.13;           // raio das esferas pequenas
+let RB=.13;             // raio das esferas pequenas (encolhe quando há muitas)
+const raioPara=n=>Math.min(.13,.8/Math.sqrt(n));
+const dens=()=>Math.min(1,Math.sqrt(7/S.n));
 const DCAM=4.2;         // distância da câmera ao centro
 const VMAX=9;           // teto de velocidade (raios por segundo)
 let W=1,H=1,RS=1,SC=1,CX=0,CY=0,RSIL=1;
@@ -149,7 +151,7 @@ function pick(px,py){
 }
 // posições de partida: n pontos bem espalhados pela esfera (espiral de Fibonacci)
 function inicio(n){const pts=[];for(let i=0;i<n;i++){const y=1-(i+.5)/n*2,rr=Math.sqrt(1-y*y),a=i*2.39996+.6;pts.push(nrm([Math.cos(a)*rr,y,Math.sin(a)*rr]))}return pts}
-function reset(n){S.n=n;P=inicio(n);V=P.map(()=>[0,0,0]);held=Array(n).fill(false);holdP=P.slice();flash=Array(n).fill(0);trails=P.map(()=>[]);PR=P.map(proj);impacts.length=0;
+function reset(n){S.n=n;RB=raioPara(n);P=inicio(n);V=P.map(()=>[0,0,0]);held=Array(n).fill(false);holdP=P.slice();flash=Array(n).fill(0);trails=P.map(()=>[]);PR=P.map(proj);impacts.length=0;
   for(const g of Object.values(inputs))g.ball=-1;if(A.ctx)buildVoices()}
 
 /* ---------- física: deslizar sobre a esfera, colisões e rebotes ---------- */
@@ -168,13 +170,14 @@ function physics(dt){
     collide();
   }
   // rastro: cada esfera desenha seu caminho sobre a esfera grande
-  const maxLen=80+2400*S.rastro;
+  const maxLen=(80+2400*S.rastro)*Math.min(1,8/n);
   for(let i=0;i<n;i++){const t=trails[i],l=t[t.length-1];if(!l||len(sub(P[i],l))>.012){t.push(P[i]);if(t.length>maxLen)t.splice(0,t.length-maxLen)}}
 }
 function collide(){
-  const n=S.n,e=S.e,d2=2*RB;
-  for(let ps=0;ps<3;ps++)for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){
-    const d=sub(P[j],P[i]),L=len(d);if(L>=d2||L<1e-6||(held[i]&&held[j]))continue;
+  const n=S.n,e=S.e,d2=2*RB,dd=d2*d2,passes=n>20?1:3;
+  for(let ps=0;ps<passes;ps++)for(let i=0;i<n;i++){const pi=P[i];for(let j=i+1;j<n;j++){
+    const pj=P[j],ax=pj[0]-pi[0],ay=pj[1]-pi[1],az=pj[2]-pi[2];if(ax*ax+ay*ay+az*az>=dd)continue;
+    const d=[ax,ay,az],L=len(d);if(L<1e-6||(held[i]&&held[j]))continue;
     const u=mul(d,1/L),pen=d2-L;
     if(held[i])P[j]=nrm(add(P[j],mul(u,pen)));
     else if(held[j])P[i]=nrm(sub(P[i],mul(u,pen)));
@@ -187,7 +190,7 @@ function collide(){
       V[i]=tang(V[i],P[i]);V[j]=tang(V[j],P[j]);
       impacts.push({i,j,s:-rel,p:nrm(add(P[i],P[j]))});
     }
-  }
+  }}
 }
 function kick(k){ // impulso em k esferas, cada uma numa direção da superfície
   const idx=[...Array(S.n).keys()].sort(()=>Math.random()-.5).slice(0,Math.min(k,S.n));
@@ -448,7 +451,7 @@ function buildVoices(){
   const c=A.ctx;if(!c)return;
   A.voices.forEach(v=>{try{v.o1.stop();v.o2.stop();v.p.disconnect()}catch(e){}});
   A.voices=[];
-  for(let i=0;i<S.n;i++){
+  for(let i=0;i<Math.min(S.n,12);i++){
     const f=mtof(tone(i));
     const o1=c.createOscillator(),o2=c.createOscillator(),fl=c.createBiquadFilter(),g=c.createGain(),g2=c.createGain(),p=c.createStereoPanner();
     o1.type='triangle';o1.frequency.value=f;o2.type='sine';o2.frequency.value=f*2;g2.gain.value=.25;
@@ -510,20 +513,20 @@ function onda(x,y,s){if(S.ondas<=0||s<.04)return;if(ondas.length>=8)ondas.shift(
 let eS=0,cx=.5,cy=.5,auto0=0;
 function effects(dt){
   const porPar=new Map();
-  for(const im of impacts){const k=im.i*16+im.j,o=porPar.get(k);if(!o||im.s>o.s)porPar.set(k,im)}
+  for(const im of impacts){const k=im.i*128+im.j,o=porPar.get(k);if(!o||im.s>o.s)porPar.set(k,im)}
   impacts.length=0;
   let maxS=0,best=null;
   for(const im of porPar.values()){
     if(im.s<.08)continue;const q=proj(im.p),k=Math.min(1,im.s/4);
     flash[im.i]=Math.max(flash[im.i],k);flash[im.j]=Math.max(flash[im.j],k);
-    if(im.s>.3)onda(q.x,q.y,k*(q.z>0?.5:1));
+    if(im.s>.3)onda(q.x,q.y,k*(q.z>0?.5:1)*dens());
     if(im.s>maxS){maxS=im.s;best=im}
   }
   if(best&&maxS>.15){
     const v=Math.min(1,maxS/4),j=len(V[best.i])>len(V[best.j])?best.i:best.j,o=j===best.i?best.j:best.i;
     registraBatida();duckDelay();bell(tone(j),v,proj(P[j]).x/W*2-1,.9);
     if(v>.35)bell(tone(o)-12,v*.4,proj(P[o]).x/W*2-1,.4);
-    flashAll=Math.max(flashAll,v);
+    flashAll=Math.max(flashAll,v*dens());
     if(v>.45&&++batidas>=14)proximoAcorde();
   }
   for(let i=0;i<S.n;i++)flash[i]*=Math.pow(.002,dt);
@@ -561,9 +564,9 @@ const rgba=(c,a)=>`rgba(${c[0]},${c[1]},${c[2]},${a})`;
 const mixC=(c,t,k)=>[c[0]+(t[0]-c[0])*k|0,c[1]+(t[1]-c[1])*k|0,c[2]+(t[2]-c[2])*k|0];
 function orb(x,y,r,c,f,a){
   const g=sx,deep=mixC(c,[30,36,80],.6),rim=mixC(c,[210,225,255],.4);
-  const R=r*(1.45+f*.8),h=g.createRadialGradient(x,y,r*.9,x,y,R);
-  h.addColorStop(0,rgba(c,(.22+.22*f)*a));h.addColorStop(1,rgba(c,0));
-  g.fillStyle=h;g.beginPath();g.arc(x,y,R,0,7);g.fill();
+  if(S.n<=20){const R=r*(1.45+f*.8),h=g.createRadialGradient(x,y,r*.9,x,y,R);   // com muitas esferas o halo fica por conta do bloom
+    h.addColorStop(0,rgba(c,(.22+.22*f)*a));h.addColorStop(1,rgba(c,0));
+    g.fillStyle=h;g.beginPath();g.arc(x,y,R,0,7);g.fill()}
   const b=g.createRadialGradient(x-r*.22,y-r*.26,r*.04,x,y,r);
   b.addColorStop(0,`rgba(255,255,255,${a})`);b.addColorStop(.2,rgba(mixC(c,[255,255,255],.5+.15*f),.95*a));
   b.addColorStop(.52,rgba(c,(.7+.1*f)*a));b.addColorStop(.85,rgba(deep,.6*a));b.addColorStop(.965,rgba(rim,.95*a));b.addColorStop(1,rgba(rim,0));
@@ -581,7 +584,7 @@ function rastros(frente){
     for(let s=0;s<m-1;s+=6){
       const e=Math.min(m-1,s+6),mid=pts[(s+e)>>1];
       if((mid.z<=0)!==frente)continue;
-      const age=Math.pow((e+1)/m,1.4),a=(.12+.5*age)*(frente?1:.32);
+      const age=Math.pow((e+1)/m,1.4),a=(.12+.5*age)*(frente?1:.32)*(.3+.7*dens());
       sx.strokeStyle=rgba(c,a);sx.lineWidth=(.8+1.6*age)*mid.k;
       sx.beginPath();sx.moveTo(pts[s].x,pts[s].y);for(let k=s+1;k<=e;k++)sx.lineTo(pts[k].x,pts[k].y);sx.stroke();
     }
@@ -605,8 +608,8 @@ function drawScene(){
   PR=P.map(proj);TP=trails.map(t=>t.map(proj));
   const ordem=[...Array(n).keys()].sort((a,b)=>PR[b].z-PR[a].z);   // de trás para a frente
   const bola=i=>{
-    const q=PR[i],r=RB*SC*q.k,c=colorOf(i),f=flash[i],atras=q.z>0,a=atras?.45:1;
-    const ps=prevS[i]||q,dist=Math.hypot(q.x-ps.x,q.y-ps.y),steps=Math.min(8,1+Math.floor(dist/(r*.25)));
+    const dn=dens(),q=PR[i],r=RB*SC*q.k,c=colorOf(i),f=flash[i]*dn,atras=q.z>0,a=(atras?.45:1)*(.35+.65*dn);
+    const ps=prevS[i]||q,dist=Math.hypot(q.x-ps.x,q.y-ps.y),steps=Math.min(S.n>20?3:8,1+Math.floor(dist/(r*.25)));
     for(let k=1;k<=steps;k++){const t=k/steps;orb(ps.x+(q.x-ps.x)*t,ps.y+(q.y-ps.y)*t,r,c,f,(k===steps?1:.28/steps*k)*a)}
     prevS[i]={x:q.x,y:q.y};
   };
@@ -688,7 +691,7 @@ function draw(now){
   pass(G.feed,next,w,h);
   bind(prev.t,0,G.feed.u.P);bind(G.sTex,1,G.feed.u.S);
   gl.uniform2f(G.feed.u.R,w,h);gl.uniform2f(G.feed.u.C,cx,cy);
-  gl.uniform1f(G.feed.u.dec,S.trail<=0?0:Math.min(.97,.55+.38*S.trail+.04*eS));
+  gl.uniform1f(G.feed.u.dec,S.trail<=0?0:Math.min(.97,(.55+.38*S.trail+.04*eS)*(.85+.15*dens())));
   gl.uniform1f(G.feed.u.zm,1+(.0025+.006*eS+.01*lift)*S.giro);
   gl.uniform1f(G.feed.u.rt,clamp(rot,-30,30)*.0011*S.giro);
   gl.uniform1f(G.feed.u.hue,(.004+.02*eS)*S.deriva);
@@ -711,7 +714,7 @@ function draw(now){
   bind(next.t,0,G.fin.u.F);bind(B4[0].t,1,G.fin.u.B1);bind(B8[0].t,2,G.fin.u.B2);
   gl.uniform2f(G.fin.u.R,glc.width,glc.height);gl.uniform4fv(G.fin.u.Wv,wv);gl.uniform1i(G.fin.u.N,ondas.length);
   gl.uniform1f(G.fin.u.ab,(.0012+.007*eS+.012*flashAll)*S.aberr);
-  gl.uniform1f(G.fin.u.bl,S.bloom*(.8+.3*eS+.3*flashAll));
+  gl.uniform1f(G.fin.u.bl,S.bloom*(.8+.3*eS+.3*flashAll)*(.45+.55*dens()));
   gl.uniform1f(G.fin.u.fl,flashAll);gl.uniform1f(G.fin.u.tm,(now*.001)%100);gl.uniform1f(G.fin.u.gr,.035);
   const tc=S.color==='branca'?[1,.9,.78]:hsl(hueOff*360*S.deriva+200,80,70).map(x=>x/255);
   gl.uniform3f(G.fin.u.tint,tc[0],tc[1],tc[2]);

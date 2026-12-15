@@ -145,3 +145,13 @@ Ficam em `touchdesigner/<obra>/`: os scripts e um README com instruções e com 
 
 As versões anteriores (mapas 2D, versões para iPad e cópias dos artefatos do Claude) estão na branch `backup-2026-11`.
 - `touchdesigner/feedback-estudos` — três estudos de feedback (Fractal de Vídeo, Derretimento, Bordas em Profundidade). Cada script monta a rede inteira num Base COMP em /project1 quando rodado no Textport; instruções e síntese da pesquisa no LEIA-ME. O .toe fica no Desktop, em `Obras audiovisuais/Feedback_Estudos_TD`.
+
+## Gaussian Splat — Cômodo 3D (15/12/2026)
+
+Pedido do Estevão a partir de um reel (app Teleport / modelo Atlas da World Labs). Botão **Cômodo 3D** em `gaussian-splat/`:
+- **Captura guiada**: câmera de trás + giroscópio (`deviceorientation`, com pedido de permissão no iOS). Círculos-alvo em 16 direções (8 no horizonte, 4 a +45°, 4 a −45°) ou 26 (12+6+6, teto e chão); a foto sai sozinha quando o centro fica a menos de 5° do alvo e o celular para por ~0,45 s. Sem giroscópio, disparo manual na ordem. Guarda a pose real (direita/cima/frente) de cada foto, girada para a primeira foto olhar para −z.
+- **Importar fotos**: fotos já tiradas, em ordem de nome, recebem as direções do padrão (16, 26, ou um anel no horizonte).
+- **Montagem**: profundidade por IA (Depth Anything V2, a mesma do modo câmera) em cada foto, normalizada junto para todas; distância = escala/(0,28+1,9·prof). Cada direção do espaço fica só com a foto mais de frente para ela (sem sobreposição) e bordas de profundidade são descartadas (sem fiapos). Sem IA, distância fixa.
+- **Ver**: primeira pessoa no centro; arrastar olha, roda/pinça/WASD anda (até 1,6× a escala do centro), setas giram, "Olhar com o celular" usa o giroscópio.
+- **Cômodos e portas**: tudo fica no aparelho (IndexedDB `gsplat-comodos`, fotos em JPEG + profundidade em 8 bits). "Porta aqui" põe, no ponto do centro da tela, um botão que leva a outro cômodo.
+- Limitação: a pose só tem rotação (não há translação entre fotos), então o resultado é melhor girando o corpo sem sair do lugar; não é um treino de 3DGS de verdade.

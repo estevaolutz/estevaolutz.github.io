@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Gaussian Splat</title>
 <!-- og:inicio — gerado por tools/metadados.py, não editar à mão -->
-<meta name="description" content="A câmera ao vivo, uma foto ou um vídeo pintados com dezenas de milhares de gaussianas 3D, como num render de 3DGS: pinceladas que seguem os contornos, volume pela profundidade estimada por IA no próprio aparelho (ou relevo pelo brilho), e a imagem que se desfaz em borrão e se resolve em detalhe">
+<meta name="description" content="A câmera ao vivo, uma foto ou um vídeo pintados com dezenas de milhares de gaussianas 3D, como num render de 3DGS: pinceladas que seguem os contornos, volume pela profundidade estimada por IA no próprio aparelho (ou relevo pelo brilho), e a imagem que se desfaz em borrão e se resolve em detalhe; e o Cômodo 3D: captura guiada pelo giroscópio (16 ou 26 fotos em volta), cada foto vira gaussianas no espaço e os cômodos se ligam por portas">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Estevão Lutz">
 <meta property="og:locale" content="pt_BR">
 <meta property="og:title" content="Gaussian Splat · Estevão Lutz">
-<meta property="og:description" content="A câmera ao vivo, uma foto ou um vídeo pintados com dezenas de milhares de gaussianas 3D, como num render de 3DGS: pinceladas que seguem os contornos, volume pela profundidade estimada por IA no próprio aparelho (ou relevo pelo brilho), e a imagem que se desfaz em borrão e se resolve em detalhe">
+<meta property="og:description" content="A câmera ao vivo, uma foto ou um vídeo pintados com dezenas de milhares de gaussianas 3D, como num render de 3DGS: pinceladas que seguem os contornos, volume pela profundidade estimada por IA no próprio aparelho (ou relevo pelo brilho), e a imagem que se desfaz em borrão e se resolve em detalhe; e o Cômodo 3D: captura guiada pelo giroscópio (16 ou 26 fotos em volta), cada foto vira gaussianas no espaço e os cômodos se ligam por portas">
 <meta property="og:url" content="https://estevaolutz.github.io/gaussian-splat/">
 <meta property="og:image" content="https://estevaolutz.github.io/miniaturas/og/gaussian-splat.jpg">
 <meta property="og:image:width" content="1200">
@@ -57,8 +57,35 @@ input[type=range]{width:100px;accent-color:#fff}
 .msg{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;max-width:min(86vw,460px);color:var(--ink);font-size:15px;pointer-events:none;text-shadow:0 1px 8px #000}
 .msg button{pointer-events:auto;margin-top:12px}
 @media(max-width:600px){.sep{display:none}input[type=range]{width:84px}button{padding:0 10px}}
+select,input[type=text]{font:inherit;font-size:14px;color:var(--ink);background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;min-height:40px;padding:0 8px}
+select option{background:#111}
+.porta{position:fixed;transform:translate(-50%,-50%);z-index:3;border-radius:999px;background:rgba(255,95,168,.22);border-color:var(--acc);box-shadow:0 0 18px rgba(255,95,168,.55)}
+/* captura guiada */
+#cap{position:fixed;inset:0;z-index:20;background:#000}
+#cap video,#cap canvas{position:absolute;inset:0;width:100%;height:100%}
+#cap video{object-fit:cover}
+#cap .ct{position:absolute;top:0;left:0;right:0;padding:max(14px,env(safe-area-inset-top)) 18px 10px;text-align:center;text-shadow:0 1px 8px #000;background:linear-gradient(#000a,#0000)}
+#cap .ct b{font-size:17px;font-weight:600}
+#cap .ct p{margin:4px auto 0;color:var(--dim);font-size:13px;max-width:520px}
+#cap .cb{position:absolute;bottom:0;left:0;right:0;padding:12px 12px max(14px,env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center;flex-wrap:wrap;background:linear-gradient(#0000,#000a)}
+#disparar{min-width:120px;background:#fff;color:#000;border-color:#fff;font-weight:600}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
 </style>
+<div id="cap" hidden>
+  <video id="capv" muted playsinline></video>
+  <canvas id="capc"></canvas>
+  <div id="flash"></div>
+  <div class="ct"><b id="capt">Captura guiada</b><p id="capd">Fique no centro do cômodo, segure o celular em pé e gire o corpo sem sair do lugar. Mire o círculo: a foto sai sozinha quando o centro encosta nele.</p></div>
+  <div class="cb">
+    <button id="capsair">Cancelar</button>
+    <select id="padrao" aria-label="Número de fotos"><option value="16">16 fotos</option><option value="26">26 fotos (com teto e chão)</option></select>
+    <button id="disparar">Disparar</button>
+    <button id="desfazer">Desfazer</button>
+    <button id="pronto">Pronto</button>
+  </div>
+</div>
 <canvas id="c"></canvas>
+<div id="portas"></div>
 <div class="hud top"><h1>Gaussian Splat</h1><p id="info">câmera, foto ou vídeo pintados com gaussianas · arraste para girar</p></div>
 <div class="drop" id="drop" hidden>Solte a foto ou o vídeo</div>
 <div class="msg" id="msg" hidden><div id="msgt"></div><button id="msgb" hidden>Permitir câmera</button></div>
@@ -68,9 +95,23 @@ input[type=range]{width:100px;accent-color:#fff}
       <button data-s="camera" aria-pressed="true">Câmera</button>
       <button data-s="foto" aria-pressed="false">Foto</button>
       <button data-s="video" aria-pressed="false">Vídeo</button>
+      <button data-s="comodo" aria-pressed="false" title="Ambiente 3D por captura guiada: fotos em volta, profundidade por IA, cômodos ligados por portas">Cômodo 3D</button>
       <input type="file" id="ffoto" accept="image/*" hidden><input type="file" id="fvideo" accept="video/*" hidden>
+      <input type="file" id="ffotos" accept="image/*" multiple hidden>
     </div>
     <span class="sep"></span>
+    <div class="grp" id="ctx-comodo" hidden>
+      <button id="capturar" title="Captura guiada: mire os círculos e o celular fotografa sozinho">◎ Captura guiada</button>
+      <button id="importar" title="Fotos tiradas na ordem da captura guiada (horizonte para a direita, depois para cima, depois para baixo)">Importar fotos</button>
+      <select id="comodos" aria-label="Cômodo"></select>
+      <input id="nome" type="text" aria-label="Nome do cômodo" placeholder="nome" size="10">
+      <button id="porta" title="Põe uma porta para outro cômodo no ponto que está no centro da tela">Porta aqui</button>
+      <button id="giro" aria-pressed="false" title="Olhar em volta mexendo o celular">Olhar com o celular</button>
+      <button id="apagar">Apagar</button>
+      <label>Campo de visão <input id="fov" type="range" min="45" max="100" step="1" value="66"> <span id="fovv"></span></label>
+      <label>Escala <input id="esc" type="range" min="0.4" max="3" step="0.01" value="1"></label>
+    </div>
+    <div class="grp" id="escolha" hidden></div>
     <div class="grp" id="ctx-camera">
       <button id="freeze" aria-pressed="false">Congelar</button>
       <button id="flip" title="Câmera da frente / de trás">⟲ Trocar</button>
@@ -78,9 +119,9 @@ input[type=range]{width:100px;accent-color:#fff}
         <button data-p="ia" aria-pressed="true" title="Profundidade estimada por IA (Depth Anything V2), roda no aparelho">Profundidade IA</button>
         <button data-p="brilho" aria-pressed="false" title="Relevo pelo brilho: o claro vem para a frente">Brilho</button>
       </span>
-      <label>Relevo <input id="relief" type="range" min="0" max="1.5" step="0.01" value="0.55"></label>
+      <label id="lrelief">Relevo <input id="relief" type="range" min="0" max="1.5" step="0.01" value="0.55"></label>
       <label>Detalhe <input id="detail" type="range" min="0" max="1" step="0.01" value="0.5"> <span id="dval"></span></label>
-      <label>Traço <input id="stroke" type="range" min="0" max="2" step="0.01" value="1"></label>
+      <label id="lstroke">Traço <input id="stroke" type="range" min="0" max="2" step="0.01" value="1"></label>
     </div>
     <span class="sep"></span>
     <div class="grp">
@@ -231,14 +272,15 @@ function camFrame(){
   return true}
 $('msgb').onclick=startCam;
 function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}vid.srcObject=null}
-function marcar(){for(const b of $('srcs').querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.s===source);$('flip').hidden=source!=='camera'}
+function marcar(){for(const b of $('srcs').querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.s===source);$('flip').hidden=source!=='camera';
+  const cm=source==='comodo';$('ctx-comodo').hidden=!cm;for(const id of['freeze','lrelief','lstroke'])$(id).hidden=cm;if(!cm){$('escolha').hidden=true;$('portas').textContent=''}}
 function abrir(f){if(!f)return;const ehVideo=/^video\//.test(f.type)||/\.(mp4|mov|webm|m4v)$/i.test(f.name);
   if(objURL)URL.revokeObjectURL(objURL);objURL=URL.createObjectURL(f);stopCam();say('');train=1;
   if(ehVideo){source='video';src=vid;vid.muted=false;vid.loop=true;vid.src=objURL;vid.play().catch(()=>{vid.muted=true;vid.play().catch(()=>{})})}
   else{source='foto';img.onload=()=>{src=img};img.onerror=()=>say('Não consegui abrir essa imagem.');img.src=objURL}
   marcar();$('info').dataset.nome=f.name;novaFonte();mostrarProf()}
 $('srcs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const s2=b.dataset.s;
-  if(s2==='camera'){train=1;novaFonte();startCam();mostrarProf()}else $(s2==='foto'?'ffoto':'fvideo').click()});
+  if(s2==='camera'){train=1;novaFonte();startCam();mostrarProf()}else if(s2==='comodo')entrarComodo();else $(s2==='foto'?'ffoto':'fvideo').click()});
 for(const id of['ffoto','fvideo'])$(id).onchange=e=>{abrir(e.target.files[0]);e.target.value=''};
 addEventListener('dragover',e=>{e.preventDefault();$('drop').hidden=false});
 addEventListener('dragleave',e=>{if(!e.relatedTarget)$('drop').hidden=true});
@@ -257,6 +299,7 @@ const DEP={modo:modo0,estado:'parado',model:null,T:null,device:'',fp16in:false,b
 const dc=document.createElement('canvas'),dx=dc.getContext('2d',{willReadFrequently:true});
 function mostrarProf(){
   for(const b of $('prof').querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.p===DEP.modo);
+  if(source==='comodo'){$('info').textContent=infoComodo();return}
   const base=source==='camera'?'câmera ao vivo':($('info').dataset.nome||source);
   let t=base;
   if(DEP.modo==='ia'){
@@ -283,7 +326,7 @@ async function carregarIA(){
   }catch(e){console.error(e);DEP.estado='erro'}
   mostrarProf()}
 async function inferir(){
-  if(DEP.modo!=='ia'||DEP.estado!=='pronto'||DEP.busy||frozen)return;
+  if(source==='comodo'||DEP.modo!=='ia'||DEP.estado!=='pronto'||DEP.busy||frozen)return;
   const[vw,vh]=dims();if(!vw)return;
   if(source==='foto'){if(src!==img||DEP.feito===img.src)return}
   else if(source==='video'&&vid.paused&&DEP.map)return;
@@ -317,7 +360,238 @@ const novaFonte=()=>{DEP.map=null;DEP.feito=null};
 $('prof').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;DEP.modo=b.dataset.p;
   try{localStorage.setItem('gsplat-prof',DEP.modo)}catch(_){}
   if(DEP.modo==='ia'){if(DEP.estado==='erro')DEP.estado='parado';carregarIA()}
-  train=1;mostrarProf()});
+  train=1;mostrarProf();if(source==='comodo'&&atual)montar(atual)});
+
+/* ================= CÔMODO 3D — CAPTURA GUIADA =================
+   Fica-se no centro do cômodo e gira-se o celular: o giroscópio diz para onde cada foto aponta e
+   a tela mostra círculos-alvo (16 ou 26 direções). Quando o centro da tela encosta num alvo e o
+   celular fica parado, a foto sai sozinha. Depois cada foto ganha profundidade pela mesma IA
+   (Depth Anything V2) e vira gaussianas espalhadas em volta de quem olha; cada direção do espaço
+   fica com a foto que olhava mais de frente para ela, então as fotos não se sobrepõem.
+   Cômodos ficam guardados no aparelho (IndexedDB) e se ligam por portas.
+   Sem giroscópio (computador): disparo manual, uma foto por alvo, na ordem. */
+const D=Math.PI/180,sleep=ms=>new Promise(r=>setTimeout(r,ms)),dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+/* direções da captura: horizonte para a direita, depois para cima, depois para baixo */
+function padrao(n){const L=[],anel=(k,p,o)=>{for(let i=0;i<k;i++)L.push([o+i*360/k,p])};
+  if(n===26){anel(12,0,0);anel(6,45,0);anel(6,-45,0);L.push([0,90],[0,-90])}
+  else if(n===16){anel(8,0,0);anel(4,45,22.5);anel(4,-45,22.5)}
+  else anel(n,0,0);
+  return L.map(([y,p])=>{const yr=y*D,pr=p*D;return{y,p,d:[Math.cos(pr)*Math.sin(yr),Math.sin(pr),-Math.cos(pr)*Math.cos(yr)]}})}
+/* base (direita, cima, frente) de uma foto apontada para um alvo, sem rolagem */
+function baseAlvo(a){const yr=a.y*D,r=[Math.cos(yr),0,Math.sin(yr)],f=a.d;return{r,u:nrm(crs(r,f)),f}}
+
+/* --- banco no aparelho --- */
+const DB=(()=>{let p;const abrirDB=()=>p||(p=new Promise((ok,err)=>{const q=indexedDB.open('gsplat-comodos',1);
+    q.onupgradeneeded=()=>q.result.createObjectStore('comodos',{keyPath:'id'});q.onsuccess=()=>ok(q.result);q.onerror=()=>err(q.error)}));
+  const tx=async(m,fn)=>{const db=await abrirDB();return new Promise((ok,err)=>{const t=db.transaction('comodos',m),q=fn(t.objectStore('comodos'));
+    t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>err(t.error)})};
+  return{todos:()=>tx('readonly',s=>s.getAll()),por:o=>tx('readwrite',s=>s.put(o)),tirar:id=>tx('readwrite',s=>s.delete(id))}})();
+let comodos=[],atual=null,rs=null;const bmps=new Map();
+const guardar=c=>DB.por(c).catch(e=>console.error('não salvou o cômodo',e));
+async function lerComodos(){try{comodos=(await DB.todos())||[]}catch(e){console.error(e);comodos=[]}comodos.sort((a,b)=>a.id-b.id);listar()}
+function listar(){const s=$('comodos');s.textContent='';
+  for(const c of comodos){const o=document.createElement('option');o.value=c.id;o.textContent=c.nome;s.appendChild(o)}
+  if(atual)s.value=atual.id;s.hidden=!comodos.length;$('nome').hidden=$('porta').hidden=$('apagar').hidden=!atual;$('nome').value=atual?atual.nome:''}
+function infoComodo(){if(!atual)return'Cômodo 3D · toque em Captura guiada (no celular) ou Importar fotos';
+  return atual.nome+' · '+atual.shots.length+' fotos'+(rs?' · '+(rs.n>=1e3?Math.round(rs.n/1e3)+' mil':rs.n)+' gaussianas':'')+
+    (DEP.modo==='ia'?(DEP.estado==='carregando'?' · baixando a IA '+DEP.pct+'%':DEP.estado==='erro'?' · sem IA, distância fixa':''):' · sem profundidade')+
+    ' · arraste para olhar, roda/pinça ou WASD para andar'}
+
+/* --- olhar em primeira pessoa --- */
+const fp={x:0,y:0,z:0,th:0,ph:0};let giro=false,giroOff=0;
+const frente=()=>[Math.cos(fp.ph)*Math.sin(fp.th),Math.sin(fp.ph),-Math.cos(fp.ph)*Math.cos(fp.th)];
+function andar(fw,lado){const s=+$('esc').value,c=Math.cos(fp.th),sn=Math.sin(fp.th);
+  fp.x+=(sn*fw+c*lado)*s;fp.z+=(-c*fw+sn*lado)*s;const r=Math.hypot(fp.x,fp.z),lim=1.6*s;if(r>lim){fp.x*=lim/r;fp.z*=lim/r}}
+
+/* --- giroscópio --- */
+let ori=null;
+addEventListener('deviceorientation',e=>{if(e.alpha!=null)ori=[e.alpha,e.beta||0,e.gamma||0]});
+function poseDev(){if(!ori)return null;
+  const x=ori[1]*D,y=ori[2]*D,z=ori[0]*D,cX=Math.cos(x),cY=Math.cos(y),cZ=Math.cos(z),sX=Math.sin(x),sY=Math.sin(y),sZ=Math.sin(z);
+  const R=[cZ*cY-sZ*sX*sY,-cX*sZ,cY*sZ*sX+cZ*sY, cY*sZ+cZ*sX*sY,cZ*cX,sZ*sY-cZ*cY*sX, -cX*sY,sX,cX*cY];
+  const a=((screen.orientation&&screen.orientation.angle)||window.orientation||0)*D,ca=Math.cos(a),sa=Math.sin(a);
+  const W=v=>{const X=R[0]*v[0]+R[1]*v[1]+R[2]*v[2],Y=R[3]*v[0]+R[4]*v[1]+R[5]*v[2],Z=R[6]*v[0]+R[7]*v[1]+R[8]*v[2];return[X,Z,-Y]};
+  return{r:W([ca,-sa,0]),u:W([sa,ca,0]),f:W([0,0,-1])}}
+async function pedirGiro(){try{if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission)await DeviceOrientationEvent.requestPermission()}catch(_){}}
+
+/* --- captura --- */
+const CAP={on:false,stream:null,alvos:[],fotos:[],feitos:new Set(),manual:false,yaw0:null,prevF:null,hold:0,t0:0,busy:false};
+const capv=$('capv'),capc=$('capc'),capx=capc.getContext('2d');
+function girarPose(p){const y=CAP.yaw0,c=Math.cos(y),s=Math.sin(y),n=v=>[c*v[0]+s*v[2],v[1],-s*v[0]+c*v[2]];return{r:n(p.r),u:n(p.u),f:n(p.f)}}
+function poseCap(){const p=poseDev();if(!p)return null;if(CAP.yaw0==null)CAP.yaw0=Math.atan2(p.f[0],-p.f[2]);return girarPose(p)}
+async function abrirCaptura(){
+  await pedirGiro();
+  stopCam();CAP.on=true;CAP.fotos=[];CAP.feitos=new Set();CAP.yaw0=null;CAP.prevF=null;CAP.hold=0;CAP.manual=false;CAP.t0=performance.now();ori=null;
+  CAP.alvos=padrao(+$('padrao').value);$('padrao').disabled=false;
+  $('cap').hidden=false;capInfo();
+  try{CAP.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}},audio:false});
+    capv.srcObject=CAP.stream;await capv.play()}
+  catch(e){$('capt').textContent='Não consegui abrir a câmera';$('capd').textContent='Libere a câmera para este site ou use Importar fotos.'}
+  requestAnimationFrame(desenharCap)}
+function fecharCaptura(){CAP.on=false;$('cap').hidden=true;if(CAP.stream){CAP.stream.getTracks().forEach(t=>t.stop());CAP.stream=null}capv.srcObject=null}
+function proximo(){for(let i=0;i<CAP.alvos.length;i++)if(!CAP.feitos.has(i))return i;return-1}
+function descreve(a){const v=a.p>60?'teto':a.p<-60?'chão':a.p>0?'para cima':a.p<0?'para baixo':'na altura dos olhos';
+  return a.p>60||a.p<-60?v:v+', '+Math.round(a.y)+'° à direita da primeira'}
+function capInfo(){const n=CAP.feitos.size,N=CAP.alvos.length;
+  $('capt').textContent=n>=N?'Todas as fotos feitas':'Foto '+(n+1)+' de '+N;
+  if(CAP.manual){const i=proximo();$('capd').textContent=i<0?'Toque em Pronto para montar o cômodo.':'Sem giroscópio: aponte '+descreve(CAP.alvos[i])+' e toque em Disparar.'}
+  $('desfazer').disabled=!n;$('pronto').disabled=n<2;$('padrao').disabled=n>0}
+$('padrao').onchange=()=>{if(!CAP.fotos.length){CAP.alvos=padrao(+$('padrao').value);capInfo()}};
+async function fotografar(i,pose){
+  if(CAP.busy||!capv.videoWidth)return;CAP.busy=true;
+  const w=capv.videoWidth,h=capv.videoHeight,c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(capv,0,0,w,h);
+  $('flash').style.opacity=.7;setTimeout(()=>$('flash').style.opacity=0,90);try{navigator.vibrate&&navigator.vibrate(25)}catch(_){}
+  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.9));
+  if(blob){CAP.fotos.push({blob,w,h,r:pose.r,u:pose.u,f:pose.f,alvo:i});CAP.feitos.add(i)}
+  CAP.busy=false;CAP.hold=0;capInfo();
+  if(CAP.feitos.size>=CAP.alvos.length)setTimeout(()=>{if(CAP.on)concluir()},500)}
+$('disparar').onclick=()=>{let i=proximo(),pose;
+  if(!CAP.manual&&ori){pose=poseCap();let best=-2;CAP.alvos.forEach((a,k)=>{if(CAP.feitos.has(k))return;const d=dot3(a.d,pose.f);if(d>best){best=d;i=k}})}
+  if(i<0)return;fotografar(i,pose||baseAlvo(CAP.alvos[i]))};
+$('desfazer').onclick=()=>{const f=CAP.fotos.pop();if(f)CAP.feitos.delete(f.alvo);capInfo()};
+$('capsair').onclick=()=>{fecharCaptura();entrarComodo()};
+$('pronto').onclick=()=>concluir();
+async function concluir(){if(CAP.fotos.length<2)return;const fotos=CAP.fotos.slice();fecharCaptura();
+  await novoComodo(fotos.map(f=>({blob:f.blob,w:f.w,h:f.h,r:f.r,u:f.u,f:f.f})))}
+function desenharCap(now){if(!CAP.on)return;
+  const W=innerWidth,H=innerHeight,r=Math.min(devicePixelRatio||1,2);
+  if(capc.width!==Math.round(W*r)){capc.width=Math.round(W*r);capc.height=Math.round(H*r)}
+  capx.setTransform(r,0,0,r,0,0);capx.clearRect(0,0,W,H);
+  if(!CAP.manual&&!ori&&now-CAP.t0>1500){CAP.manual=true;capInfo()}
+  const pose=CAP.manual?null:poseCap();
+  const cx=W/2,cy=H/2,vw=capv.videoWidth||16,vh=capv.videoHeight||9;
+  const fpx=(Math.max(vw,vh)/2)/Math.tan(+$('fov').value*D/2)*Math.max(W/vw,H/vh);
+  capx.lineWidth=2.5;capx.strokeStyle='rgba(255,255,255,.9)';capx.beginPath();capx.arc(cx,cy,16,0,TAU);capx.stroke();
+  if(pose){
+    const dt=CAP.prevF?Math.acos(Math.min(1,dot3(pose.f,CAP.prevF)))/D:9;CAP.prevF=pose.f;
+    let alvo=-1,best=-2;
+    CAP.alvos.forEach((a,k)=>{const xc=dot3(a.d,pose.r),yc=dot3(a.d,pose.u),zc=dot3(a.d,pose.f),feito=CAP.feitos.has(k);
+      if(!feito&&zc>best){best=zc;alvo=k}
+      if(zc<.15)return;const sx=cx+fpx*xc/zc,sy=cy-fpx*yc/zc;if(sx<-40||sx>W+40||sy<-40||sy>H+40)return;
+      capx.beginPath();
+      if(feito){capx.fillStyle='rgba(80,230,120,.85)';capx.arc(sx,sy,9,0,TAU);capx.fill()}
+      else{capx.strokeStyle='rgba(80,230,120,.95)';capx.lineWidth=3;capx.arc(sx,sy,26,0,TAU);capx.stroke()}});
+    if(alvo>=0){const a=CAP.alvos[alvo],err=Math.acos(Math.min(1,best))/D;
+      const xc=dot3(a.d,pose.r),yc=dot3(a.d,pose.u),zc=best;
+      if(zc<.5||Math.abs(fpx*xc/zc)>W/2||Math.abs(fpx*yc/zc)>H/2){ // fora da tela: seta para o alvo
+        const ang=Math.atan2(-yc,xc),R2=Math.min(W,H)*.32,ax=cx+Math.cos(ang)*R2,ay=cy+Math.sin(ang)*R2;
+        capx.save();capx.translate(ax,ay);capx.rotate(ang);capx.fillStyle='rgba(80,230,120,.95)';capx.beginPath();capx.moveTo(22,0);capx.lineTo(-10,-14);capx.lineTo(-10,14);capx.fill();capx.restore()}
+      if(err<5&&dt<.8&&!CAP.busy){CAP.hold+=1/60;if(CAP.hold>.45)fotografar(alvo,pose)}else CAP.hold=0;
+      if(CAP.hold>0){capx.strokeStyle='#50e678';capx.lineWidth=5;capx.beginPath();capx.arc(cx,cy,24,-Math.PI/2,-Math.PI/2+TAU*Math.min(1,CAP.hold/.45));capx.stroke()}}
+  }
+  requestAnimationFrame(desenharCap)}
+addEventListener('keydown',e=>{if(CAP.on&&e.key==='Escape')$('capsair').click()});
+
+/* --- importar fotos já tiradas (na ordem da captura) --- */
+$('importar').onclick=()=>$('ffotos').click();
+$('ffotos').onchange=async e=>{const fs=[...e.target.files].sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));e.target.value='';
+  if(fs.length<2){say('Escolha pelo menos 2 fotos.');setTimeout(()=>say(''),2500);return}
+  const al=padrao(fs.length),shots=[];
+  for(let i=0;i<fs.length;i++){try{const b=await createImageBitmap(fs[i]);const bs=baseAlvo(al[i]);
+    shots.push({blob:fs[i],w:b.width,h:b.height,r:bs.r,u:bs.u,f:bs.f});bmps.set(fs[i],b)}catch(_){}}
+  if(shots.length>=2)novoComodo(shots)};
+
+/* --- montar: profundidade por IA e gaussianas --- */
+async function novoComodo(shots){
+  const c={id:Date.now(),nome:'Cômodo '+(comodos.length+1),fov:+$('fov').value,shots,portas:[]};
+  comodos.push(c);atual=c;source='comodo';marcar();listar();await guardar(c);await montar(c)}
+async function iaPronta(){if(DEP.estado==='parado')carregarIA();while(DEP.estado==='carregando'){mostrarProf();await sleep(250)}return DEP.estado==='pronto'}
+async function rodarIA(bmp){
+  while(DEP.busy)await sleep(30);DEP.busy=true;
+  try{const gpu=DEP.device==='webgpu',base=gpu?392:266,asp=bmp.width/bmp.height;let w,h;
+    if(asp>=1){h=base;w=Math.max(14,Math.round(base*asp/14)*14)}else{w=base;h=Math.max(14,Math.round(base/asp/14)*14)}
+    dc.width=w;dc.height=h;dx.drawImage(bmp,0,0,w,h);const px=dx.getImageData(0,0,w,h).data;
+    const N=w*h,f=new Float32Array(3*N),M=[.485,.456,.406],S=[.229,.224,.225];
+    for(let i=0,j=0;i<N;i++,j+=4){f[i]=(px[j]/255-M[0])/S[0];f[N+i]=(px[j+1]/255-M[1])/S[1];f[2*N+i]=(px[j+2]/255-M[2])/S[2]}
+    const ent=fp16=>{if(!fp16)return new DEP.T.Tensor('float32',f,[1,3,h,w]);const u=new Uint16Array(f.length);for(let i=0;i<f.length;i++)u[i]=f2h(f[i]);return new DEP.T.Tensor('float16',u,[1,3,h,w])};
+    let out;try{out=await DEP.model({pixel_values:ent(DEP.fp16in)})}catch(e){if(DEP.dtype!=='fp16'||DEP.fp16in)throw e;DEP.fp16in=true;out=await DEP.model({pixel_values:ent(true)})}
+    let t=out.predicted_depth;if(t.type!=='float32')t=t.to('float32');const dd=t.dims;
+    return{d:Float32Array.from(t.data),w:dd[dd.length-1],h:dd[dd.length-2]}}
+  finally{DEP.busy=false}}
+const bmpDe=async s=>{let b=bmps.get(s.blob);if(!b){b=await createImageBitmap(s.blob);bmps.set(s.blob,b)}return b};
+let geracao=0;
+async function montar(c){const g=++geracao;
+  if(c.fov&&+$('fov').value!==c.fov){$('fov').value=c.fov;mostrarFov()}
+  if(DEP.modo==='ia'&&c.shots.some(s=>!s.dep)){
+    say('Montando '+c.nome+'…');
+    if(await iaPronta()){
+      const raws=[];
+      for(let i=0;i<c.shots.length;i++){if(g!==geracao)return;say('Profundidade por IA: foto '+(i+1)+' de '+c.shots.length+'…');
+        raws.push(await rodarIA(await bmpDe(c.shots[i])))}
+      /* normalização única para todas as fotos (percentis 2% e 98%), para as distâncias baterem entre elas */
+      const am=[];for(const r of raws){const p=Math.max(1,(r.d.length/3000)|0);for(let i=0;i<r.d.length;i+=p)am.push(r.d[i])}
+      am.sort((a,b)=>a-b);const lo=am[(am.length*.02)|0],hi=am[(am.length*.98)|0],sc=255/((hi-lo)||1);
+      c.shots.forEach((s,i)=>{const r=raws[i],u=new Uint8Array(r.d.length);for(let k=0;k<u.length;k++){const v=(r.d[k]-lo)*sc;u[k]=v<0?0:v>255?255:v}s.dep=u;s.dw=r.w;s.dh=r.h});
+      await guardar(c)}}
+  if(g!==geracao)return;say('');await gerar(c,g)}
+async function gerar(c,g){
+  const S=c.shots,NS=S.length,fovL=+$('fov').value*D,esc=+$('esc').value,ia=DEP.modo==='ia';
+  const por=pontos()*1.8/NS,F=S.map(s=>s.f);
+  const grades=[];let max=0;for(const s of S){const a=s.w/s.h,gh=Math.max(8,Math.round(Math.sqrt(por/a))),gw=Math.max(8,Math.round(gh*a));grades.push([gw,gh]);max+=gw*gh}
+  const data=bufFor(max),pos=new Float32Array(max*3);let n=0;
+  const tc=document.createElement('canvas'),tx=tc.getContext('2d',{willReadFrequently:true});
+  for(let i=0;i<NS;i++){const s=S[i],[gw,gh]=grades[i],b=await bmpDe(s);if(g!==geracao)return;
+    tc.width=gw;tc.height=gh;tx.drawImage(b,0,0,gw,gh);const px=tx.getImageData(0,0,gw,gh).data;
+    const tL=Math.tan(fovL/2),tX=s.w>=s.h?tL:tL*s.w/s.h,tY=s.h>=s.w?tL:tL*s.h/s.w,pa=2*tX/gw;
+    const dm=ia&&s.dep?s.dep:null,dw=s.dw,dh=s.dh;
+    const prof=(x,y)=>dm[Math.min(dh-1,((y+.5)*dh/gh)|0)*dw+Math.min(dw-1,((x+.5)*dw/gw)|0)]/255;
+    for(let y=0;y<gh;y++)for(let x=0;x<gw;x++){
+      const u=((x+.5)/gw*2-1)*tX,v=-((y+.5)/gh*2-1)*tY;
+      const d=nrm([s.f[0]+u*s.r[0]+v*s.u[0],s.f[1]+u*s.r[1]+v*s.u[1],s.f[2]+u*s.r[2]+v*s.u[2]]);
+      /* cada direção fica com a foto mais de frente para ela */
+      const meu=dot3(d,F[i]);let ok=true;for(let j=0;j<NS;j++)if(j!==i&&dot3(d,F[j])>meu+.004){ok=false;break}
+      if(!ok)continue;
+      const p=(y*gw+x)*4;let dist;
+      if(dm){const m=prof(x,y);
+        if(x<gw-1&&Math.abs(m-prof(x+1,y))>.09||y<gh-1&&Math.abs(m-prof(x,y+1))>.09)continue; // borda de profundidade: sem fiapos
+        dist=esc/(.28+1.9*m)}
+      else dist=esc*2.2*(1-((.299*px[p]+.587*px[p+1]+.114*px[p+2])/255-.5)*.25);
+      const sg=dist*pa*.7*Math.sqrt(1+u*u+v*v),o=n*16;
+      data[o]=d[0]*dist;data[o+1]=d[1]*dist;data[o+2]=d[2]*dist;data[o+3]=.95;
+      data[o+4]=px[p]/255;data[o+5]=px[p+1]/255;data[o+6]=px[p+2]/255;
+      putCov(data,o,[s.r,s.u,d],[sg,sg,sg*.35]);
+      pos[n*3]=data[o];pos[n*3+1]=data[o+1];pos[n*3+2]=data[o+2];n++}
+    if(i%2)await sleep(0)}
+  if(g!==geracao)return;
+  if(rs)gl.deleteTexture(rs.tex);
+  rs={n,tex:makeTex(data,n),pos,order:new Uint32Array(n),de:c.id};train=1;mostrarProf()}
+let regen=0;const remontar=()=>{clearTimeout(regen);regen=setTimeout(()=>{if(source==='comodo'&&atual)gerar(atual,++geracao)},250)};
+const mostrarFov=()=>$('fovv').textContent=$('fov').value+'°';mostrarFov();
+$('fov').oninput=()=>{mostrarFov();if(atual){atual.fov=+$('fov').value;guardar(atual)}remontar()};
+$('esc').oninput=remontar;$('detail').addEventListener('input',remontar);
+
+/* --- cômodos e portas --- */
+async function entrarComodo(){source='comodo';stopCam();novaFonte();marcar();say('');
+  if(!comodos.length)await lerComodos();
+  if(!atual&&comodos.length)atual=comodos[comodos.length-1];listar();mostrarProf();
+  if(atual){if(!rs||rs.de!==atual.id)abrirComodo(atual)}else{rs=null;say('Nenhum cômodo ainda. No celular, toque em ◎ Captura guiada; no computador, em Importar fotos.')}}
+async function abrirComodo(c){atual=c;fp.x=fp.y=fp.z=0;fp.th=0;fp.ph=0;listar();mostrarProf();await montar(c)}
+$('comodos').onchange=e=>{const c=comodos.find(x=>x.id===+e.target.value);if(c)abrirComodo(c)};
+$('nome').onchange=e=>{if(!atual)return;atual.nome=e.target.value.trim()||atual.nome;guardar(atual);listar();mostrarProf()};
+$('capturar').onclick=abrirCaptura;
+$('giro').onclick=async e=>{giro=!giro;if(giro){await pedirGiro();giroOff=null}e.currentTarget.setAttribute('aria-pressed',giro)};
+let apagarT=0;$('apagar').onclick=async e=>{const b=e.currentTarget;if(!atual)return;
+  if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='Apagar '+atual.nome+'?';clearTimeout(apagarT);apagarT=setTimeout(()=>{b.dataset.ok='';b.textContent='Apagar'},3000);return}
+  b.dataset.ok='';b.textContent='Apagar';const id=atual.id;try{await DB.tirar(id)}catch(_){}
+  comodos=comodos.filter(c=>c.id!==id);for(const c of comodos)c.portas=c.portas.filter(p=>p.para!==id);
+  atual=null;if(rs){gl.deleteTexture(rs.tex);rs=null}entrarComodo()};
+$('porta').onclick=()=>{const es=$('escolha');if(!es.hidden){es.hidden=true;return}es.textContent='';
+  const outros=comodos.filter(c=>c!==atual);
+  if(!outros.length){const s=document.createElement('span');s.className='grp';s.style.color='var(--dim)';s.textContent='Capture outro cômodo para ligar com uma porta.';es.appendChild(s)}
+  for(const c of outros){const b=document.createElement('button');b.textContent='→ '+c.nome;
+    b.onclick=()=>{atual.portas.push({d:frente(),para:c.id});guardar(atual);es.hidden=true};es.appendChild(b)}
+  es.hidden=false};
+const portasEl=$('portas');
+function posicionarPortas(eye,r,u,f,fo){
+  const ps=source==='comodo'&&atual?atual.portas:[];
+  while(portasEl.children.length>ps.length)portasEl.lastChild.remove();
+  ps.forEach((p,i)=>{let b=portasEl.children[i];
+    if(!b){b=document.createElement('button');b.className='porta';portasEl.appendChild(b)}
+    const alvo=comodos.find(c=>c.id===p.para);if(!alvo){b.hidden=true;return}
+    b.textContent='→ '+alvo.nome;b.onclick=()=>{abrirComodo(alvo)};
+    const P=[p.d[0]*1.4*+$('esc').value-eye[0],p.d[1]*1.4*+$('esc').value-eye[1],p.d[2]*1.4*+$('esc').value-eye[2]];
+    const z=dot3(P,f);if(z<.1){b.hidden=true;return}
+    b.hidden=false;b.style.left=(innerWidth/2+fo*dot3(P,r)/z)+'px';b.style.top=(innerHeight/2-fo*dot3(P,u)/z)+'px'})}
 
 /* ================= interface ================= */
 $('train').onclick=()=>{train=1};
@@ -331,13 +605,18 @@ $('mic').onclick=async e=>{const b=e.currentTarget;if(an){an=null;b.setAttribute
 const pts=new Map();let pinch0=0,d0=0;
 cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===2){const[a,b]=[...pts.values()];pinch0=Math.hypot(a[0]-b[0],a[1]-b[1]);d0=cam.d}});
 cv.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;const p=pts.get(e.pointerId);
-  if(pts.size===1){cam.th-=(e.clientX-p[0])*.006;cam.ph=Math.max(-1.4,Math.min(1.4,cam.ph+(e.clientY-p[1])*.005))}
+  const cm=source==='comodo';
+  if(pts.size===1){if(cm){fp.th-=(e.clientX-p[0])*.0045;fp.ph=Math.max(-1.45,Math.min(1.45,fp.ph+(e.clientY-p[1])*.0045));if(giro)giroOff=null}
+    else{cam.th-=(e.clientX-p[0])*.006;cam.ph=Math.max(-1.4,Math.min(1.4,cam.ph+(e.clientY-p[1])*.005))}}
   pts.set(e.pointerId,[e.clientX,e.clientY]);
-  if(pts.size===2){const[a,b]=[...pts.values()];cam.d=Math.max(.4,Math.min(12,d0*pinch0/Math.hypot(a[0]-b[0],a[1]-b[1])))}});
+  if(pts.size===2){const[a,b]=[...pts.values()],dd=Math.hypot(a[0]-b[0],a[1]-b[1]);
+    if(cm){andar((dd-pinch0)*.004,0);pinch0=dd}else cam.d=Math.max(.4,Math.min(12,d0*pinch0/dd))}});
 const up=e=>pts.delete(e.pointerId);cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
-cv.addEventListener('wheel',e=>{e.preventDefault();cam.d=Math.max(.4,Math.min(12,cam.d*Math.exp(e.deltaY*.001)))},{passive:false});
-addEventListener('keydown',e=>{  if(e.key==='t')train=1;if(e.key==='h')document.body.classList.toggle('hide');
-  if(e.key===' '){e.preventDefault();$('freeze').click()}});
+cv.addEventListener('wheel',e=>{e.preventDefault();if(source==='comodo'){andar(-e.deltaY*.0015,0);return}cam.d=Math.max(.4,Math.min(12,cam.d*Math.exp(e.deltaY*.001)))},{passive:false});
+addEventListener('keydown',e=>{if(/INPUT|SELECT/.test((e.target&&e.target.tagName)||''))return;  if(e.key==='t')train=1;if(e.key==='h')document.body.classList.toggle('hide');
+  if(e.key===' '&&source!=='comodo'){e.preventDefault();$('freeze').click()}
+  if(source==='comodo'&&!/INPUT|SELECT/.test((e.target&&e.target.tagName)||''))teclas.add(e.key.toLowerCase())});
+const teclas=new Set();addEventListener('keyup',e=>teclas.delete(e.key.toLowerCase()));addEventListener('blur',()=>teclas.clear());
 
 let idle=0;const wake=()=>{idle=0;document.body.classList.remove('hide')};
 for(const ev of['pointermove','pointerdown','keydown'])addEventListener(ev,wake);
@@ -352,28 +631,40 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;clock+=dt;
   train*=Math.exp(-dt*.75);
   if(an){an.getFloatTimeDomainData(abuf);let s=0;for(let i=0;i<abuf.length;i++)s+=abuf[i]*abuf[i];lvl+=(Math.min(1,Math.sqrt(s/abuf.length)*6)-lvl)*.25}else lvl*=.9;
 
-  let th=cam.th,ph=cam.ph;
-  if(auto&&!pts.size){th+=.38*Math.sin(clock*.25);ph+=.12*Math.sin(clock*.17)}
-  const cp=Math.cos(ph),eye=[cam.d*cp*Math.sin(th),cam.d*Math.sin(ph),cam.d*cp*Math.cos(th)];
-  const f=nrm([-eye[0],-eye[1],-eye[2]]),r=nrm(crs(f,[0,1,0])),u=crs(r,f);
+  const cm=source==='comodo';let eye,f;
+  if(cm){
+    const k=dt*.9,tk=t=>teclas.has(t);
+    andar(((tk('w')||tk('arrowup'))-(tk('s')||tk('arrowdown')))*k,((tk('d'))-(tk('a')))*k);
+    if(tk('arrowleft'))fp.th-=dt*1.2;if(tk('arrowright'))fp.th+=dt*1.2;
+    if(giro){const p=poseDev();if(p){const yw=Math.atan2(p.f[0],-p.f[2]);if(giroOff==null)giroOff=fp.th-yw;fp.th=yw+giroOff;fp.ph=Math.asin(Math.max(-1,Math.min(1,p.f[1])))}}
+    else if(auto&&!pts.size&&!teclas.size)fp.th+=dt*.06;
+    eye=[fp.x,fp.y,fp.z];f=frente();
+  }else{
+    let th=cam.th,ph=cam.ph;
+    if(auto&&!pts.size){th+=.38*Math.sin(clock*.25);ph+=.12*Math.sin(clock*.17)}
+    const cp=Math.cos(ph);eye=[cam.d*cp*Math.sin(th),cam.d*Math.sin(ph),cam.d*cp*Math.cos(th)];
+    f=nrm([-eye[0],-eye[1],-eye[2]])}
+  const r=nrm(crs(f,[0,1,0])),u=crs(r,f);
+  const meia=(cm?36:27.5)*Math.PI/180;
+  posicionarPortas(eye,r,u,f,.5*innerHeight/Math.tan(meia));
   const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
   gl.uniformMatrix4fv(U.uView,false,[r[0],u[0],f[0],0,r[1],u[1],f[1],0,r[2],u[2],f[2],0,-dot(r,eye),-dot(u,eye),-dot(f,eye),1]);
   const dpos=P=>i=>f[0]*(P[i*3]-eye[0])+f[1]*(P[i*3+1]-eye[1])+f[2]*(P[i*3+2]-eye[2]);
 
-  let tex=null,n=0;
-  inferir();
-  if(camFrame()){sortInto(cs.order,cs.n,dpos(cs.pos));tex=cs.tex;n=cs.n}
+  let tex=null,n=0,ord=null;
+  if(cm){if(rs&&rs.n){sortInto(rs.order,rs.n,dpos(rs.pos));tex=rs.tex;n=rs.n;ord=rs.order}}
+  else{inferir();if(camFrame()){sortInto(cs.order,cs.n,dpos(cs.pos));tex=cs.tex;n=cs.n;ord=cs.order}}
 
   const blur=+$('blur').value+train*3.2;
   gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
   if(n){
     gl.bindBuffer(gl.ARRAY_BUFFER,ib);
     if(n>ibCap){ibCap=n;gl.bufferData(gl.ARRAY_BUFFER,n*4,gl.DYNAMIC_DRAW)}
-    gl.bufferSubData(gl.ARRAY_BUFFER,0,cs.order.subarray(0,n));
+    gl.bufferSubData(gl.ARRAY_BUFFER,0,ord.subarray(0,n));
     gl.uniform1f(U.uT,0);
     gl.uniform1f(U.uScale,+$('size').value*(1+blur)*(1+lvl*.9));
     gl.uniform1f(U.uOp,1/(1+blur*.7));
-    const fo=.5*cv.height/Math.tan(27.5*Math.PI/180);
+    const fo=.5*cv.height/Math.tan(meia);
     gl.uniform2f(U.uFocal,fo,fo);gl.uniform2f(U.uVp,cv.width,cv.height);
     gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);
     gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,tex);

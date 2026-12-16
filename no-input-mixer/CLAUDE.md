@@ -37,3 +37,7 @@ Mesa de som virtual para no-input mixing: o som nasce da realimentação do pró
 
 ## Mesa maior (16/dez/2026, pedido do Estevão: aproveitar o espaço que sobrou sem os retornos)
 - Canal 182 px de largura: os conectores ENTRADA e SAÍDA DIR ficam na fileira do GAIN e do PAN (sem a faixa `.jks` no canal), e HPF/MUTE ficam ao lado do fader (`.fr`). Knobs 42 px, conectores 40 px, fader 36×136 px, botões 48×30, textos 13 px. Proporção da mesa ~2,4:1, que é a da tela do telefone deitado.
+
+## 4 auxiliares (16/dez/2026, pedido do Estevão)
+- AUX 1–2 pré-fader (amarelos; o MUTE não corta), AUX 3–4 pós-fader (laranja). Envios numa fileira só (`g4`), bloco AUX MASTER em 2×2.
+- Saídas no DSP: a0–3 = 0–3, mL 4, mR 5, x1o 6, x2o 7, d0–3 8–11 (`o`/`n` com 12). Entradas: ci0–3 = 0–3, x1i 4, x2i 5. A saída para a caixa lê `nn[4]`/`nn[5]` (Main) — conferir isso sempre que mudar os índices.

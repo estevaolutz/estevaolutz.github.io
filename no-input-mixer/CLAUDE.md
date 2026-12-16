@@ -34,3 +34,6 @@ Mesa de som virtual para no-input mixing: o som nasce da realimentação do pró
 
 ## Sem retornos (16/dez/2026, pedido do Estevão: "elimine o módulo ret")
 - Os 2 retornos saíram da mesa e do DSP. Agora `src` tem 6 entradas (ci0–3, x1i, x2i) e há 14 saídas (a0–5, mL, mR, x1o, x2o, d0–3). As notas acima sobre retornos ficaram só como histórico.
+
+## Mesa maior (16/dez/2026, pedido do Estevão: aproveitar o espaço que sobrou sem os retornos)
+- Canal 182 px de largura: os conectores ENTRADA e SAÍDA DIR ficam na fileira do GAIN e do PAN (sem a faixa `.jks` no canal), e HPF/MUTE ficam ao lado do fader (`.fr`). Knobs 42 px, conectores 40 px, fader 36×136 px, botões 48×30, textos 13 px. Proporção da mesa ~2,4:1, que é a da tela do telefone deitado.

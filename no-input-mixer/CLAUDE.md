@@ -27,3 +27,7 @@ Mesa de som virtual para no-input mixing: o som nasce da realimentação do pró
 - MUTE corta só o main e os envios pós (5–6); os pré (1–4) continuam, como nas mesas reais. Envio vai até +15 dB.
 - Oversampling 2× (1× se a placa já roda a 88,2 kHz ou mais); suavização dos parâmetros e ruído na taxa base; saída para a caixa passa por passa-baixas de 4ª ordem antes de reduzir a taxa. Delay e reverb rodam na taxa base (são "digitais").
 - VU: dB relativos a +4 dBu (pico de 1,737 V); escala −30…+17 (CLIP = trilhos). Medido no teste: EQ médio +15 em 300 Hz → laço em ~290 Hz; em 3 kHz → ~2,7 kHz; HPF ligado muda para ~650 Hz; ganho alto troca o assobio agudo pelo pulso grave.
+
+## Osciloscópio 3D (16/dez/2026, pedido do Estevão: "no app pelo computador")
+- `#osc` embaixo da mesa, dentro de `#wrap` (o `#wrap` é que escala/encaixa agora, não o `#bd`). Só aparece com mouse e tela ≥ 900 px (`desk()`); no celular fica escondido.
+- Lê a saída Main por um `ChannelSplitter` + dois `AnalyserNode` (L/R, pós-monitor, com ganho automático). Modos: ONDA 3D (traços L laranja/R ciano empilhados em profundidade, ~3 períodos por traço, disparo no cruzamento por zero) e ESPAÇO DE FASE (x=s(t), y=s(t−τ), z=s(t−2τ), τ = ¼ do período, com rastros). Arrastar gira, roda = zoom, duplo clique volta à vista, GIRAR liga/desliga a rotação automática. Canvas 2D com projeção própria.

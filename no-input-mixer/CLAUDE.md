@@ -31,3 +31,6 @@ Mesa de som virtual para no-input mixing: o som nasce da realimentação do pró
 ## Osciloscópio 3D (16/dez/2026, pedido do Estevão: "no app pelo computador")
 - `#osc` embaixo da mesa, dentro de `#wrap` (o `#wrap` é que escala/encaixa agora, não o `#bd`). Só aparece com mouse e tela ≥ 900 px (`desk()`); no celular fica escondido.
 - Lê a saída Main por um `ChannelSplitter` + dois `AnalyserNode` (L/R, pós-monitor, com ganho automático). Modos: ONDA 3D (traços L laranja/R ciano empilhados em profundidade, ~3 períodos por traço, disparo no cruzamento por zero) e ESPAÇO DE FASE (x=s(t), y=s(t−τ), z=s(t−2τ), τ = ¼ do período, com rastros). Arrastar gira, roda = zoom, duplo clique volta à vista, GIRAR liga/desliga a rotação automática. Canvas 2D com projeção própria.
+
+## Sem retornos (16/dez/2026, pedido do Estevão: "elimine o módulo ret")
+- Os 2 retornos saíram da mesa e do DSP. Agora `src` tem 6 entradas (ci0–3, x1i, x2i) e há 14 saídas (a0–5, mL, mR, x1o, x2o, d0–3). As notas acima sobre retornos ficaram só como histórico.

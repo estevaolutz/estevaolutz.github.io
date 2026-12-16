@@ -19,3 +19,11 @@ Mesa de som virtual para no-input mixing: o som nasce da realimentação do pró
 ## Simplificação (16/dez/2026, pedido do Estevão)
 - Mesa reduzida de 8 para 4 canais e de 4 para 2 retornos (achou coisa demais, difícil de ver e controlar). DSP: `src` tem 8 entradas (ci0–3, ri0–1, x1i, x2i) e há 14 saídas (a0–5, mL, mR, x1o, x2o, d0–3).
 - Controles maiores (knob/jack 34 px) e agrupados em painéis com cor: entrada (gain, HPF/mute, pan), EQ (agudo, médio, freq, grave numa fileira) e AUX (1–4 pré em amarelo, 5–6 pós em laranja).
+
+## Modelo de circuito (16/dez/2026, pedido do Estevão: simular como os circuitos analógicos se comportam sobrecarregados)
+- Unidades em volts. Trilhos de op-amp assimétricos (+13,4/−12,6 V, NE5532 a ±15 V dá ~26 Vpp): linear até 86% e joelho curto (`clip`). Cada estágio satura: pré, EQ, somadores de aux e do main, master/driver de saída, saída direta, retornos, delay.
+- Canal (padrão de mesa compacta, como as Behringer: HPF 75 Hz 18 dB/oit, EQ 80 Hz/médio varrível/12 kHz ±15, envios depois da EQ com até +15 dB): capacitor de entrada + condução da junção de entrada (carrega rápido acima de +10,5 V e fraco abaixo de −12,2 V) → offset DC que o ganho do pré joga no trilho → o laço morre e renasce = squegging/motorboating. Pré com banda = GBW (6 MHz) ÷ ganho, então o ganho muda o modo/nota. Capacitores de acoplamento entre estágios e nas saídas (~2–3 Hz) → oscilação de relaxação grave quando a EQ está plana.
+- Polaridade: EQ e somadores virtual-earth são inversores; aux e main saem em fase com a entrada; a saída direta sai invertida; retornos passam por buffer inversor para também saírem em fase.
+- MUTE corta só o main e os envios pós (5–6); os pré (1–4) continuam, como nas mesas reais. Envio vai até +15 dB.
+- Oversampling 2× (1× se a placa já roda a 88,2 kHz ou mais); suavização dos parâmetros e ruído na taxa base; saída para a caixa passa por passa-baixas de 4ª ordem antes de reduzir a taxa. Delay e reverb rodam na taxa base (são "digitais").
+- VU: dB relativos a +4 dBu (pico de 1,737 V); escala −30…+17 (CLIP = trilhos). Medido no teste: EQ médio +15 em 300 Hz → laço em ~290 Hz; em 3 kHz → ~2,7 kHz; HPF ligado muda para ~650 Hz; ganho alto troca o assobio agudo pelo pulso grave.

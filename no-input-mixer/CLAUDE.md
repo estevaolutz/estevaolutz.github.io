@@ -41,3 +41,7 @@ Mesa de som virtual para no-input mixing: o som nasce da realimentação do pró
 ## 4 auxiliares (16/dez/2026, pedido do Estevão)
 - AUX 1–2 pré-fader (amarelos; o MUTE não corta), AUX 3–4 pós-fader (laranja). Envios numa fileira só (`g4`), bloco AUX MASTER em 2×2.
 - Saídas no DSP: a0–3 = 0–3, mL 4, mR 5, x1o 6, x2o 7, d0–3 8–11 (`o`/`n` com 12). Entradas: ci0–3 = 0–3, x1i 4, x2i 5. A saída para a caixa lê `nn[4]`/`nn[5]` (Main) — conferir isso sempre que mudar os índices.
+
+## Envios para os efeitos e tap tempo (16/dez/2026, pedido do Estevão)
+- Cada canal tem knobs DELAY e REVERB (lilás, ao lado do fader, `c<n>.x1`/`c<n>.x2`, até +15 dB), pós-fader; somam num barramento FX (média das subamostras, `fs1`/`fs2`) que entra no efeito junto com o jack IN. O fader DELAY/REVERB agora também devolve o efeito ao Main (em fase com os canais); a saída OUT continua plugável. Reverb com entrada ×0,035 (antes ×0,12, batia no trilho).
+- TAP no delay (botão abaixo do TOM e tecla T): média dos últimos intervalos (até 5 toques, zera depois de 2 s parado), ajusta o TEMPO (1–1500 ms) e mostra ms/BPM; LED pisca no tempo do delay.

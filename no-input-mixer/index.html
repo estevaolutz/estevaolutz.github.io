@@ -83,7 +83,8 @@ header h1 span{color:var(--acc)}
   <ul>
     <li>Tocar num plugue ligado solta essa ponta; solte fora de um conector para guardar o cabo.</li>
     <li>Knobs e faders: arraste para cima e para baixo. Duplo toque volta à posição inicial. Shift = ajuste fino.</li>
-    <li>Envios de aux 1–2 são pré-fader e o MUTE não os corta (como nas mesas reais); 3–4 são pós-fader. A mesa é simulada como circuito: op-amps que saturam nos trilhos de ±15 V, banda do pré que cai com o ganho, capacitores de acoplamento que fazem o som pulsar quando a entrada é sobrecarregada. ZOOM mostra a mesa em tamanho real, com rolagem. Tecla F: tela cheia.</li>
+    <li>Os knobs DELAY e REVERB ao lado do fader de cada canal mandam o sinal (pós-fader) para os efeitos; o fader de cada efeito devolve o som ao Main, e a saída OUT dele continua plugável.</li>
+    <li>Envios de aux 1–2 são pré-fader e o MUTE não os corta (como nas mesas reais); 3–4 são pós-fader. A mesa é simulada como circuito: op-amps que saturam nos trilhos de ±15 V, banda do pré que cai com o ganho, capacitores de acoplamento que fazem o som pulsar quando a entrada é sobrecarregada. ZOOM mostra a mesa em tamanho real, com rolagem. Tecla F: tela cheia. Tecla T (ou o botão TAP do delay): bata no ritmo para ajustar o tempo do delay.</li>
   </ul>
 </div>
 <div id="rot">Deite o telefone para ver a mesa inteira.</div>
@@ -113,7 +114,12 @@ header h1 span{color:var(--acc)}
 .ctl{display:flex;flex-direction:column;align-items:center;gap:2px}
 .lb{font:600 13px/1 'Barlow Condensed';color:var(--dim);text-align:center;white-space:nowrap}
 .g1,.g2,.g3,.g4{display:grid;gap:5px 2px;justify-items:center;align-items:center}
-.fr{display:flex;gap:14px;align-items:center;justify-content:center}.fr .tgs{gap:10px}
+.fr{display:flex;gap:7px;align-items:center;justify-content:center}.fr .tgs{gap:10px}.fr .tg{width:42px}
+.tap{position:relative;width:62px;height:34px;border-radius:4px;border:1px solid #6b5a1e;background:#2e2a1c;color:#e6c14a;font:800 15px 'Barlow Condensed';letter-spacing:.06em;cursor:pointer;touch-action:manipulation;display:flex;align-items:center;justify-content:center;gap:5px}
+.tap:active,.tap.hit{background:#e6c14a;color:#111}
+.tap i{width:8px;height:8px;border-radius:50%;background:#3a3318}
+.tap i.on{background:#ffd23f;box-shadow:0 0 8px #ffd23f}
+.fxs{display:flex;flex-direction:column;gap:6px;padding:5px 3px;border-radius:5px;background:#b98cff14}
 .g2{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
 .jk{position:relative;width:40px;height:40px;border-radius:50%;padding:0;cursor:pointer;touch-action:none;border:3px solid #a8adb4;background:radial-gradient(circle,#000 0 30%,#5d6269 33% 46%,#2a2d32 50%)}
 .jk::after,.kn::after{content:'';position:absolute;inset:-5px}
@@ -171,7 +177,7 @@ constructor(sr){
   this.k=1-Math.exp(-1/(0.012*sr));this.SL=1.6e6/fs;this.rf=kc(70000);
   this.r75=Math.exp(-2*Math.PI*75/fs);
   this.ch=[];
-  for(let i=0;i<4;i++){const C={v:new Float32Array(8),t:new Float32Array(8),G:1,gc:this.rf,hpf:0,mute:0,fl:0,pan:0,lo:0,mid:0,mf:1000,hi:0,
+  for(let i=0;i<4;i++){const C={v:new Float32Array(10),t:new Float32Array(10),G:1,gc:this.rf,hpf:0,mute:0,fl:0,pan:0,lo:0,mid:0,mf:1000,hi:0,
     Blo:bq(),Bmid:bq(),Bhi:bq(),Bhp:bq(),hx:0,hy:0,vc:0,pl:0,c1:0,pk:0};
     C.t[0]=C.v[0]=1;C.t[2]=C.t[3]=C.v[2]=C.v[3]=Math.SQRT1_2;this.eq(C);this.ch.push(C)}
   this.am=new Float32Array(4).fill(1);this.amv=new Float32Array(4).fill(1);this.ax=new Float64Array(4);
@@ -182,7 +188,7 @@ constructor(sr){
   const sc=sr/44100;
   this.cb=[1557,1617,1491,1422,1277,1356].map(n=>({b:new Float32Array(Math.round(n*sc)),i:0,f:0}));
   this.ap=[556,441,341,225].map(n=>({b:new Float32Array(Math.round(n*sc)),i:0}));
-  this.rs=.79;this.rd=.27;this.x2t=1;this.x2v=1;this.x2pk=0;this.f2=0;
+  this.fs1=this.fs2=0;this.rs=.79;this.rd=.27;this.x2t=1;this.x2v=1;this.x2pk=0;this.f2=0;
   this.o=new Float32Array(12);this.n=new Float32Array(12);this.src=new Int16Array(6).fill(-1);
   this.cnt=0;this.onMeter=null;
 }
@@ -197,7 +203,7 @@ eq(C){this.shelf(C.Blo,0,80,C.lo);this.peak(C.Bmid,C.mf,C.mid,.9);this.shelf(C.B
 gain(C,dB){C.G=10**(dB/20);const fc=Math.min(6e6/C.G,70000);C.gc=1-Math.exp(-2*Math.PI*fc/this.fs)}
 rset(R){const a=(R.pan+1)*Math.PI/4;R.t[0]=R.l*Math.cos(a);R.t[1]=R.l*Math.sin(a);for(let i=0;i<6;i++)R.t[2+i]=R.l*R.s[i]}
 cset(C){const a=(C.pan+1)*Math.PI/4,f=C.mute?0:C.fl;C.t[1]=f;C.t[2]=f*Math.cos(a);C.t[3]=f*Math.sin(a)}
-reset(){this.o.fill(0);this.n.fill(0);this.dl.fill(0);this.dlp=0;this.f1=this.f2=0;
+reset(){this.fs1=this.fs2=0;this.o.fill(0);this.n.fill(0);this.dl.fill(0);this.dlp=0;this.f1=this.f2=0;
   for(const C of this.ch){for(const B of [C.Blo,C.Bmid,C.Bhi,C.Bhp])B.z1=B.z2=0;C.hx=C.hy=C.vc=C.pl=C.c1=0}
   this.ac.fill(0);this.aprev.fill(0);this.mc[0]=this.mc[1]=this.mprev[0]=this.mprev[1]=0;
   for(const B of this.LP)B.z1=B.z2=0;for(const c of this.cb){c.b.fill(0);c.f=0}for(const a of this.ap)a.b.fill(0)}
@@ -208,6 +214,7 @@ msg(d){
   if(g[0]==='c'){const C=this.ch[i];
     if(p==='gain')this.gain(C,v);else if(p==='hpf')C.hpf=v>.5?1:0;
     else if(p==='lo'||p==='mid'||p==='mf'||p==='hi'){C[p]=v;this.eq(C)}
+    else if(p==='x1')C.t[8]=v;else if(p==='x2')C.t[9]=v;
     else if(p[0]==='s')C.t[4+(+p.slice(1))]=v;
     else{if(p==='pan')C.pan=v;else if(p==='mute')C.mute=v>.5;else if(p==='f')C.fl=v;this.cset(C)}}
   else if(g[0]==='a')this.am[i]=v;
@@ -227,19 +234,19 @@ process(L,R,n){
   const chs=this.ch;
   for(let j=0;j<n;j++){
     // efeitos digitais (taxa base): entram pelo último valor do laço
-    {const x=src[4]>=0?o[src[4]]:0;this.dts+=(this.dt-this.dts)*.0004;
+    {const x=clip((src[4]>=0?o[src[4]]:0)+this.fs1);this.dts+=(this.dt-this.dts)*.0004;
       let rp=this.dw-this.dts;if(rp<0)rp+=dlen;const i0=rp|0,fr=rp-i0,i1=i0+1>=dlen?0:i0+1;
       const tap=dl[i0]+(dl[i1]-dl[i0])*fr;this.dlp+=(tap-this.dlp)*this.dtc;
       dl[this.dw]=clip(x+this.dlp*this.dfb);this.dw=this.dw+1>=dlen?0:this.dw+1;
       this.x1v+=(this.x1t-this.x1v)*.002;this.f1=clip(this.dlp*this.x1v);const a=this.f1<0?-this.f1:this.f1;if(a>this.x1pk)this.x1pk=a}
-    {const x=(src[5]>=0?o[src[5]]:0)*.12;let s=0;const rs=this.rs,rd=this.rd;
+    {const x=clip((src[5]>=0?o[src[5]]:0)+this.fs2)*.035;let s=0;const rs=this.rs,rd=this.rd;
       for(const c of this.cb){const y=c.b[c.i];c.f=y*(1-rd)+c.f*rd;c.b[c.i]=x+c.f*rs;if(++c.i>=c.b.length)c.i=0;s+=y}
       for(const p of this.ap){const b=p.b[p.i],y=-s+b;p.b[p.i]=s+b*.5;if(++p.i>=p.b.length)p.i=0;s=y}
       this.x2v+=(this.x2t-this.x2v)*.002;this.f2=clip(s*this.x2v);const a=this.f2<0?-this.f2:this.f2;if(a>this.x2pk)this.x2pk=a}
-    for(let c=0;c<4;c++){const v=chs[c].v,t=chs[c].t;for(let q=0;q<8;q++)v[q]+=(t[q]-v[q])*k;chs[c].nz=(Math.random()-.5)*4e-5}
+    for(let c=0;c<4;c++){const v=chs[c].v,t=chs[c].t;for(let q=0;q<10;q++)v[q]+=(t[q]-v[q])*k;chs[c].nz=(Math.random()-.5)*4e-5}
     for(let q=0;q<4;q++)this.amv[q]+=(this.am[q]-this.amv[q])*k;
     this.mfv+=(this.mft-this.mfv)*k;
-    let outL=0,outR=0;
+    let outL=0,outR=0,fa=0,fb=0;
     for(let u=0;u<OS;u++){
       ax[0]=ax[1]=ax[2]=ax[3]=0;let ml=0,mr=0;
       for(let c=0;c<4;c++){const C=chs[c],v=C.v;
@@ -260,9 +267,12 @@ process(L,R,n){
         const post=y*v[1];
         // envios depois da EQ: 1-2 pré-fader (o mute não corta), 3-4 pós-fader
         ax[0]+=y*v[4];ax[1]+=y*v[5];ax[2]+=post*v[6];ax[3]+=post*v[7];
+        fa+=post*v[8];fb+=post*v[9]; // envios FX (pós-fader) para o delay e o reverb
         ml+=y*v[2];mr+=y*v[3];
         nn[8+c]=clip(-post); // saída direta: buffer inversor
       }
+      // retorno dos efeitos no Main (fader DELAY/REVERB), em fase com os canais
+      {const fr=(this.f1+this.f2)*.7071;ml-=fr;mr-=fr}
       // somadores virtual-earth (inversores) -> master -> driver de saída -> capacitor
       for(let q=0;q<4;q++){
         let s=clip(-ax[q])*this.amv[q];s=clip(s);const pv=this.aprev[q],ds=s-pv;s=ds>SL?pv+SL:ds<-SL?pv-SL:s;this.aprev[q]=s;
@@ -274,6 +284,7 @@ process(L,R,n){
       outL=bp(LPf[1],bp(LPf[0],nn[4]));outR=bp(LPf[3],bp(LPf[2],nn[5]));
       const tmp=o;o=nn;nn=tmp;
     }
+    this.fs1=clip(fa/OS);this.fs2=clip(fb/OS);
     this.monv+=((this.monMute?0:this.mont)-this.monv)*.002;
     const g=this.monv/13;L[j]=.95*Math.tanh(outL*g/.95);R[j]=.95*Math.tanh(outR*g/.95);
   }
@@ -328,10 +339,10 @@ for(let i=0;i<4;i++){const p='c'+i,w='Canal '+(i+1);
     pn('',`<div class="g4">${jk('ci'+i,0,'ENTRADA',w+' · entrada')}${kb(p+'.gain','gain','GAIN','#ff5a36',w+' · ganho')}${kb(p+'.pan','pan','PAN','#f2f2f2',w+' · pan')}${jk('d'+i,1,'SAÍDA DIR',w+' · saída direta')}</div>`)+
     pn('EQ',`<div class="g4">${kb(p+'.hi','eq','AGUDO','#4fa3ff',w+' · agudo 12 kHz')}${kb(p+'.mid','eq','MÉDIO','#3ec46d',w+' · médio')}${kb(p+'.mf','freq','FREQ','#3ec46d',w+' · freq. do médio')}${kb(p+'.lo','eq','GRAVE','#d98a3a',w+' · grave 80 Hz')}</div>`,'#3ec46d14','#7fd39a')+
     sends(p,w),
-    `<div class="fr"><div class="ctl">${fd(p+'.f','fader','CANAL '+(i+1),['mc'+i],w+' · fader')}</div><div class="tgs">${tg(p+'.hpf','HPF','#4fc1c6',w+' · HPF 75 Hz, 18 dB/oitava')}${tg(p+'.mute','MUTE','#ff5a36',w+' · mute')}</div></div>`)}
+    `<div class="fr"><div class="ctl">${fd(p+'.f','fader','CANAL '+(i+1),['mc'+i],w+' · fader')}</div><div class="fxs">${kb(p+'.x1','send','DELAY','#b98cff',w+' · envio para o delay (pós-fader)')}${kb(p+'.x2','send','REVERB','#b98cff',w+' · envio para o reverb (pós-fader)')}</div><div class="tgs">${tg(p+'.hpf','HPF','#4fc1c6',w+' · HPF 75 Hz, 18 dB/oitava')}${tg(p+'.mute','MUTE','#ff5a36',w+' · mute')}</div></div>`)}
 h+='<div class="gap"></div>';
 h+=st('fx','DELAY',Y,jk('x1i',0,'IN','Delay · entrada')+jk('x1o',1,'OUT','Delay · saída'),
-  pn('',`<div class="g1">${kb('x1.time','time','TEMPO',Y,'Delay · tempo')}${kb('x1.fb','fb','REALIM.','#ff5a36','Delay · realimentação')}${kb('x1.tone','tone','TOM','#4fa3ff','Delay · tom')}</div>`),
+  pn('',`<div class="g1">${kb('x1.time','time','TEMPO',Y,'Delay · tempo')}${kb('x1.fb','fb','REALIM.','#ff5a36','Delay · realimentação')}${kb('x1.tone','tone','TOM','#4fa3ff','Delay · tom')}<button class="tap" id="tap" title="Bata no ritmo para ajustar o tempo do delay (tecla T)"><i id="tapled"></i>TAP</button></div>`),
   fd('x1.l','unity','DELAY',['mx0'],'Delay · saída'));
 h+=st('fx','REVERB',Y,jk('x2i',0,'IN','Reverb · entrada')+jk('x2o',1,'OUT','Reverb · saída'),
   pn('',`<div class="g1">${kb('x2.size','size','TAMANHO',Y,'Reverb · tamanho')}${kb('x2.damp','damp','AMORT.','#4fa3ff','Reverb · amortecimento')}</div>`),
@@ -429,6 +440,7 @@ bd.addEventListener('keydown',e=>{const c=e.target.closest('.kn,.fd');if(!c)retu
 function full(){try{if(document.fullscreenElement)document.exitFullscreen();else{const r=document.documentElement.requestFullscreen?.();r&&r.then(()=>screen.orientation?.lock?.('landscape').catch(()=>{})).catch(()=>say('O navegador não deixou entrar em tela cheia aqui.'))}}catch(_){}}
 addEventListener('keydown',e=>{
   if(e.key==='Escape'){cancel();$('#help').classList.remove('open')}
+  if((e.key==='t'||e.key==='T')&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.repeat){e.preventDefault();tapNow()}
   if((e.key==='f'||e.key==='F')&&!e.metaKey&&!e.ctrlKey&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName))full()});
 $('#fs').onclick=full;
 $('#zm').onclick=()=>{zoom=!zoom;layout()};
@@ -478,6 +490,17 @@ function scope(){requestAnimationFrame(scope);if(!an)return;tb=tb||new Float32Ar
   g2.strokeStyle='#4fc1c6';g2.lineWidth=2;g2.beginPath();for(let x=0;x<w;x++){const v=tb[st+x]||0;const y=hh/2-v*hh*.45;x?g2.lineTo(x,y):g2.moveTo(x,y)}g2.stroke();
   let mi=2,mv=-200;for(let i=2;i<fb.length;i++)if(fb[i]>mv){mv=fb[i];mi=i}
   $('#hz').textContent=mv>-80?hz(mi*ctx.sampleRate/an.fftSize):'—'}
+
+/* ---------- tap tempo do delay ---------- */
+let taps=[];
+function tapNow(){const t=performance.now(),b=$('#tap');b.classList.add('hit');setTimeout(()=>b.classList.remove('hit'),90);
+  if(taps.length&&t-taps[taps.length-1]>2000)taps=[];taps.push(t);if(taps.length>5)taps.shift();
+  if(taps.length<2){say('TAP: bata mais vezes no ritmo.');return}
+  let sum=0;for(let i=1;i<taps.length;i++)sum+=taps[i]-taps[i-1];
+  const ms=Math.max(1,Math.min(1500,sum/(taps.length-1)));set('x1.time',Math.log(ms)/Math.log(1500));
+  say(`Delay: <b>${Math.round(ms)} ms</b> (${Math.round(60000/ms)} BPM)`)}
+$('#tap').addEventListener('pointerdown',e=>{e.preventDefault();tapNow()});
+{let last=0;const led=$('#tapled');(function blink(t){requestAnimationFrame(blink);const ms=T.time.f(S.p['x1.time']??T.time.d),ph=(t%ms)/ms;led.classList.toggle('on',ph<Math.min(.25,90/ms))})(0)}
 
 /* ---------- osciloscópio 3D (só no computador) ---------- */
 let anL=null,anR=null,omode=0,spin=true,yaw=-.55,pitch=.32,dist=4.2,gl=0;

@@ -23,6 +23,6 @@ Sintetizador modular no estilo Eurorack, no navegador (Web Audio). Arquivo únic
 
 ## Pedidos do Estevão
 - Osciloscópio como módulo; ao pegar um cabo, acender onde ele pode ser ligado; cabos não podem cobrir os textos (rótulos das tomadas acima delas, cabos semitransparentes, botão Cabos normais/transparentes/escondidos); 3 vozes de bateria para batidas.
-- Tecla F = tela cheia. Espaço liga/para os clocks.
+- Tecla F (ou botão "Tela cheia (F)") = tela cheia de verdade + modo `body.cheia` que esconde a barra de módulos e a ajuda (funciona também onde o navegador bloqueia a tela cheia). O menu de presets perde o foco ao escolher, para o F não ficar preso nele. Espaço liga/para os clocks.
 - Pendente: módulos MIDI (nanoPAD2), Joystick e Acaso.
 - Regras: qualquer alteração → commit e push direto (GitHub Pages publica sozinho). Botão Voltar vem de `/lib/voltar.js`.

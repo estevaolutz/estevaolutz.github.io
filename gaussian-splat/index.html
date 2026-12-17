@@ -469,7 +469,8 @@ $('desfazer').onclick=()=>{const f=CAP.fotos.pop();if(f)CAP.feitos.delete(f.alvo
 $('capsair').onclick=()=>{fecharCaptura();entrarComodo()};
 $('pronto').onclick=()=>concluir();
 async function concluir(){if(CAP.fotos.length<2)return;const fotos=CAP.fotos.slice();fecharCaptura();
-  await novoComodo(fotos.map(f=>({blob:f.blob,w:f.w,h:f.h,r:f.r,u:f.u,f:f.f})),CAP.tipo)}
+  const tp=CAP.tipo;await novoComodo(fotos.map(f=>({blob:f.blob,w:f.w,h:f.h,r:f.r,u:f.u,f:f.f})),tp);
+  if(tp!=='objeto'&&ori&&!giro){giro=true;giroOff=null;$('giro').setAttribute('aria-pressed',true)}}
 function desenharCap(now){if(!CAP.on)return;
   const W=innerWidth,H=innerHeight,r=Math.min(devicePixelRatio||1,2);
   if(capc.width!==Math.round(W*r)){capc.width=Math.round(W*r);capc.height=Math.round(H*r)}
@@ -550,6 +551,7 @@ async function montar(c){const g=++geracao;
 async function gerar(c,g){
   const S=c.shots,NS=S.length,fovL=+$('fov').value*D,esc=+$('esc').value,ia=DEP.modo==='ia';
   const obj=c.tipo==='objeto',por=pontos()*(obj?4:1.8)/NS,F=S.map(s=>s.f),Rd=esc*1.6,corte=+$('corte').value;
+  if(!obj)return gerarEsfera(c,g,S,NS,fovL,esc,ia);
   const grades=[];let max=0;for(const s of S){const a=s.w/s.h,gh=Math.max(8,Math.round(Math.sqrt(por/a))),gw=Math.max(8,Math.round(gh*a));grades.push([gw,gh]);max+=gw*gh}
   const data=bufFor(max),pos=new Float32Array(max*3);let n=0;
   const tc=document.createElement('canvas'),tx=tc.getContext('2d',{willReadFrequently:true});
@@ -594,6 +596,48 @@ async function gerar(c,g){
       putCov(data,o,[s.r,s.u,d],[sg,sg,sg*.35]);
       pos[n*3]=data[o];pos[n*3+1]=data[o+1];pos[n*3+2]=data[o+2];n++}
     if(i%2)await sleep(0)}
+  if(g!==geracao)return;
+  if(rs)gl.deleteTexture(rs.tex);
+  rs={n,tex:makeTex(data,n),pos,order:new Uint32Array(n),de:c.id};train=1;mostrarProf()}
+/* cômodo: costura as fotos numa esfera contínua em volta de quem fotografou.
+   Cada direção da esfera recebe uma gaussiana; a cor é a mistura das fotos que enxergam aquela direção,
+   com peso maior no centro de cada foto (as emendas somem). Direção que nenhuma foto cobriu pega a borda
+   da foto mais próxima, então não sobra buraco. */
+async function gerarEsfera(c,g,S,NS,fovL,esc,ia){
+  const N=Math.min(small?90000:300000,Math.round(pontos()*2.2)),passo=Math.sqrt(4*Math.PI/N);
+  const L=[],tc=document.createElement('canvas'),tx=tc.getContext('2d',{willReadFrequently:true});
+  const tL=Math.tan(fovL/2);
+  for(let i=0;i<NS;i++){const s=S[i],b=await bmpDe(s);if(g!==geracao)return;
+    const a=s.w/s.h,gw=a>=1?320:Math.round(320*a),gh=a>=1?Math.round(320/a):320;
+    tc.width=gw;tc.height=gh;tx.drawImage(b,0,0,gw,gh);
+    L.push({gw,gh,px:tx.getImageData(0,0,gw,gh).data,tX:s.w>=s.h?tL:tL*s.w/s.h,tY:s.h>=s.w?tL:tL*s.h/s.w,
+      r:s.r,u:s.u,f:s.f,dm:ia&&s.dep?s.dep:null,dw:s.dw,dh:s.dh});
+    if(i%4===3)await sleep(0)}
+  const data=bufFor(N),pos=new Float32Array(N*3),GA=Math.PI*(3-Math.sqrt(5));let n=0;
+  for(let k=0;k<N;k++){
+    const y=1-2*(k+.5)/N,rr=Math.sqrt(1-y*y),th=GA*k,d=[Math.cos(th)*rr,y,Math.sin(th)*rr];
+    let R=0,G=0,B=0,M=0,W=0,bj=-1,bz=-2;
+    for(let j=0;j<NS;j++){const l=L[j],zc=d[0]*l.f[0]+d[1]*l.f[1]+d[2]*l.f[2];if(zc>bz){bz=zc;bj=j}if(zc<.2)continue;
+      const nx=(d[0]*l.r[0]+d[1]*l.r[1]+d[2]*l.r[2])/zc/l.tX,ny=(d[0]*l.u[0]+d[1]*l.u[1]+d[2]*l.u[2])/zc/l.tY;
+      if(nx<=-1||nx>=1||ny<=-1||ny>=1)continue;
+      let w=(1-Math.abs(nx))*(1-Math.abs(ny));w*=w;
+      const X=Math.min(l.gw-1,((nx+1)/2*l.gw)|0),Y=Math.min(l.gh-1,((1-ny)/2*l.gh)|0),p=(Y*l.gw+X)*4;
+      R+=l.px[p]*w;G+=l.px[p+1]*w;B+=l.px[p+2]*w;
+      if(l.dm)M+=l.dm[Math.min(l.dh-1,((1-ny)/2*l.dh)|0)*l.dw+Math.min(l.dw-1,((nx+1)/2*l.dw)|0)]/255*w;
+      W+=w}
+    if(W<1e-6){ /* sem cobertura: estica a borda da foto mais de frente */
+      const l=L[bj],zc=Math.max(.05,bz);
+      const nx=Math.max(-.999,Math.min(.999,(d[0]*l.r[0]+d[1]*l.r[1]+d[2]*l.r[2])/zc/l.tX)),ny=Math.max(-.999,Math.min(.999,(d[0]*l.u[0]+d[1]*l.u[1]+d[2]*l.u[2])/zc/l.tY));
+      const X=((nx+1)/2*l.gw)|0,Y=((1-ny)/2*l.gh)|0,p=(Y*l.gw+X)*4;
+      R=l.px[p];G=l.px[p+1];B=l.px[p+2];M=l.dm?l.dm[Math.min(l.dh-1,((1-ny)/2*l.dh)|0)*l.dw+Math.min(l.dw-1,((nx+1)/2*l.dw)|0)]/255:0;W=1}
+    R/=W;G/=W;B/=W;M/=W;
+    const dist=ia&&L[bj].dm?esc/(.28+1.9*M):esc*2.2*(1-((.299*R+.587*G+.114*B)/255-.5)*.12);
+    const t1=nrm(Math.abs(d[1])<.95?crs(d,[0,1,0]):crs(d,[1,0,0])),t2=crs(d,t1),sg=dist*passo*.75,o=n*16;
+    data[o]=d[0]*dist;data[o+1]=d[1]*dist;data[o+2]=d[2]*dist;data[o+3]=.95;
+    data[o+4]=R/255;data[o+5]=G/255;data[o+6]=B/255;
+    putCov(data,o,[t1,t2,d],[sg,sg,sg*.35]);
+    pos[n*3]=data[o];pos[n*3+1]=data[o+1];pos[n*3+2]=data[o+2];n++;
+    if((k&16383)===16383){await sleep(0);if(g!==geracao)return}}
   if(g!==geracao)return;
   if(rs)gl.deleteTexture(rs.tex);
   rs={n,tex:makeTex(data,n),pos,order:new Uint32Array(n),de:c.id};train=1;mostrarProf()}

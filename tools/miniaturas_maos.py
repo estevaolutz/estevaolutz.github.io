@@ -12,7 +12,7 @@ Tira várias fotos de cada obra (miniaturas/_candidatas/<id>-N.png) e grava a ma
 detalhe como miniaturas/<id>.webp (480×270). Depois: python3 tools/projetos.py.
 """
 import argparse, asyncio, io, json, os, re, subprocess
-from PIL import Image, ImageStat, ImageFilter
+from PIL import Image, ImageStat, ImageFilter, ImageChops
 
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 STUB = open(os.path.join(RAIZ, 'tools', 'maos-sinteticas.mjs'), encoding='utf-8').read()
@@ -36,6 +36,8 @@ async def principal():
     ap.add_argument('--fotos', type=int, default=5)
     ap.add_argument('--espera', type=float, default=6)
     ap.add_argument('--js', default='', help='JS a rodar depois do toque (ex.: ligar a câmera)')
+    ap.add_argument('--cfg', default='', help='posição das mãos, JSON: {"d":[x,y],"e":[x,y],"amp":[ax,ay]}')
+    ap.add_argument('--exposicao', type=int, default=0, help='junta N quadros (o mais claro de cada pixel), como foto de longa exposição')
     ap.add_argument('--recorte', action='store_true', help='fotografa só o miolo 960×540 (tira as barras laterais e de baixo)')
     ap.add_argument('--com-textos', action='store_true', help='não esconde os textos e painéis por cima da obra')
     a = ap.parse_args()
@@ -61,6 +63,8 @@ async def principal():
                 return await route.abort()
             await route.continue_()
         await ctx.route(re.compile(r'^https://'), rota)
+        if a.cfg:
+            await ctx.add_init_script('globalThis.MAOS_CFG = ' + a.cfg + ';')
         for pid in a.so.split(','):
             pr = D[pid]
             pg = await ctx.new_page()
@@ -79,6 +83,9 @@ async def principal():
             melhor = None
             for n in range(a.fotos):
                 im = Image.open(io.BytesIO(await pg.screenshot(type='png'))).convert('RGB')
+                for _ in range(a.exposicao - 1):   # longa exposição: soma os quadros seguintes pelo mais claro
+                    await pg.wait_for_timeout(350)
+                    im = ImageChops.lighter(im, Image.open(io.BytesIO(await pg.screenshot(type='png'))).convert('RGB'))
                 if a.recorte:
                     im = im.crop((160, 30, 1120, 570))
                 im.save(os.path.join(cand, '%s-%d.png' % (pid, n)))

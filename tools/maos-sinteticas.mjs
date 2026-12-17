@@ -7,12 +7,15 @@ const t = () => (performance.now() - T0) / 1000;
 
 export const FilesetResolver = { forVisionTasks: async () => ({}) };
 
+// globalThis.MAOS_CFG (posto pelo tools/miniaturas_maos.py --cfg) muda onde as mãos ficam:
+// { d: [x, y], e: [x, y], amp: [ax, ay], nenhuma: true (nenhuma mão: a obra carrega e o mouse toca) } — d = mão direita do performer, e = esquerda (coordenadas da imagem, 0–1)
+const CFG = Object.assign({ d: [0.38, 0.42], e: [0.62, 0.42], amp: [0.12, 0.22] }, globalThis.MAOS_CFG || {});
 function pos(lado, s) {   // lado 1 = mão direita do performer (lado esquerdo da imagem, vídeo não espelhado)
   const f = lado === 1 ? 1 : 1.37, ph = lado === 1 ? 0 : 2.1;
-  const cx = lado === 1 ? 0.38 : 0.62;   // perto do centro: as miniaturas também aparecem recortadas em quadrado
+  const c = lado === 1 ? CFG.d : CFG.e;   // perto do centro: as miniaturas também aparecem recortadas em quadrado
   return {
-    x: cx + 0.12 * Math.sin(s * 0.55 * f + ph),
-    y: 0.42 + 0.22 * Math.sin(s * 0.83 * f + ph * 1.7),
+    x: c[0] + CFG.amp[0] * Math.sin(s * 0.55 * f + ph),
+    y: c[1] + CFG.amp[1] * Math.sin(s * 0.83 * f + ph * 1.7),
     abre: 0.5 + 0.5 * Math.sin(s * 0.9 * f + ph),
     pinca: Math.sin(s * 1.7 * f + ph) > 0.7
   };
@@ -58,6 +61,7 @@ export class HandLandmarker {
   static async createFromOptions() { return new HandLandmarker(); }
   detectForVideo() {
     const s = t();
+    if (CFG.nenhuma) return { landmarks: [], worldLandmarks: [], handedness: [], handednesses: [] };   // só carrega (o mouse toca)
     return { landmarks: [mao(1, s), mao(2, s)], worldLandmarks: [],
       handedness: [[{ categoryName: 'Left', score: 0.97 }], [{ categoryName: 'Right', score: 0.97 }]],
       handednesses: [[{ categoryName: 'Left', score: 0.97 }], [{ categoryName: 'Right', score: 0.97 }]] };

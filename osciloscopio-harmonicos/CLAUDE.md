@@ -23,6 +23,9 @@ Pipeline por quadro: `O` (figura, com fósforo por `destination-out`) → `eco()
 - `QS`: qualidade adaptativa. `gov()` mede os quadros por segundo a cada 1,5 s; abaixo de ~35 fps baixa a resolução (até 0,5×), acima de ~52 fps por 4,5 s sobe de volta.
 - Mexer no painel (`#ui`, `#mix`) pausa o desenho 250 ms (900 ms num `<select>`) para os menus abrirem na hora.
 - Separação RGB (9 passadas de tela) só entra com deslocamento > 1,2 px.
+- Com o Acaso (som ao vivo com bateria), o Véu desenha metade das amostras, em pedaços de 48 pontos e com as coordenadas limitadas a ±1,6 — linhas longas e caóticas pesam muito na placa de vídeo.
+- `LEVE`: se mesmo em 0,5× ficar abaixo de 30 fps, desliga bloom, RGB e glitch (volta quando passa de 50 fps). A linha de baixo mostra `QPS` e a qualidade (% ou LEVE).
+- O iframe do Acaso abre com `&v=` + hora, para nunca pegar versão velha do cache.
 
 ## Controles
 H painel · F tela cheia · Espaço toca · 1–4 modos · C alterna 1/2/3 cópias. Estado salvo no localStorage `osc-harm3`.

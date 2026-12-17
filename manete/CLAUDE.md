@@ -22,6 +22,11 @@ Nomes dos botões, como o Estevão usa: X=0, Círculo=1, Quadrado=2, Triângulo=
 ## Sends (16/12/2026, pedido do Estevão)
 - Painel "Sends" embaixo do transporte (ocupa o espaço livre da coluna da esquerda): envios do pad selecionado (`fx1` reverb, `fx2` delay), envios do mestre (`fx.mRev`, `fx.mDly` → `revSend`/`dlySend`, que somam com o analógico direito em `applySends()`) e retornos (`rvRet`, `dlRet`, realimentação, tempo do delay). Fica em sincronia com as abas Programa e Efeitos; salvo no `localStorage['manete-v1']`.
 
+## Latência (16/12/2026, pedido do Estevão: toque mais responsivo)
+- `AudioContext({latencyHint:'interactive'})`. Botão "Baixa latência" no topo (ligado por padrão, `fx.lowLat`): tira o DynamicsCompressor mestre do caminho (ele tem lookahead de alguns ms) e põe um limitador suave sem atraso (`limit`, WaveShaper linear até 0,7); `route()` troca. O botão mostra a latência de saída medida (`baseLatency + outputLatency`).
+- O joystick é lido a cada 4 ms (`setInterval(pollGP,4)`), não mais uma vez por quadro; o desenho continua no rAF.
+- No toque, o som sai primeiro e a atualização da tela do pad selecionado (`selChanged`) vai para o próximo quadro.
+
 ## Regras
 - Tecla F = tela cheia (nunca usar F para outra função).
 - Botão Voltar vem de `/lib/voltar.js` (`data-voltar="embaixo"`).

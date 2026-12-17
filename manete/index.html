@@ -49,7 +49,7 @@ h1,.lbl,.rd b{font-family:"Barlow Condensed",sans-serif}
 <div class="top">
  <h1>Manete <span>·</span> sampler de joystick</h1>
  <div class="st" id="status">Conecte um joystick e aperte qualquer botão (ou toque um pad) para ligar o áudio. Teclas: F tela cheia · Espaço play/stop · R gravar</div>
- <button id="fsBtn" title="Tela cheia (F)">Tela cheia</button>
+ <button id="latBtn" title="Tira o compressor mestre do caminho do som (ele atrasa alguns ms); fica um limitador suave sem atraso">Baixa latência</button><button id="fsBtn" title="Tela cheia (F)">Tela cheia</button>
 </div>
 
 <div class="dev">
@@ -271,7 +271,7 @@ h1,.lbl,.rd b{font-family:"Barlow Condensed",sans-serif}
 <script>
 {
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-const ctx=new (window.AudioContext||window.webkitAudioContext)();
+const ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
 const SR=ctx.sampleRate,PPQ=96;
 const unlock=()=>{if(ctx.state!=='running')ctx.resume()};
 addEventListener('pointerdown',unlock,true);addEventListener('keydown',unlock,true);
@@ -427,13 +427,16 @@ const bus=ctx.createGain(),xyF=ctx.createBiquadFilter(),comp=ctx.createDynamicsC
 xyF.type='lowpass';xyF.frequency.value=20000;xyF.Q.value=.7;
 comp.threshold.value=-14;comp.ratio.value=3;comp.attack.value=.005;comp.release.value=.15;comp.knee.value=6;
 master.gain.value=.85;ana.fftSize=1024;
-bus.connect(xyF);xyF.connect(comp);comp.connect(master);master.connect(ana);ana.connect(ctx.destination);
+bus.connect(xyF);comp.connect(master);
+const limit=ctx.createWaveShaper();{const n=4096,c=new Float32Array(n);for(let i=0;i<n;i++){const x=i/(n-1)*2-1,a=Math.abs(x);c[i]=a<.7?x:Math.sign(x)*(.7+.3*Math.tanh((a-.7)/.3))}limit.curve=c}
+limit.connect(master);let lowLat=true;
+function route(){try{xyF.disconnect()}catch(e){}xyF.connect(lowLat?limit:comp)}route();master.connect(ana);ana.connect(ctx.destination);
 const rvIn=ctx.createGain(),conv=ctx.createConvolver(),rvRet=ctx.createGain();rvRet.gain.value=.7;rvIn.connect(conv);conv.connect(rvRet);rvRet.connect(bus);
 function makeIR(s){const n=Math.floor(s*SR),b=ctx.createBuffer(2,n,SR);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<n;i++)d[i]=rnd()*Math.pow(1-i/n,3)}conv.buffer=b}
 const dlIn=ctx.createGain(),dl=ctx.createDelay(3),fb=ctx.createGain(),dlT=ctx.createBiquadFilter(),dlRet=ctx.createGain();
 dlT.type='lowpass';dlT.frequency.value=4000;fb.gain.value=.35;dlRet.gain.value=.6;
 dlIn.connect(dl);dl.connect(dlT);dlT.connect(fb);fb.connect(dl);dlT.connect(dlRet);dlRet.connect(bus);
-const fx={mRev:0,mDly:0,rvSize:2.2,rvRet:.7,dlDiv:'0.75',dlFb:.35,dlRet:.6,cThr:-14,cRat:3,vol:.85};
+const fx={lowLat:true,mRev:0,mDly:0,rvSize:2.2,rvRet:.7,dlDiv:'0.75',dlFb:.35,dlRet:.6,cThr:-14,cRat:3,vol:.85};
 const FXDEF=[
  {k:'rvSize',l:'Reverb · tamanho (s)',min:.4,max:6,step:.1,f:v=>v.toFixed(1)+' s',a:v=>makeIR(v)},
  {k:'rvRet',l:'Reverb · retorno',min:0,max:1.5,step:.01,f:v=>Math.round(v*100)+'%',a:v=>rvRet.gain.value=v},
@@ -564,7 +567,7 @@ function hit(k,v,key,abs){
  if(!repeatOn){h.voice=playPad(idx,v,0,ov);if(playing&&rec)h.ev=recHit(idx,v,ov)}
  if(levels&&abs==null)lights[bank*16+k]=Math.max(lights[bank*16+k],.9);
  held.set(key,h);
- if(!levels&&sel!==idx){sel=idx;selChanged()}
+ if(!levels&&sel!==idx){sel=idx;requestAnimationFrame(selChanged)}
 }
 function release(key){
  const h=held.get(key);if(!h)return;held.delete(key);
@@ -784,6 +787,9 @@ let sayT;function say(m){$('#status').textContent=m;clearTimeout(sayT);sayT=setT
 /* ---------- tela cheia, teclado, MIDI ---------- */
 function fs(){try{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>say('Tela cheia bloqueada aqui'))}catch(e){say('Tela cheia indisponível')}}
 $('#fsBtn').onclick=fs;
+function syncLat(){const b=$('#latBtn');b.classList.toggle('on',lowLat);const ms=((ctx.baseLatency||0)+(ctx.outputLatency||0))*1000+(lowLat?0:6);b.textContent=(lowLat?'Baixa latência':'Compressor')+(ctx.state==='running'&&ms>0?' · ≈'+Math.round(ms)+' ms':'')}
+$('#latBtn').onclick=()=>{lowLat=!lowLat;fx.lowLat=lowLat;route();syncLat();save();say(lowLat?'Baixa latência: compressor fora do caminho, limitador suave no lugar':'Compressor mestre ligado (soma alguns ms de atraso)')};
+setInterval(syncLat,1000);
 addEventListener('keydown',e=>{
  if(e.target.matches('input[type=number],input[type=text],select'))return;
  if(e.metaKey||e.ctrlKey){if(e.code==='KeyZ'){e.preventDefault();doUndo()}return}
@@ -843,7 +849,7 @@ function demo(){ // batida de exemplo
 }
 load();demo();demo2();demo3();
 $('#bpmIn').value=bpm;$('#rBpm').textContent=bpm.toFixed(1);$('#swIn').value=swing;$('#qSel').value=quant;
-makeIR(fx.rvSize);rvRet.gain.value=fx.rvRet;fb.gain.value=fx.dlFb;dlRet.gain.value=fx.dlRet;comp.threshold.value=fx.cThr;comp.ratio.value=fx.cRat;master.gain.value=fx.vol;setDelay();
+lowLat=fx.lowLat!==false;route();makeIR(fx.rvSize);rvRet.gain.value=fx.rvRet;fb.gain.value=fx.dlFb;dlRet.gain.value=fx.dlRet;comp.threshold.value=fx.cThr;comp.ratio.value=fx.cRat;master.gain.value=fx.vol;setDelay();
 renderPads();syncSeqUI();selChanged();setXY(1,0);
 
 /* ---------- joystick ---------- */
@@ -924,6 +930,7 @@ $('#jReset').onclick=()=>{jmap={};learnBtn=null;renderJmap();save();say('Botões
 $('#jFix').onclick=()=>{JORD.forEach(bi=>jmap[bi]=bank*16+jCol(bi));renderJmap();save();say('Fileira atual fixada nos botões')};
 $('#jSwapB').onclick=()=>{const a=+$('#jSwA').value,b=+$('#jSwB').value;if(a===b)return;const ta=jTarget(a),tb=jTarget(b);jmap[a]=tb;jmap[b]=ta;renderJmap();save();say(`${JNAME[a]} ⇄ ${JNAME[b]}`)};
 $('#jSwA').innerHTML=$('#jSwB').innerHTML=JORD.map(bi=>`<option value="${bi}">${JNAME[bi]}</option>`).join('');$('#jSwB').value='0';
+setInterval(pollGP,4);
 $('#jVib').onclick=e=>{vib=!vib;e.target.classList.toggle('on',vib);if(vib)rumble(.4,.6,80)};
 /* desenho do controle */
 const SV=$('#pad');
@@ -993,7 +1000,6 @@ syncSends();applySends();
 const md=new Float32Array(ana.fftSize);let shownPos=null,mv=0;
 function frame(){
  const now=ctx.currentTime;
- pollGP();
  while(uiQ.length&&uiQ[0].t<=now){const q=uiQ.shift();if(q.f!=null)lights[q.f]=Math.max(lights[q.f],.35+.65*q.v);if(q.pos!=null&&q.s===cur)shownPos=q.pos}
  if(uiQ.length>4000)uiQ.splice(0,uiQ.length-500);
  if(!playing)shownPos=pos<0?0:shownPos;

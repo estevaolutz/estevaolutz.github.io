@@ -19,6 +19,9 @@ Nomes dos botões, como o Estevão usa: X=0, Círculo=1, Quadrado=2, Triângulo=
 - Vibração (`rumble`) em cada toque, desligável no botão Vibração.
 - Aba Joystick (padrão) desenha o controle em SVG com o nome do som de cada botão.
 
+## Sends (16/12/2026, pedido do Estevão)
+- Painel "Sends" embaixo do transporte (ocupa o espaço livre da coluna da esquerda): envios do pad selecionado (`fx1` reverb, `fx2` delay), envios do mestre (`fx.mRev`, `fx.mDly` → `revSend`/`dlySend`, que somam com o analógico direito em `applySends()`) e retornos (`rvRet`, `dlRet`, realimentação, tempo do delay). Fica em sincronia com as abas Programa e Efeitos; salvo no `localStorage['manete-v1']`.
+
 ## Regras
 - Tecla F = tela cheia (nunca usar F para outra função).
 - Botão Voltar vem de `/lib/voltar.js` (`data-voltar="embaixo"`).

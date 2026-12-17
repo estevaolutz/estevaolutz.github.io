@@ -197,6 +197,33 @@ h1,.lbl,.rd b{font-family:"Barlow Condensed",sans-serif}
   <button id="undoB" title="Desfazer (Z)">Desfazer</button>
   <button id="clrB">Limpar seq</button>
  </div>
+ <style>
+ .sends{background:var(--panel);border:1px solid #33353a;border-radius:10px;padding:12px;display:grid;gap:10px}
+ .sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 16px}
+ .sends h3{margin:0;font:700 20px/1.1 "Barlow Condensed",sans-serif}
+ .sends .sub{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+ .sgrid .prm{align-content:start}
+ </style>
+ <div class="sends" id="sends">
+  <h3>Sends</h3>
+  <div class="sub"><span class="lbl">Pad selecionado</span><b id="sdPad" style="color:var(--cy)"></b></div>
+  <div class="sgrid">
+   <div class="prm"><label for="sd_fx1">Reverb</label><output id="so_fx1"></output><input type="range" id="sd_fx1" data-p="fx1" min="0" max="1" step="0.01"></div>
+   <div class="prm"><label for="sd_fx2">Delay</label><output id="so_fx2"></output><input type="range" id="sd_fx2" data-p="fx2" min="0" max="1" step="0.01"></div>
+  </div>
+  <div class="sub"><span class="lbl">Mestre</span><span class="note">tudo o que toca vai para o efeito; o analógico direito soma por cima</span></div>
+  <div class="sgrid">
+   <div class="prm"><label for="sd_mRev">Reverb</label><output id="so_mRev"></output><input type="range" id="sd_mRev" data-m="mRev" min="0" max="1" step="0.01"></div>
+   <div class="prm"><label for="sd_mDly">Delay</label><output id="so_mDly"></output><input type="range" id="sd_mDly" data-m="mDly" min="0" max="1" step="0.01"></div>
+  </div>
+  <div class="sub"><span class="lbl">Retornos</span></div>
+  <div class="sgrid">
+   <div class="prm"><label for="sd_rvRet">Reverb · retorno</label><output id="so_rvRet"></output><input type="range" id="sd_rvRet" data-r="rvRet" min="0" max="1.5" step="0.01"></div>
+   <div class="prm"><label for="sd_dlRet">Delay · retorno</label><output id="so_dlRet"></output><input type="range" id="sd_dlRet" data-r="dlRet" min="0" max="1.5" step="0.01"></div>
+   <div class="prm"><label for="sd_dlFb">Delay · realimentação</label><output id="so_dlFb"></output><input type="range" id="sd_dlFb" data-r="dlFb" min="0" max="0.9" step="0.01"></div>
+   <div class="prm"><label for="sd_dlDiv">Delay · tempo</label><output></output><select id="sd_dlDiv" style="grid-column:1/-1"><option value="1">1/4</option><option value="0.75">3/16</option><option value="0.5">1/8</option><option value="0.3333">1/8T</option><option value="0.25">1/16</option></select></div>
+  </div>
+ </div>
 </section>
 
 <style>
@@ -406,7 +433,7 @@ function makeIR(s){const n=Math.floor(s*SR),b=ctx.createBuffer(2,n,SR);for(let c
 const dlIn=ctx.createGain(),dl=ctx.createDelay(3),fb=ctx.createGain(),dlT=ctx.createBiquadFilter(),dlRet=ctx.createGain();
 dlT.type='lowpass';dlT.frequency.value=4000;fb.gain.value=.35;dlRet.gain.value=.6;
 dlIn.connect(dl);dl.connect(dlT);dlT.connect(fb);fb.connect(dl);dlT.connect(dlRet);dlRet.connect(bus);
-const fx={rvSize:2.2,rvRet:.7,dlDiv:'0.75',dlFb:.35,dlRet:.6,cThr:-14,cRat:3,vol:.85};
+const fx={mRev:0,mDly:0,rvSize:2.2,rvRet:.7,dlDiv:'0.75',dlFb:.35,dlRet:.6,cThr:-14,cRat:3,vol:.85};
 const FXDEF=[
  {k:'rvSize',l:'Reverb · tamanho (s)',min:.4,max:6,step:.1,f:v=>v.toFixed(1)+' s',a:v=>makeIR(v)},
  {k:'rvRet',l:'Reverb · retorno',min:0,max:1.5,step:.01,f:v=>Math.round(v*100)+'%',a:v=>rvRet.gain.value=v},
@@ -602,7 +629,7 @@ function renderProg(){
 function syncProg(){const p=pads[sel];$('#pName').textContent=padLabel(sel)+' · '+p.name;
  PRM.forEach(d=>{const i=$('#pp_'+d.k);if(!i)return;i.value=Math.round(toN(d,p[d.k])*1000);$('#po_'+d.k).textContent=FMT[d.k](p[d.k])});
  $('#pMode').textContent='Modo: '+(p.mode==='note'?'Note on':'One shot');$('#pMono').textContent=p.mono?'Mono':'Poly';}
-$('#params').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;const d=PRM.find(x=>x.k===k);pads[sel][k]=fromN(d,e.target.value/1000);$('#po_'+k).textContent=FMT[k](pads[sel][k]);syncQ();save()});
+$('#params').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;queueMicrotask(()=>{try{syncSends()}catch(_){}});const d=PRM.find(x=>x.k===k);pads[sel][k]=fromN(d,e.target.value/1000);$('#po_'+k).textContent=FMT[k](pads[sel][k]);syncQ();save()});
 $('#pMode').onclick=()=>{const p=pads[sel];p.mode=p.mode==='note'?'one':'note';syncProg();save()};
 $('#pMono').onclick=()=>{pads[sel].mono=!pads[sel].mono;syncProg();save()};
 let clip=null;
@@ -627,7 +654,7 @@ function renderFx(){
  $('#fxp').innerHTML=FXDEF.map(d=>d.sel?`<div class="prm"><label for="fx_${d.k}">${d.l}</label><output></output><select id="fx_${d.k}" data-k="${d.k}" style="grid-column:1/-1">${d.sel.map(([v,l])=>`<option value="${v}"${v===fx[d.k]?' selected':''}>${l}</option>`).join('')}</select></div>`
  :`<div class="prm"><label for="fx_${d.k}">${d.l}</label><output id="fo_${d.k}">${d.f(fx[d.k])}</output><input type="range" id="fx_${d.k}" data-k="${d.k}" min="${d.min}" max="${d.max}" step="${d.step}" value="${fx[d.k]}"></div>`).join('');
 }
-$('#fxp').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;const d=FXDEF.find(x=>x.k===k);fx[k]=d.sel?e.target.value:+e.target.value;if(!d.sel)$('#fo_'+k).textContent=d.f(fx[k]);if(k!=='rvSize')d.a(fx[k]);save()});
+$('#fxp').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;queueMicrotask(()=>{try{syncSends()}catch(_){}});const d=FXDEF.find(x=>x.k===k);fx[k]=d.sel?e.target.value:+e.target.value;if(!d.sel)$('#fo_'+k).textContent=d.f(fx[k]);if(k!=='rvSize')d.a(fx[k]);save()});
 $('#fxp').addEventListener('change',e=>{if(e.target.dataset.k==='rvSize')makeIR(fx.rvSize)});
 const xy=$('#xy');let xyLock=false,xyDown=false;
 function setXY(nx,ny){nx=Math.max(0,Math.min(1,nx));ny=Math.max(0,Math.min(1,ny));xy.style.setProperty('--x',nx*100+'%');xy.style.setProperty('--y',ny*100+'%');
@@ -750,7 +777,7 @@ function toggleRepeat(){repeatOn=!repeatOn;$('#nrB').classList.toggle('on',repea
 $('#nrB').onclick=toggleRepeat;$('#nrSel').addEventListener('change',e=>rRate=+e.target.value);
 $('#erB').onclick=e=>{erase=!erase;e.target.classList.toggle('on',erase);if(erase)say('Erase: toque um pad para apagar as notas dele nesta sequência')};
 
-function selChanged(){$$('#pads .pad').forEach(el=>el.classList.toggle('sel',!levels&&bank*16+ +el.dataset.k===sel));$('#rPad').textContent=padLabel(sel)+' '+pads[sel].name;syncQ();
+function selChanged(){if(typeof syncSends==='function')try{syncSends()}catch(e){}$$('#pads .pad').forEach(el=>el.classList.toggle('sel',!levels&&bank*16+ +el.dataset.k===sel));$('#rPad').textContent=padLabel(sel)+' '+pads[sel].name;syncQ();
  if(view==='prog')syncProg();if(view==='sample'){slices=[];drawWave()}if(view==='grid')drawGrid()}
 let sayT;function say(m){$('#status').textContent=m;clearTimeout(sayT);sayT=setTimeout(()=>$('#status').textContent=midiMsg||'Pronto.',5000)}
 
@@ -878,7 +905,7 @@ function pollGP(){
  const r2=B[7]||0;if(Math.abs(r2-rtv)>.01){rtv=r2;const t=ctx.currentTime;dubSend.gain.setTargetAtTime(rtv*1.1,t,.03);fb.gain.setTargetAtTime(fx.dlFb+rtv*(.86-fx.dlFb),t,.05)}
  // analógicos
  if(!lsLock){stk[0]=dz(A[0]||0);stk[1]=dz(A[1]||0);djFilter(stk[0],stk[1])}
- if(!rsLock){stk[2]=dz(A[2]||0);stk[3]=dz(A[3]||0);setTuneLive(stk[2]*12);const t=ctx.currentTime;revSend.gain.setTargetAtTime(Math.max(0,-stk[3])*1.2,t,.04);dlySend.gain.setTargetAtTime(Math.max(0,stk[3])*1.1,t,.04)}
+ if(!rsLock){stk[2]=dz(A[2]||0);stk[3]=dz(A[3]||0);setTuneLive(stk[2]*12);applySends()}
  prevB=B;
 }
 const JNAME={2:'Quadrado',0:'X',3:'Triângulo',1:'Círculo',14:'Direcional ←',13:'Direcional ↓',12:'Direcional ↑',15:'Direcional →',4:'LB',5:'RB'},JORD=[2,0,3,1,14,13,12,15,4,5],DCOL={14:0,13:1,12:2,15:3};
@@ -944,6 +971,24 @@ function drawJoy(){
 addEventListener('gamepadconnected',e=>say('Joystick conectado: '+e.gamepad.id.slice(0,40)));
 addEventListener('gamepaddisconnected',()=>say('Joystick desconectado'));
 
+/* ---------- sends ---------- */
+const pct=v=>Math.round(v*100)+'%';
+function applySends(){const t=ctx.currentTime;revSend.gain.setTargetAtTime(fx.mRev+Math.max(0,-stk[3])*1.2,t,.04);dlySend.gain.setTargetAtTime(fx.mDly+Math.max(0,stk[3])*1.1,t,.04)}
+function syncSends(){
+ const p=pads[sel];$('#sdPad').textContent=padLabel(sel)+' · '+p.name;
+ for(const k of['fx1','fx2']){$('#sd_'+k).value=p[k];$('#so_'+k).textContent=pct(p[k])}
+ for(const k of['mRev','mDly','rvRet','dlRet','dlFb']){$('#sd_'+k).value=fx[k];$('#so_'+k).textContent=pct(fx[k])}
+ $('#sd_dlDiv').value=fx.dlDiv;
+}
+$('#sends').addEventListener('input',e=>{const el=e.target,v=+el.value;
+ if(el.dataset.p){pads[sel][el.dataset.p]=v;if(view==='prog')syncProg()}
+ else if(el.dataset.m){fx[el.dataset.m]=v;applySends()}
+ else if(el.dataset.r){fx[el.dataset.r]=v;const t=ctx.currentTime;if(el.dataset.r==='rvRet')rvRet.gain.setTargetAtTime(v,t,.03);if(el.dataset.r==='dlRet')dlRet.gain.setTargetAtTime(v,t,.03);if(el.dataset.r==='dlFb')fb.gain.setTargetAtTime(v,t,.03)}
+ else if(el.id==='sd_dlDiv'){fx.dlDiv=el.value;setDelay()}
+ if(view==='fx')renderFx();
+ syncSends();save()});
+$('#sd_dlDiv').addEventListener('change',e=>{fx.dlDiv=e.target.value;setDelay();if(view==='fx')renderFx();save()});
+syncSends();applySends();
 /* ---------- animação ---------- */
 const md=new Float32Array(ana.fftSize);let shownPos=null,mv=0;
 function frame(){

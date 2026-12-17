@@ -120,6 +120,10 @@ h1,.lbl,.rd b{font-family:"Barlow Condensed",sans-serif}
   <div class="view on" data-v="joy">
    <div class="row"><span class="lbl">Joystick</span><b id="jStat" style="color:var(--yl)">nenhum conectado — aperte um botão do controle</b><button id="jVib" class="on">Vibração</button></div>
    <svg id="pad" viewBox="0 0 720 330" style="width:100%;max-height:340px"></svg>
+   <style>.jmap{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}.jm{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:6px;align-items:center;background:#12161c;border:1px solid #20262f;border-radius:8px;padding:6px 8px}.jm b{font:600 16px "Barlow Condensed",sans-serif}.jm.lrn{border-color:#ffc531}.jm select{min-width:0;width:100%;font-size:14px}</style>
+   <div class="row"><span class="lbl">Mapa dos botões</span><span class="note">Escolha o som de cada botão, ou clique em Aprender (ou no botão no desenho) e toque um pad. Em amarelo, os botões fixos.</span></div>
+   <div class="jmap" id="jmap"></div>
+   <div class="row"><button id="jFix">Fixar a fileira atual nos botões</button><span class="lbl">Trocar</span><select id="jSwA"></select><span>⇄</span><select id="jSwB"></select><button id="jSwapB">Trocar</button><button id="jReset">Restaurar padrão</button></div>
    <div class="keys" id="jLegend"></div>
   </div>
 
@@ -214,6 +218,7 @@ h1,.lbl,.rd b{font-family:"Barlow Condensed",sans-serif}
 .pad .n{position:absolute;left:8px;top:5px;font:700 15px "Barlow Condensed",sans-serif;color:#ffffffa0}
 .pad .t{position:absolute;left:8px;right:6px;bottom:6px;font-size:12px;color:#ffffffc8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pad.mu{opacity:.45}
+.pad.gd{border-color:#ffc53199;box-shadow:inset 0 -6px 12px #0006,inset 0 0 0 2px #ffc53155,0 0 calc(var(--l)*26px) color-mix(in srgb,var(--c) calc(var(--l)*100%),transparent)}
 .pad.gr{border-color:#3dffd0aa;box-shadow:inset 0 -6px 12px #0006,inset 0 0 0 2px #3dffd066,0 0 calc(var(--l)*26px) color-mix(in srgb,var(--c) calc(var(--l)*100%),transparent)}
 .pad.drop{outline:2px dashed var(--yl)}
 </style>
@@ -518,18 +523,19 @@ function recPress(){
 function dubPress(){if(rec){rec=null;syncTrans();return}pushUndo();rec='dub';if(!playing)start(true,true);else syncTrans()}
 
 /* ---------- performance: pads ---------- */
-let gpRow=0,bank=0,sel=0,fullLevel=false,levels=false,lvSrc=0,lvMode='vel',repeatOn=false,rRate=24,erase=false;
+let jmap={},learnBtn=null,gpRow=0,bank=0,sel=0,fullLevel=false,levels=false,lvSrc=0,lvMode='vel',repeatOn=false,rRate=24,erase=false;
 const held=new Map();
 function lvOv(k){const o={};if(lvMode==='tune')o.tune=k-8;if(lvMode==='cut')o.cut=Math.round(100*Math.pow(200,k/15));if(lvMode==='dec')o.dec=+(.03*Math.pow(133,k/15)).toFixed(3);return o}
-function hit(k,v,key){
+function hit(k,v,key,abs){
  unlock();
- let idx=bank*16+k,ov={};
- if(levels){idx=lvSrc;ov=lvOv(k);if(lvMode==='vel')v=(k+1)/16}
+ let idx=abs??bank*16+k,ov={};
+ if(learnBtn!=null&&!String(key).startsWith('g')){jmap[learnBtn]=idx;say(`${JNAME[learnBtn]} agora toca ${padLabel(idx)} · ${pads[idx].name}`);learnBtn=null;renderJmap();save()}
+ if(levels&&abs==null){idx=lvSrc;ov=lvOv(k);if(lvMode==='vel')v=(k+1)/16}
  else if(fullLevel)v=1;
- if(erase){pushUndo();const n=seqs[cur].ev.length;seqs[cur].ev=seqs[cur].ev.filter(e=>e.p!==idx);dirty();lights[bank*16+k]=1;say(`Apagadas ${n-seqs[cur].ev.length} notas de ${pads[idx].name}`);return}
+ if(erase){pushUndo();const n=seqs[cur].ev.length;seqs[cur].ev=seqs[cur].ev.filter(e=>e.p!==idx);dirty();lights[idx]=1;say(`Apagadas ${n-seqs[cur].ev.length} notas de ${pads[idx].name}`);return}
  const h={idx,v,ov,k};
  if(!repeatOn){h.voice=playPad(idx,v,0,ov);if(playing&&rec)h.ev=recHit(idx,v,ov)}
- if(levels)lights[bank*16+k]=Math.max(lights[bank*16+k],.9);
+ if(levels&&abs==null)lights[bank*16+k]=Math.max(lights[bank*16+k],.9);
  held.set(key,h);
  if(!levels&&sel!==idx){sel=idx;selChanged()}
 }
@@ -553,7 +559,7 @@ $('#banks').innerHTML=BANKS.map((b,i)=>`<button data-b="${i}" class="${i?'':'on'
 $('#banks').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setBank(+b.dataset.b)});
 function setBank(b){bank=b;$$('#banks button').forEach(x=>x.classList.toggle('on',+x.dataset.b===b));renderPads();if(view==='grid')drawGrid();if(view==='mix')renderMix();$('#gBank').textContent=$('#mBank').textContent=BL[b]}
 function renderPads(){
- $('#pads').innerHTML=ORDER.map(k=>{const i=bank*16+k,p=pads[i];return `<div class="pad${i===sel&&!levels?' sel':''}${p.mute?' mu':''}${(k>>2)===gpRow?' gr':''}" data-k="${k}" style="--c:${BANKS[bank].c}"><span class="n">${k+1}</span><span class="t"></span></div>`}).join('');
+ $('#pads').innerHTML=ORDER.map(k=>{const i=bank*16+k,p=pads[i];return `<div class="pad${i===sel&&!levels?' sel':''}${p.mute?' mu':''}${(k>>2)===gpRow?' gr':(k>>2)===(gpRow+1)%4?' gd':''}" data-k="${k}" style="--c:${BANKS[bank].c}"><span class="n">${k+1}</span><span class="t"></span></div>`}).join('');
  $$('#pads .pad').forEach(el=>{const k=+el.dataset.k;el.querySelector('.t').textContent=levels?lvLabel(k):pads[bank*16+k].name});
 }
 function lvLabel(k){if(lvMode==='vel')return 'Vel '+Math.round((k+1)/16*127);if(lvMode==='tune')return (k-8>0?'+':'')+(k-8)+' st';if(lvMode==='cut')return fmtHz(Math.round(100*Math.pow(200,k/15)));return fmtDec(.03*Math.pow(133,k/15))}
@@ -758,6 +764,7 @@ addEventListener('keydown',e=>{
  if(k>=0){e.preventDefault();if(!e.repeat)hit(k,.85,'k'+e.code);return}
  if(e.repeat)return;
  switch(e.code){
+  case 'Escape':if(learnBtn!=null){learnBtn=null;renderJmap();say('Aprender cancelado')}break;
   case 'KeyF':fs();break;case 'Space':e.preventDefault();playing?stop():start(false,false);break;
   case 'KeyR':recPress();break;case 'KeyV':dubPress();break;case 'KeyN':toggleRepeat();break;case 'KeyB':tap();break;case 'KeyZ':doUndo();break;
   case 'Digit1':case 'Digit2':case 'Digit3':case 'Digit4':setBank(+e.code.slice(-1)-1+(e.shiftKey?4:0));break;case 'Digit5':setBank(8);break;
@@ -772,8 +779,8 @@ try{navigator.requestMIDIAccess&&navigator.requestMIDIAccess().then(m=>{
 
 /* ---------- salvar ---------- */
 const KEY='manete-v1';let svT;
-function save(){clearTimeout(svT);svT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify({bpm,swing,quant,cur,seqs:seqs.map(s=>({bars:s.bars,ev:s.ev.map(({skip,...e})=>e)})),song,fx,pads:pads.map(p=>{const{buf,_rb,_rs,def,...r}=p;return r})}))}catch(e){}},600)}
-function load(){try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(!d)return;bpm=d.bpm||90;swing=d.swing||50;quant=d.quant??24;cur=d.cur||0;if(d.seqs)seqs=d.seqs;if(d.song)song=d.song;if(d.fx)Object.assign(fx,d.fx);
+function save(){clearTimeout(svT);svT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify({jmap,bpm,swing,quant,cur,seqs:seqs.map(s=>({bars:s.bars,ev:s.ev.map(({skip,...e})=>e)})),song,fx,pads:pads.map(p=>{const{buf,_rb,_rs,def,...r}=p;return r})}))}catch(e){}},600)}
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(!d)return;if(d.jmap)jmap=d.jmap;bpm=d.bpm||90;swing=d.swing||50;quant=d.quant??24;cur=d.cur||0;if(d.seqs)seqs=d.seqs;if(d.song)song=d.song;if(d.fx)Object.assign(fx,d.fx);
  (d.pads||[]).forEach((q,i)=>{if(!pads[i])return;const p=pads[i];if(q.src==='user'){return}Object.assign(p,q);p.buf=i<64?bufOf(p.src):null;if(i<gq)ensureBuf(p)})}catch(e){}}
 function demo3(){ // batida do banco Especial na Seq 3
  const s=seqs[2];if(s.ev.length)return;const B=4*PPQ,I=128;
@@ -815,13 +822,13 @@ renderPads();syncSeqUI();selChanged();setXY(1,0);
 /* ---------- joystick ---------- */
 // Nomes dos botões (controle estilo PlayStation): X=0, Círculo=1, Quadrado=2, Triângulo=3, LB=4, RB=5, LT=6, RT=7, Select=8, Start=9, L3=10, R3=11, Direcional ↑12 ↓13 ←14 →15, Home=16
 const FACE=[[2,0,'Quadrado','□'],[0,1,'X','✕'],[3,2,'Triângulo','△'],[1,3,'Círculo','○']]; // botão → coluna da fileira
-let prevB=[],gpName='',gpRepeat=false,selUsed=false,lsLock=false,rsLock=false,djOn=false,rtv=0,lt=0,vib=true,gpObj=null,stk=[0,0,0,0];
+let prevB=[],gpName='',gpRepeat=false,selUsed=false,startUsed=false,lsLock=false,rsLock=false,djOn=false,rtv=0,lt=0,vib=true,gpObj=null,stk=[0,0,0,0];
 const dubSend=ctx.createGain();dubSend.gain.value=0;bus.connect(dubSend);dubSend.connect(dlIn);
 const revSend=ctx.createGain();revSend.gain.value=0;bus.connect(revSend);revSend.connect(rvIn);
 const dlySend=ctx.createGain();dlySend.gain.value=0;bus.connect(dlySend);dlySend.connect(dlIn);
 const dz=v=>Math.abs(v)<.14?0:(v-Math.sign(v)*.14)/.86;
 function rumble(s=.25,w=.55,d=35){if(!vib||!gpObj)return;try{gpObj.vibrationActuator?.playEffect?.('dual-rumble',{startDelay:0,duration:d,weakMagnitude:w,strongMagnitude:s})?.catch(()=>{})}catch(e){}}
-function setRow(r){gpRow=(r+4)%4;renderPads();say('Fileira '+(gpRow+1)+': pads '+(gpRow*4+1)+'–'+(gpRow*4+4))}
+function setRow(r){gpRow=(r+4)%4;const d=(gpRow+1)%4;renderPads();say(`Botões: pads ${gpRow*4+1}–${gpRow*4+4} · direcional: pads ${d*4+1}–${d*4+4}`)}
 function djFilter(x,y){
  const t=ctx.currentTime;
  if(!x&&!y){if(djOn){xyF.type='lowpass';xyF.frequency.setTargetAtTime(20000,t,.03);xyF.Q.setTargetAtTime(.7,t,.03);djOn=false}return}
@@ -845,14 +852,20 @@ function pollGP(){
  const dn=i=>(B[i]||0)>.5,was=i=>(prevB[i]||0)>.5,pr=i=>dn(i)&&!was(i),rl=i=>!dn(i)&&was(i);
  if(B.some((v,i)=>v>.5&&!was(i)))unlock();
  const sel=dn(8),vel=fullLevel?1:.9;
- for(const[bi,col]of FACE){if(pr(bi)){if(sel)selCombo(bi);else{hit(gpRow*4+col,vel,'g'+bi);rumble()}}if(rl(bi))release('g'+bi)}
- if(pr(4)){hit(0,vel,'g4');rumble(.5,.3)}if(rl(4))release('g4');
- if(pr(5)){hit(1,vel,'g5');rumble(.35,.5)}if(rl(5))release('g5');
- if(pr(12)){if(sel){selUsed=true;setBpm(bpm+1)}else setRow(gpRow+1)}
- if(pr(13)){if(sel){selUsed=true;setBpm(bpm-1)}else setRow(gpRow-1)}
- if(pr(14)){if(sel){selUsed=true;swing=Math.max(50,swing-2);$('#swIn').value=swing;say('Swing '+swing+'%')}else setBank((bank+NB-1)%NB)}
- if(pr(15)){if(sel){selUsed=true;swing=Math.min(75,swing+2);$('#swIn').value=swing;say('Swing '+swing+'%')}else setBank((bank+1)%NB)}
- if(pr(9)){playing?stop():start(false,false)}
+ for(const[bi]of FACE){if(pr(bi)){if(sel)selCombo(bi);else{jHit(bi,vel);rumble()}}if(rl(bi))release('g'+bi)}
+ if(pr(4)){jHit(4,vel);rumble(.5,.3)}if(rl(4))release('g4');
+ if(pr(5)){jHit(5,vel);rumble(.35,.5)}if(rl(5))release('g5');
+ const stt=dn(9);
+ for(const bi of[12,13,14,15]){
+  if(pr(bi)){
+   if(sel){selUsed=true;if(bi===12)setRow(gpRow+1);if(bi===13)setRow(gpRow-1);if(bi===14)setBank((bank+NB-1)%NB);if(bi===15)setBank((bank+1)%NB)}
+   else if(stt){startUsed=true;if(bi===12)setBpm(bpm+1);if(bi===13)setBpm(bpm-1);if(bi===14||bi===15){swing=Math.max(50,Math.min(75,swing+(bi===15?2:-2)));$('#swIn').value=swing;save();say('Swing '+swing+'%')}}
+   else{jHit(bi,vel);rumble(.2,.45)}
+  }
+  if(rl(bi))release('g'+bi);
+ }
+ if(pr(9))startUsed=false;
+ if(rl(9)&&!startUsed){playing?stop():start(false,false)}
  if(pr(8))selUsed=false;
  if(rl(8)&&!selUsed)dubPress();
  if(pr(10)){lsLock=!lsLock;say('Filtro '+(lsLock?'travado':'solto'))}
@@ -868,14 +881,30 @@ function pollGP(){
  if(!rsLock){stk[2]=dz(A[2]||0);stk[3]=dz(A[3]||0);setTuneLive(stk[2]*12);const t=ctx.currentTime;revSend.gain.setTargetAtTime(Math.max(0,-stk[3])*1.2,t,.04);dlySend.gain.setTargetAtTime(Math.max(0,stk[3])*1.1,t,.04)}
  prevB=B;
 }
+const JNAME={2:'Quadrado',0:'X',3:'Triângulo',1:'Círculo',14:'Direcional ←',13:'Direcional ↓',12:'Direcional ↑',15:'Direcional →',4:'LB',5:'RB'},JORD=[2,0,3,1,14,13,12,15,4,5],DCOL={14:0,13:1,12:2,15:3};
+const jCol=bi=>bi===4?0:bi===5?1:bi in DCOL?((gpRow+1)%4)*4+DCOL[bi]:gpRow*4+FACE.find(f=>f[0]===bi)[1];
+const jTarget=bi=>jmap[bi]!=null&&pads[jmap[bi]]?jmap[bi]:bank*16+jCol(bi);
+function jHit(bi,v){if(jmap[bi]!=null&&pads[jmap[bi]])hit(0,v,'g'+bi,jmap[bi]);else hit(jCol(bi),v,'g'+bi)}
+const padOpts=BANKS.map((b,bi)=>`<optgroup label="${BL[bi]} · ${b.n}">`+b.p.map((_,k)=>`<option value="${bi*16+k}">${BL[bi]}${String(k+1).padStart(2,'0')} · ${pads[bi*16+k].name}</option>`).join('')+'</optgroup>').join('');
+function renderJmap(){
+ $('#jmap').innerHTML=JORD.map(bi=>{const def=bi===4?'Banco · pad 1':bi===5?'Banco · pad 2':bi in DCOL?'Fileira amarela · '+(DCOL[bi]+1):'Fileira verde · '+(FACE.find(f=>f[0]===bi)[1]+1);
+  return `<div class="jm${learnBtn===bi?' lrn':''}"><b>${JNAME[bi]}</b><select data-b="${bi}" aria-label="Som do botão ${JNAME[bi]}"><option value="">${def}</option>${padOpts}</select><button data-l="${bi}" class="${learnBtn===bi?'on':''}">${learnBtn===bi?'Toque um pad…':'Aprender'}</button></div>`}).join('');
+ JORD.forEach(bi=>{$(`#jmap select[data-b="${bi}"]`).value=jmap[bi]!=null?String(jmap[bi]):''});
+}
+$('#jmap').addEventListener('change',e=>{const bi=+e.target.dataset.b;if(e.target.value==='')delete jmap[bi];else jmap[bi]=+e.target.value;save()});
+$('#jmap').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const bi=+b.dataset.l;learnBtn=learnBtn===bi?null:bi;renderJmap();if(learnBtn!=null)say(`Toque na tela (ou no teclado/MIDI) o pad que o ${JNAME[bi]} vai tocar`)});
+$('#jReset').onclick=()=>{jmap={};learnBtn=null;renderJmap();save();say('Botões voltaram ao padrão: seguem a fileira e o banco')};
+$('#jFix').onclick=()=>{JORD.forEach(bi=>jmap[bi]=bank*16+jCol(bi));renderJmap();save();say('Fileira atual fixada nos botões')};
+$('#jSwapB').onclick=()=>{const a=+$('#jSwA').value,b=+$('#jSwB').value;if(a===b)return;const ta=jTarget(a),tb=jTarget(b);jmap[a]=tb;jmap[b]=ta;renderJmap();save();say(`${JNAME[a]} ⇄ ${JNAME[b]}`)};
+$('#jSwA').innerHTML=$('#jSwB').innerHTML=JORD.map(bi=>`<option value="${bi}">${JNAME[bi]}</option>`).join('');$('#jSwB').value='0';
 $('#jVib').onclick=e=>{vib=!vib;e.target.classList.toggle('on',vib);if(vib)rumble(.4,.6,80)};
 /* desenho do controle */
 const SV=$('#pad');
 SV.innerHTML=`<style>
-#pad text{font:600 15px "Barlow Condensed",sans-serif;fill:#cfd6df}#pad .s{font-size:13px;fill:#8d939c}#pad .nm{fill:#2ad1ff;font-size:16px}
+#pad text{pointer-events:none;font:600 15px "Barlow Condensed",sans-serif;fill:#cfd6df}#pad .s{font-size:13px;fill:#8d939c}#pad .nm{fill:#2ad1ff;font-size:16px}
 #pad .bt{fill:#1b1d21;stroke:#4a4e55;stroke-width:2}#pad .on{fill:#ff3b30;stroke:#ff8a80}#pad .bd{fill:#2a2c31;stroke:#3d4047;stroke-width:2}
 #pad .tr{fill:#101215;stroke:#3d4047}#pad .fill{fill:#ff3b30}#pad .st{fill:#101215;stroke:#4a4e55;stroke-width:2}#pad .dot{fill:#3dffd0}
-#pad .lk{stroke:#ffc531;stroke-width:3}
+#pad .lk{stroke:#ffc531;stroke-width:3}#pad .nm.fx{fill:#ffc531}#pad [id^=b]{cursor:pointer}
 </style>
 <path class="bd" d="M190 80H530C600 80 640 120 655 190L670 270C678 310 640 330 610 310L540 255H180L110 310C80 330 42 310 50 270L65 190C80 120 120 80 190 80Z"/>
 <rect class="tr" x="130" y="14" width="150" height="16" rx="8"/><rect class="fill" id="sLT" x="130" y="14" width="0" height="16" rx="8"/><text x="130" y="48" class="s">LT · note repeat <tspan id="tLT"></tspan></text>
@@ -884,26 +913,27 @@ SV.innerHTML=`<style>
 <rect class="bt" id="b5" x="440" y="56" width="150" height="22" rx="11"/><text x="450" y="72"><tspan>RB · </tspan><tspan class="nm" id="n5"></tspan></text>
 <g transform="translate(190 160)"><rect class="bt" id="b12" x="-14" y="-44" width="28" height="30" rx="4"/><rect class="bt" id="b13" x="-14" y="14" width="28" height="30" rx="4"/><rect class="bt" id="b14" x="-44" y="-14" width="30" height="28" rx="4"/><rect class="bt" id="b15" x="14" y="-14" width="30" height="28" rx="4"/>
 <text x="0" y="5" text-anchor="middle" id="dC"></text></g>
-<text x="190" y="226" text-anchor="middle" class="s">↑↓ fileira · ←→ banco</text>
-<rect class="bt" id="b8" x="300" y="130" width="44" height="18" rx="9"/><text x="322" y="166" text-anchor="middle" class="s">Select</text>
-<rect class="bt" id="b9" x="376" y="130" width="44" height="18" rx="9"/><text x="398" y="166" text-anchor="middle" class="s">Start</text>
+<text x="190" y="104" text-anchor="middle" class="nm" id="n12"></text><text x="190" y="222" text-anchor="middle" class="nm" id="n13"></text><text x="141" y="164" text-anchor="end" class="nm" id="n14"></text><text x="239" y="164" class="nm" id="n15"></text><text x="150" y="252" text-anchor="middle" class="s">Select + ↑↓ fileira · ←→ banco</text>
+<rect class="bt" id="b8" x="300" y="108" width="44" height="18" rx="9"/><text x="322" y="142" text-anchor="middle" class="s">Select</text>
+<rect class="bt" id="b9" x="376" y="108" width="44" height="18" rx="9"/><text x="398" y="142" text-anchor="middle" class="s">Start</text>
 ${FACE.map(([bi,col,nm,sym])=>{const P={0:[530,200],1:[575,160],2:[485,160],3:[530,120]}[bi];return `<circle class="bt" id="b${bi}" cx="${P[0]}" cy="${P[1]}" r="20"/><text x="${P[0]}" y="${P[1]+5}" text-anchor="middle">${sym}</text>`}).join('')}
 <text x="530" y="92" text-anchor="middle" class="nm" id="n3"></text><text x="530" y="242" text-anchor="middle" class="nm" id="n0"></text>
 <text x="461" y="164" text-anchor="end" class="nm" id="n2"></text><text x="599" y="164" class="nm" id="n1"></text>
 <circle class="st" id="L" cx="285" cy="235" r="32"/><circle class="dot" id="Ld" cx="285" cy="235" r="9"/><text x="285" y="290" text-anchor="middle" class="s">filtro DJ · L3 trava</text>
 <circle class="st" id="R" cx="435" cy="235" r="32"/><circle class="dot" id="Rd" cx="435" cy="235" r="9"/><text x="435" y="290" text-anchor="middle" class="s">afinação · reverb/delay · R3 trava</text>
 <text x="360" y="320" text-anchor="middle" class="s" id="jInfo"></text>`;
-$('#jLegend').innerHTML=`<b>Botões:</b> Quadrado, X, Triângulo e Círculo tocam os 4 pads da fileira atual (da esquerda para a direita) · LB = pad 1 e RB = pad 2 do banco, sempre ·
-<b>Direcional</b> ↑↓ muda a fileira, ←→ o banco · <b>LT</b> segurado = note repeat (leve 1/8, meio 1/16, fundo 1/32) · <b>RT</b> = joga o som no delay e sobe a realimentação ·
+$('#jLegend').innerHTML=`<b>Botões:</b> no padrão, Quadrado, X, Triângulo e Círculo tocam os 4 pads da fileira atual (da esquerda para a direita), LB o pad 1 e RB o pad 2 do banco; no Mapa dos botões cada um pode tocar qualquer som de qualquer banco ·
+<b>Direcional</b> ← ↓ ↑ → tocam os 4 pads da fileira de cima (contorno amarelo nos pads; Quadrado, X, Triângulo e Círculo ficam na fileira de contorno verde) · <b>Select +</b> direcional: ↑↓ muda as fileiras, ←→ o banco · <b>LT</b> segurado = note repeat (leve 1/8, meio 1/16, fundo 1/32) · <b>RT</b> = joga o som no delay e sobe a realimentação ·
 <b>Analógico esquerdo</b>: esquerda fecha um passa-baixa, direita abre um passa-alta, para cima sobe a ressonância · L3 trava o filtro ·
 <b>Analógico direito</b>: ←→ afina tudo ±12 semitons ao vivo, ↑ reverb, ↓ delay · R3 trava ·
-<b>Start</b> play/stop · <b>Select</b> (toque) liga/desliga a gravação (overdub) ·
-<b>Select +</b> X desfaz, Triângulo limpa a sequência, Círculo metrônomo, Quadrado próxima sequência, ↑↓ BPM, ←→ swing.`;
+<b>Start</b> (toque) play/stop; <b>Start +</b> ↑↓ BPM, ←→ swing · <b>Select</b> (toque) liga/desliga a gravação (overdub) ·
+<b>Select +</b> X desfaz, Triângulo limpa a sequência, Círculo metrônomo, Quadrado próxima sequência.`;
+SV.addEventListener('click',e=>{const el=e.target.closest('[id^="b"]');if(!el)return;const bi=+el.id.slice(1);if(!(bi in JNAME))return;learnBtn=bi;renderJmap();say(`Toque o pad que o ${JNAME[bi]} vai tocar`)});
+renderJmap();
 function drawJoy(){
  const on=(id,v)=>{const e=SV.querySelector('#'+id);if(e)e.classList.toggle('on',!!v)};
  for(let i=0;i<16;i++)on('b'+i,(prevB[i]||0)>.5);
- for(const[bi,col]of FACE)$('#n'+bi).textContent=pads[bank*16+gpRow*4+col].name;
- $('#n4').textContent=pads[bank*16].name;$('#n5').textContent=pads[bank*16+1].name;
+ for(const bi of JORD){const t=jTarget(bi),el=$('#n'+bi);el.textContent=(learnBtn===bi?'? ':'')+pads[t].name+(jmap[bi]!=null?' · '+padLabel(t):'');el.classList.toggle('fx',jmap[bi]!=null||learnBtn===bi)}
  $('#sLT').setAttribute('width',150*lt);$('#sRT').setAttribute('width',150*rtv);
  $('#tLT').textContent=repeatOn?'· '+($('#nrSel').selectedOptions[0]?.text||''):'';
  $('#dC').textContent=BL[bank]+(gpRow+1);

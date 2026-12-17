@@ -8,13 +8,14 @@ Sampler no estilo MPC controlado pelo joystick (controle estilo PlayStation). Ar
 
 ## Joystick (Gamepad API, mapeamento "standard")
 Nomes dos botões, como o Estevão usa: X=0, Círculo=1, Quadrado=2, Triângulo=3, LB=4, RB=5, LT=6, RT=7, Select=8, Start=9, L3=10, R3=11, Direcional ↑12 ↓13 ←14 →15, Home=16.
-- Quadrado, X, Triângulo, Círculo = 4 pads da fileira atual (`gpRow`, 0–3 → pads 1–4, 5–8, 9–12, 13–16), nessa ordem da esquerda para a direita (`FACE`).
-- LB = pad 1, RB = pad 2 do banco (sempre). Direcional ↑↓ fileira, ←→ banco.
+- Padrão: Quadrado, X, Triângulo, Círculo = 4 pads da fileira atual (`gpRow`, contorno verde), nessa ordem da esquerda para a direita (`FACE`); Direcional ←, ↓, ↑, → = 4 pads da fileira de cima (`(gpRow+1)%4`, contorno amarelo; `DCOL`); LB = pad 1, RB = pad 2 do banco.
+- **Mapa dos botões** (16/12/2026, pedido do Estevão): cada um desses 10 botões pode tocar qualquer pad de qualquer banco. `jmap[botão] = índice absoluto do pad` (0–143); sem entrada, o botão segue fileira/banco. Editor na aba Joystick: select por botão, "Aprender" (ou clique no botão do desenho) e depois tocar um pad na tela/teclado/MIDI (Esc cancela), "Fixar a fileira atual", "Trocar" dois botões, "Restaurar padrão". Salvo junto no `localStorage['manete-v1']`. Botões fixos aparecem em amarelo no desenho.
+- Select + Direcional: ↑↓ muda as fileiras, ←→ o banco. Start + Direcional: ↑↓ BPM, ←→ swing. Start e Select agem ao soltar quando foram tocados sozinhos.
 - LT pela pressão = note repeat (1/8, 1/16, 1/32); só desliga o repeat se foi o LT que ligou (`gpRepeat`).
 - RT = dub delay: `dubSend` (bus → delay) e realimentação sobe até 0,86.
 - Analógico esquerdo = filtro DJ no `xyF` (esquerda passa-baixa, direita passa-alta, cima ressonância); L3 trava.
 - Analógico direito: X = `tuneLive` ±12 st (afina também as vozes que estão soando), cima = `revSend`, baixo = `dlySend`; R3 trava.
-- Start play/stop; Select tocado sozinho = overdub; Select + X desfaz, + Triângulo limpa, + Círculo metrônomo, + Quadrado próxima sequência, + ↑↓ BPM, + ←→ swing.
+- Start tocado sozinho = play/stop; Select tocado sozinho = overdub; Select + X desfaz, + Triângulo limpa, + Círculo metrônomo, + Quadrado próxima sequência.
 - Vibração (`rumble`) em cada toque, desligável no botão Vibração.
 - Aba Joystick (padrão) desenha o controle em SVG com o nome do som de cada botão.
 

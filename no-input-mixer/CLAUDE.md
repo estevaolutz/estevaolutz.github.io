@@ -71,3 +71,9 @@ Mesa de som virtual para no-input mixing: o som nasce da realimentação do pró
 - Osciloscópio de volta à aba recolhível abaixo do rack (versão de b7b7025), começando fechado (lembra a escolha em `nim-osc`).
 - Rack compacto numa fileira só: 13 módulos de 88 px, knobs 32 px, jacks 30 px, textos 11 px, tudo em 2 colunas; FILTRO LADDER virou só LADDER.
 - No computador (`desk()`), o encaixe considera mesa + rack + barra do osciloscópio (`fh = osw.offsetTop + barra`), então cabe tudo numa tela (1440×860 → escala ~0,96). No celular continua encaixando só a mesa.
+
+## Bancos de patches (17/dez/2026, pedido do Estevão)
+- Botão BANCOS no header (tecla B, Esc fecha): painel `#banks` com 4 bancos fixos e 24 patches (A · Mesa pura, B · Delay e reverb, C · Rack, D · Modulação) + E · Meus patches (salva no aparelho, localStorage `nim-user`, valores normalizados com `raw:1`).
+- `BANKS` guarda valores em unidades de painel (dB para envio/fader/unity/mon, Hz, ms, fração para %); `inv(k,v)` converte para 0–1 por bisseção em `T[K[k]].f`. O que o patch não cita volta ao padrão; MONITOR e MUDO nunca mudam.
+- `loadPatch`: zera o circuito (`reset`), troca cabos e knobs, mostra a descrição e liga o áudio se estiver desligado.
+- Cada patch foi testado no node com o DSP real (som presente, sem NaN, volume normalizado pelo fader MAIN, quando o MAIN não faz parte do laço). Achados: laços com inversão par tendem a cair num ronco de ~30 Hz — HPF + GRAVE −10 trazem a nota para cima; um GATE dentro de um laço nunca reabre (por isso o Gagueira usa o gate fora do laço); o Trinado inverte a fase do laço com o LFO quadrado no RING e salta entre duas notas (~930 Hz ↔ 2,75 kHz).

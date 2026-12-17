@@ -63,3 +63,6 @@ Mesa de som virtual para no-input mixing: o som nasce da realimentação do pró
 
 ## Faders mais curtos (16/dez/2026, pedido do Estevão: 50% mais curtos)
 - Todos os faders com altura fixa de 110 px (`.fdw`), alinhados na base de cada faixa; a mesa não estica mais até a proporção da tela (sai o `minHeight` do `layout()`), então no celular o começo do rack aparece logo abaixo da mesa.
+
+## Osciloscópio dentro do rack (16/dez/2026, pedido do Estevão)
+- O `#osw` virou um módulo `.md.osm` anexado ao fim do `#rk` (flex 1 1 340px), ocupando o espaço vazio à direita da 2ª fileira do rack. Sem recolher (o `setOpen` ficou inerte). TELA INDIVIDUAL continua igual. Dica de uso no rodapé do osciloscópio.

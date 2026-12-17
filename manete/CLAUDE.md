@@ -27,6 +27,12 @@ Nomes dos botões, como o Estevão usa: X=0, Círculo=1, Quadrado=2, Triângulo=
 - O joystick é lido a cada 4 ms (`setInterval(pollGP,4)`), não mais uma vez por quadro; o desenho continua no rAF.
 - No toque, o som sai primeiro e a atualização da tela do pad selecionado (`selChanged`) vai para o próximo quadro.
 
+## Sem estalo no fim dos samples (17/12/2026)
+- Cada voz tem um nó `eg` (depois do envelope `g`) que desce a zero nos últimos até 15 ms do trecho tocado (`pd = len/rate`), então cortar no fim da região, sample reverso ou som que não decaiu não estala.
+- `fadeEnd()` em `bufOf`: todo som sintetizado termina em zero (até 30 ms de fade). Antes 47 sons terminavam cortados.
+- `sliceBuf` (chop/cortar): fade de entrada ~2 ms e de saída 8 ms.
+- Se a afinação ao vivo (`tuneLive`) subir muito durante a nota, o fim pode chegar antes do fade programado.
+
 ## Regras
 - Tecla F = tela cheia (nunca usar F para outra função).
 - Botão Voltar vem de `/lib/voltar.js` (`data-voltar="embaixo"`).

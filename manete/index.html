@@ -397,7 +397,8 @@ const chordP=ns=>ns.flatMap(m=>[[mtof(m),1],[mtof(m)*2,.3],[mtof(m)*3,.12]]);
 function freeze(ps,d=4,att=.6,rel=1.2){const ph=ps.map(()=>Math.random()*6.28),lf=ps.map((_,k)=>.08+Math.random()*.25);return mk(d,(a,n)=>{for(let i=0;i<n;i++){const t=i/SR;let s=0;for(let k=0;k<ps.length;k++)s+=ps[k][1]*Math.sin(ph[k]+2*Math.PI*ps[k][0]*t)*(.82+.18*Math.sin(2*Math.PI*lf[k]*t+k));a[i]=s*fEnv(t,d,att,rel)}})}
 function formant(f0,fm){const ps=[];for(let k=1;k*f0<5000;k++){const f=k*f0;let g=.015;for(const F of fm)g+=Math.exp(-(((f-F)/110)**2));ps.push([f*(1+.002*rnd()),g/Math.sqrt(k)])}return freeze(ps)}
 const cache={};
-function bufOf(id){if(!cache[id]){const a=norm(GEN[id]());const b=ctx.createBuffer(1,a.length,SR);b.copyToChannel(a,0);cache[id]=b}return cache[id]}
+function fadeEnd(a){const n=Math.min(Math.floor(.03*SR),Math.floor(a.length*.2));for(let i=0;i<n;i++){const k=i/n;a[a.length-1-i]*=k*k*(3-2*k)}return a}
+function bufOf(id){if(!cache[id]){const a=fadeEnd(norm(GEN[id]()));const b=ctx.createBuffer(1,a.length,SR);b.copyToChannel(a,0);cache[id]=b}return cache[id]}
 
 const NOTES=['A','A#','B','C','C#','D','D#','E','F','F#','G','G#'];
 const BANKS=[
@@ -466,7 +467,7 @@ function playPad(i,vel=1,when=0,ov={}){
  const base=p.tune+(ov.tune||0)+p.fine/100,rate=Math.pow(2,(base+tuneLive)/12);src.playbackRate.value=rate;
  const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=Math.min(20000,ov.cut??p.cut);f.Q.value=p.res;
  const g=ctx.createGain(),pn=ctx.createStereoPanner();pn.pan.value=p.pan;
- src.connect(f);f.connect(g);g.connect(pn);pn.connect(bus);
+ const eg=ctx.createGain();src.connect(f);f.connect(g);g.connect(eg);eg.connect(pn);pn.connect(bus);
  const sends=[];
  if(p.fx1>0){const s=ctx.createGain();s.gain.value=p.fx1;pn.connect(s);s.connect(rvIn);sends.push(s)}
  if(p.fx2>0){const s=ctx.createGain();s.gain.value=p.fx2;pn.connect(s);s.connect(dlIn);sends.push(s)}
@@ -474,9 +475,10 @@ function playPad(i,vel=1,when=0,ov={}){
  const lvl=p.level*vel,att=Math.max(.002,p.att),dec=ov.dec??p.dec;
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(lvl,t+att);
  if(dec<4)g.gain.setTargetAtTime(0,t+att,dec/3);
+ const pd=len/rate,fo=Math.min(.015,pd*.25);eg.gain.setValueAtTime(1,t);eg.gain.setValueAtTime(1,t+pd-fo);eg.gain.linearRampToValueAtTime(0,t+pd);
  src.start(t,off,len);
  const v={src,g,pad:i,t,base};voices.push(v);
- src.onended=()=>{voices=voices.filter(x=>x!==v);[src,f,g,pn,...sends].forEach(n=>n.disconnect())};
+ src.onended=()=>{voices=voices.filter(x=>x!==v);[src,f,g,eg,pn,...sends].forEach(n=>n.disconnect())};
  return v;
 }
 function click(t,acc){const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=acc?1760:1100;g.gain.setValueAtTime(.35,t);g.gain.exponentialRampToValueAtTime(.001,t+.05);o.connect(g);g.connect(master);o.start(t);o.stop(t+.06)}
@@ -701,7 +703,7 @@ $('#sRev').onclick=()=>{pads[sel].rev=!pads[sel].rev;drawWave();save()};
 $('#sPrev').onclick=()=>playPad(sel,.9);
 $('#sNorm').onclick=()=>{const p=pads[sel],b=p.buf,nb=ctx.createBuffer(b.numberOfChannels,b.length,b.sampleRate);let m=0;for(let c=0;c<b.numberOfChannels;c++)for(const v of b.getChannelData(c))m=Math.max(m,Math.abs(v));for(let c=0;c<b.numberOfChannels;c++){const a=b.getChannelData(c).slice();if(m)for(let i=0;i<a.length;i++)a[i]*=.98/m;nb.copyToChannel(a,c)}p.buf=nb;p.src='user';drawWave();say('Normalizado')};
 $('#sCrop').onclick=()=>{const p=pads[sel];p.buf=sliceBuf(p.buf,p.start,p.end);p.start=0;p.end=1;p.src='user';slices=[];drawWave();say('Sample cortado')};
-function sliceBuf(b,s,e){const a=Math.floor(s*b.length),z=Math.max(a+16,Math.floor(e*b.length)),nb=ctx.createBuffer(b.numberOfChannels,z-a,b.sampleRate);for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c).slice(a,z);const f=Math.min(64,d.length>>2);for(let i=0;i<f;i++){d[i]*=i/f;d[d.length-1-i]*=i/f}nb.copyToChannel(d,c)}return nb}
+function sliceBuf(b,s,e){const a=Math.floor(s*b.length),z=Math.max(a+16,Math.floor(e*b.length)),nb=ctx.createBuffer(b.numberOfChannels,z-a,b.sampleRate);for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c).slice(a,z);const fi=Math.min(96,d.length>>3),fo=Math.min(Math.floor(.008*b.sampleRate),d.length>>2);for(let i=0;i<fi;i++)d[i]*=i/fi;for(let i=0;i<fo;i++)d[d.length-1-i]*=i/fo;nb.copyToChannel(d,c)}return nb}
 function findSlices(){
  const p=pads[sel],v=$('#chopN').value,s=p.start,e=p.end;
  if(v!=='t'){const n=+v;return Array.from({length:n},(_,i)=>s+(e-s)*i/n)}

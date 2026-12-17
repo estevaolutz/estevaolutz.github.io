@@ -982,21 +982,53 @@ const VIS = (() => {
 in vec2 p; out vec2 uv; void main(){ uv = p * .5 + .5; gl_Position = vec4(p, 0., 1.); }`;
   const SIM = prog(QVS, `#version 300 es
 precision highp float; in vec2 uv; layout(location=0) out vec4 oP; layout(location=1) out vec4 oV;
-uniform sampler2D uP, uV; uniform float t, dt, pulse, swirl, curlK; uniform vec3 hA, hB; uniform float sA, sB;
+uniform sampler2D uP, uV; uniform float t, dt, pulse, swirl, curlK; uniform vec3 hA, hB, vA, vB; uniform float sA, sB, aA, aB, pA, pB, bA, bB;
 vec3 field(vec3 p){ return vec3(cos(p.y*1.3+t*.3)-sin(p.z*1.7-t*.2), cos(p.z*1.1+t*.25)-sin(p.x*1.5+t*.15), cos(p.x*1.2-t*.3)-sin(p.y*1.9+t*.1)); }
 float h1(vec2 q){ return fract(sin(dot(q, vec2(12.9898,78.233))) * 43758.5453); }
+bool pz(float x, float k){ return abs(x - k) < .5; }
 void main(){
   ivec2 ij = ivec2(gl_FragCoord.xy); vec2 q = (vec2(ij) + .5) / ${N}.;   // lê o texel da própria partícula (vale para qualquer número de linhas)
   vec4 P = texelFetch(uP, ij, 0), V = texelFetch(uV, ij, 0); vec3 p = P.xyz, v = V.xyz;
+  float hq = h1(q * 3.1);
   vec3 f = field(p * 1.4) * curlK;
-  vec3 dA = hA - p; float lA = length(dA) + .06;
-  f += sA * dA / (lA * lA * lA + .12) * 1.8;                       // gravidade da mão direita
-  f -= sA * pulse * dA / (lA * lA * lA + .02) * .9;                // pulso de nota: explode para fora
-  vec3 dB = hB - p; float lB = length(dB) + .06;
-  vec3 tg = normalize(cross(dB, vec3(0., 0., 1.)) + 1e-4);
-  f += sB * (tg * swirl + dB * 1.6) / (lB * lB + .15);               // redemoinho da mão esquerda
+  float damp = 1.4;
+  /* ===== MÃO DIREITA (baixo): o enxame forma uma esfera em volta da palma — fechada = bola compacta, aberta = casca larga ===== */
+  if (sA > 0.) {
+    vec3 cA = hA + (pz(pA, 3.) && hq > .5 ? vec3(0., .62, 0.) : vec3(0.));   // pinça 4 (oitavas): o enxame se divide em dois, um em cima do outro
+    vec3 dA = cA - p; float lA = length(dA) + .02; vec3 rA = dA / lA;
+    float RA = mix(.07, .7, aA) * (pz(pA, 3.) ? .7 : 1.);
+    f += sA * rA * (lA > RA ? 2.4 / (lA * lA + .2) : -(RA - lA) * 10.);   // fora da casca: gravidade · dentro: empurra para a casca
+    float nA = exp(-lA * lA * 2.5);                                          // vizinhança da mão
+    vec3 eixo = pz(pA, 1.) ? vec3(0., 0., 1.) : normalize(vec3(.3, 1., .2));
+    f += sA * normalize(cross(rA, eixo) + 1e-4) * (pz(pA, 1.) ? 5. : 1.) * exp(-abs(lA - RA) * 3.);   // a casca gira sozinha
+    if (pz(pA, 1.)) f += vec3(0., 0., dA.z) * 9. * nA;                       // pinça 2 (caminhada): achata num anel que gira
+    if (pz(pA, 2.)) {                                                         // pinça 3 (slide): corrente que escorre até a outra mão (ou para cima)
+      vec3 alvo = sB > 0. ? hB : hA + vec3(1.6, .8, 0.), ab = alvo - hA; float u = clamp(dot(p - hA, ab) / dot(ab, ab), 0., 1.);
+      vec3 seg = hA + ab * u; float ds = length(seg - p);
+      f += (seg - p) * 7. * exp(-ds * 2.) + normalize(ab) * 3.5 * exp(-ds * 4.);
+    }
+    f -= sA * pulse * rA * (1.2 + 2. * aA) / (lA * lA + .05);                // a cada nota: explode para fora (mais com a mão aberta)
+    f -= rA * bA * 6. / (lA * lA + .08);                                     // começo de pinça: sopro
+    f += (vA * 1.3 - v) * 6. * nA;                                           // arrasto: o enxame acompanha o gesto e é arremessado quando a mão para
+  }
+  /* ===== MÃO ESQUERDA (piano): redemoinho — fechada = vórtice apertado e rápido, aberta = redemoinho largo e lento ===== */
+  if (sB > 0.) {
+    vec3 dB = hB - p; float lB = length(dB) + .02; vec3 rB = dB / lB;
+    float nB = exp(-lB * lB * 2.5);
+    vec3 tg = normalize(cross(dB, vec3(0., 0., 1.)) + 1e-4);
+    float RB = mix(.1, .65, aB);
+    f += sB * rB * (lB > RB ? 2. / (lB * lB + .2) : -(RB - lB) * 6.);                         // segura a nuvem no raio do redemoinho
+    f += sB * tg * swirl * (.55 - .25 * aB) * exp(-max(lB - RB, 0.) * max(lB - RB, 0.) * 4.);   // gira só perto da mão
+    damp += 1.5 * nB;
+    if (pz(pB, 0.)) f += vec3(0., 9., 0.) * exp(-lB * 1.2) + tg * 3. * nB;   // pinça 1 (8ª ↑): hélice que sobe
+    if (pz(pB, 1.)) { vec3 gq = hB + floor((p - hB) / .11 + .5) * .11; f += (gq - p) * 40. * nB; damp += 14. * nB; }   // pinça 2 (bloco): cristaliza numa grade
+    if (pz(pB, 2.)) f -= rB * sin(t * 26. + hq * 2.) * 7. * nB;               // pinça 3 (suitcase): tremolo, a nuvem treme
+    if (pz(pB, 3.)) damp += 9. * exp(-lB * lB * 1.2);                         // pinça 4 (eco): congela em fumaça e deixa rastro
+    f -= rB * bB * 6. / (lB * lB + .08);
+    f += (vB * 1.3 - v) * 6. * nB;
+  }
   f -= p * .3;
-  v = v * exp(-dt * 1.4) + f * dt; p += v * dt;
+  v = v * exp(-dt * damp) + f * dt; p += v * dt;
   float life = P.w - dt * (.04 + .04 * h1(q));
   if (life < 0. || length(p) > 5.) { vec3 r = vec3(h1(q + t), h1(q.yx + t * 1.3), h1(q * 1.7 + t * .7)) * 2. - 1.; p = r * 1.4; v = vec3(0.); life = 1.; }
   oP = vec4(p, life); oV = vec4(v, 1.);
@@ -1020,25 +1052,37 @@ precision highp float; in vec2 uv; out vec4 o; uniform float a; void main(){ o =
   let A = mkS(), B = mkS();
   const tam = () => { const d = Math.min(devicePixelRatio || 1, 1.5) * QUAL.LV[QUAL.nivel].res; c.width = Math.round(innerWidth * d); c.height = Math.round(innerHeight * d); }; tam(); addEventListener('resize', tam);
   const set = (pr, k, v) => { const l = pr.u[k]; if (l == null) return; if (Array.isArray(v)) gl['uniform' + v.length + 'f'](l, ...v); else gl.uniform1f(l, v); };
-  const mundo = g => { const asp = innerWidth / innerHeight, L = LIMBS[g], m = CTRL.maos[g], z = -(m.perto - .5) * 1.4; return [L.vx * asp / .75 * (1 + z / 3.2), L.vy / .75 * (1 + z / 3.2), z]; };
+  // posição da mão no espaço das partículas; desfaz a rotação lenta da imagem para a nuvem ficar exatamente embaixo da mão
+  const mundo = (g, rot) => { const asp = innerWidth / innerHeight, L = LIMBS[g], m = CTRL.maos[g], z = -(m.perto - .5) * 1.4, x = L.vx * asp / .75 * (1 + z / 3.2), y = L.vy / .75 * (1 + z / 3.2), cs = Math.cos(rot), sn = Math.sin(rot); return [cs * x - sn * z, y, sn * x + cs * z]; };
   let pulse = 0, t = 0;
+  const MV = { 1: { p: null, v: [0, 0, 0], pz: -1, b: 0 }, 2: { p: null, v: [0, 0, 0], pz: -1, b: 0 } };
+  const segue = (g, h, ativa, dt) => {   // velocidade da mão (suavizada) e sopro no começo de cada pinça
+    const S = MV[g], m = CTRL.maos[g];
+    if (!ativa || !S.p) { S.v = [0, 0, 0]; } else { for (let i = 0; i < 3; i++) { const vi = Math.max(-12, Math.min(12, (h[i] - S.p[i]) / Math.max(dt, 1e-3))); S.v[i] += (vi - S.v[i]) * .35; } }
+    S.p = ativa ? h.slice() : null;
+    const pzNow = ativa ? m.pinca : -1; if (pzNow >= 0 && pzNow !== S.pz) S.b = 1.4; S.pz = pzNow; S.b *= Math.exp(-dt * 7);
+    return S;
+  };
   return {
     audio() { iniGranular(); },
     tam,
     nota(g) { if (g === 1) pulse = Math.min(2.2, pulse + (CTRL.maos[1].pinca === 0 ? 1.6 : .8)); },
     frame(dt) {
       dt = Math.min(dt, 1 / 30); t += dt; pulse *= Math.exp(-dt * 6);
-      const m1 = CTRL.maos[1], m2 = CTRL.maos[2], hA = mundo(1), hB = mundo(2);
+      const m1 = CTRL.maos[1], m2 = CTRL.maos[2], rot = Math.sin(t * .07) * .25, hA = mundo(1, rot), hB = mundo(2, rot);
+      const S1 = segue(1, hA, m1.ativa, dt), S2 = segue(2, hB, m2.ativa, dt);
       gl.disable(gl.BLEND); gl.useProgram(SIM.p); gl.bindVertexArray(vaoQ); gl.bindFramebuffer(gl.FRAMEBUFFER, B.f); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]); const rows = QUAL.LV[QUAL.nivel].rows; gl.viewport(0, 0, N, rows);   // só simula as linhas em uso gl.disable(gl.BLEND);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, A.P); gl.uniform1i(SIM.u.uP, 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, A.V); gl.uniform1i(SIM.u.uV, 1);
       set(SIM, 't', t); set(SIM, 'dt', dt); set(SIM, 'pulse', pulse); set(SIM, 'swirl', 1.5 + 5 * (m2.ativa ? m2.fora : .3)); set(SIM, 'curlK', .2 + .7 * (m1.ativa ? m1.fora : .3));
       set(SIM, 'hA', hA); set(SIM, 'hB', hB); set(SIM, 'sA', m1.ativa ? .5 + m1.perto : 0); set(SIM, 'sB', m2.ativa ? .5 + m2.perto : 0);
+      set(SIM, 'vA', S1.v); set(SIM, 'vB', S2.v); set(SIM, 'aA', m1.ativa ? m1.aberta : .5); set(SIM, 'aB', m2.ativa ? m2.aberta : .5);
+      set(SIM, 'pA', m1.ativa ? m1.pinca : -1); set(SIM, 'pB', m2.ativa ? m2.pinca : -1); set(SIM, 'bA', S1.b); set(SIM, 'bB', S2.b);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); [A, B] = [B, A];
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, c.width, c.height); gl.enable(gl.BLEND);
-      gl.useProgram(FADE.p); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); set(FADE, 'a', CTRL.maos[1].pinca === 1 || CTRL.maos[1].pinca === 0 ? .12 : .3); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);   // eco = rastros mais longos
+      gl.useProgram(FADE.p); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); set(FADE, 'a', CTRL.maos[1].pinca === 0 || CTRL.maos[2].pinca === 3 ? .1 : CTRL.maos[1].pinca === 1 ? .16 : .3); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);   // eco = rastros mais longos
       gl.useProgram(DRAW.p); gl.bindVertexArray(vaoE); gl.blendFunc(gl.ONE, gl.ONE);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, A.P); gl.uniform1i(DRAW.u.uP, 0);
-      set(DRAW, 'asp', innerWidth / innerHeight); const fq = N / rows; set(DRAW, 'gk', Math.min(2.2, Math.sqrt(fq))); set(DRAW, 'sz', 2.2 * Math.min(devicePixelRatio || 1, 1.5) * QUAL.LV[QUAL.nivel].res * (1 + .18 * Math.log2(fq))); set(DRAW, 'rot', Math.sin(t * .07) * .25);
+      set(DRAW, 'asp', innerWidth / innerHeight); const fq = N / rows; set(DRAW, 'gk', Math.min(2.2, Math.sqrt(fq))); set(DRAW, 'sz', 2.2 * Math.min(devicePixelRatio || 1, 1.5) * QUAL.LV[QUAL.nivel].res * (1 + .18 * Math.log2(fq))); set(DRAW, 'rot', rot);
       set(DRAW, 'hA', hA); set(DRAW, 'hB', hB); set(DRAW, 'cA', hsl(corAcorde(), .9, .55)); set(DRAW, 'cB', hsl(corNota(), .9, .6)); set(DRAW, 'c0', [.25, .32, .55]);
       gl.drawArrays(gl.POINTS, 0, N * rows);
     }
@@ -1158,7 +1202,7 @@ function frame(nowMs) {
   while (eventos.length && ac && eventos[0].t <= ac.currentTime) { const e = eventos.shift(); ultimaNota[e.g] = performance.now(); try { VIS.nota(e.g, e); } catch (err) {} }
   drawCam(); drawReguas(); drawMaos(); drawPincas(); drawLeituras(); drawWizBox();
   ctx.save(); ctx.font = '12px system-ui,sans-serif'; ctx.fillStyle = 'rgba(142,152,176,.75)'; ctx.textAlign = 'left';
-  ctx.fillText('Enxame · v3  ·  mão direita = baixo redondo (gravidade que explode a cada nota) · mão esquerda = piano elétrico dedilhado (redemoinho)  |  K câmera · G identificar · M/L calibrar · P/O pinças · S som · H painel', mixArea().x, H - 6);
+  ctx.fillText('Enxame · v4  ·  mão direita = baixo (esfera: aberta = larga, fechada = compacta) · mão esquerda = piano (redemoinho) · o enxame segue o gesto · V pontos  |  K câmera · G identificar · M/L calibrar · P/O pinças · S som · H painel', mixArea().x, H - 6);
   const msg = cam.msg || (somErro ? 'Erro no som: ' + somErro : '') || (!somOn ? 'Som desligado (tecla S)' : ac && ac.state !== 'running' ? 'Áudio suspenso pelo navegador — clique na tela' : '') || (!cam.on ? 'Ligue a câmera (tecla K)' : !cam.detected ? 'Nenhum corpo detectado' : !CTRL.maos[1].ativa ? 'Mão direita fora da tela (baixo em silêncio)' : '');
   if (msg) { ctx.fillStyle = '#fbbf24'; ctx.fillText(msg, mixArea().x, H - 22); }
   ctx.restore();

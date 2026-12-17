@@ -123,7 +123,7 @@ body.awake #ui.hide ~ #showUi{opacity:.4;pointer-events:auto}
   </div>
   <div class="sep">
     <span>Acaso Synth (o som gerado pelo Acaso desenha a figura)</span>
-    <div class="row" style="display:flex;gap:6px;flex-wrap:wrap"><button id="acBt">🎲 Abrir o Acaso</button><button id="acVer" style="display:none">Mostrar/esconder (A)</button></div>
+    <div class="row" style="display:flex;gap:6px;flex-wrap:wrap"><button id="acBt">🎲 Abrir o Acaso</button></div>
     <label class="chk"><input type="checkbox" id="acCond" checked> Acaso conduz a figura (acordes viram razões X:Y:Z, a tônica vira a fundamental)</label>
     <div id="acInfo" style="opacity:.7">Abre o Acaso Synth ao lado. Lá, toque em “Ligar o som”, ligue as partes e aperte ▶.</div>
   </div>
@@ -152,12 +152,6 @@ body.awake #ui.hide ~ #showUi{opacity:.4;pointer-events:auto}
   <div id="hov"><span id="hv">TIMBRE DOS OSCILADORES · AMPLITUDE EM CIMA, FASE EMBAIXO</span><span id="rd"></span></div>
 </div>
 <button id="showUi" class="semproj">☰ Painel</button>
-<div id="acBox" class="semproj"><iframe id="acFr" title="Acaso Synth" allow="autoplay; midi"></iframe></div>
-<style>
-#acBox{position:fixed;top:0;right:0;bottom:0;z-index:5;width:min(420px,100%);background:#0b0d12;border-left:1px solid rgba(255,255,255,.1);transform:translateX(105%);visibility:hidden;transition:transform .25s,visibility 0s .25s}
-#acBox.on{transform:none;visibility:visible;transition:transform .25s}
-#acBox iframe{width:100%;height:100%;border:0;display:block}
-</style>
 
 <script>
 {
@@ -298,19 +292,47 @@ window.acasoGolpe=g=>{
     else if(g.c==8&&performance.now()-acT>4000)acFund(g.note);   // sem acordes, o baixo dá a fundamental
   },g.ms);
 };
-function acVer(v){const b=$('acBox');b.classList.toggle('on',v??!b.classList.contains('on'))}
-function abrirAcaso(){
-  const fr=$('acFr');
-  if(acAberto){acAberto=false;acSolta();fr.src='about:blank';acOn=false;rs();acVer(false);
-    $('acVer').style.display='none';$('acBt').textContent='🎲 Abrir o Acaso';$('acInfo').textContent='Acaso fechado.';if(RAT[S.rat])tgt=[...RAT[S.rat]];return}
-  acAberto=true;fr.src='../acaso-synth/?osc=1&v='+Date.now();$('acVer').style.display='';$('acBt').textContent='🎲 Fechar o Acaso';acVer(true);try{ctx()}catch(e){}
+/* Acaso em JANELA PRÓPRIA (17/12/2026): dentro desta página (iframe) ele dividia o processo do Chrome com o desenho
+   e escolher opções travava tudo. Agora ele toca no próprio processo e manda por BroadcastChannel('acaso-osc')
+   o som em blocos de 1024 amostras (tocado aqui num worklet MUDO, só para os analisadores) e os golpes. */
+const PONTE='BroadcastChannel' in window?new BroadcastChannel('acaso-osc'):null;
+let acWN=null,acLast=-1e9;
+function acPlayer(){
+  if(acWN)return Promise.resolve(acWN);
+  const code=`class P extends AudioWorkletProcessor{constructor(){super();this.N=32768;this.L=new Float32Array(this.N);this.R=new Float32Array(this.N);this.w=0;this.r=0;this.ok=false;
+  this.port.onmessage=e=>{if(!e.data||!e.data.L)return;const{L,R}=e.data,N=this.N;for(let i=0;i<L.length;i++){this.L[this.w]=L[i];this.R[this.w]=R[i];this.w=(this.w+1)%N}if(((this.w-this.r+N)%N)>16384)this.r=(this.w-4096+N)%N}}
+  process(_,out){const l=out[0][0],r=out[0][1],N=this.N,av=(this.w-this.r+N)%N;if(!this.ok&&av>=3072)this.ok=true;if(this.ok&&av<l.length)this.ok=false;
+  if(this.ok)for(let i=0;i<l.length;i++){l[i]=this.L[this.r];r[i]=this.R[this.r];this.r=(this.r+1)%N}return true}}registerProcessor('acaso-recebe',P);`;
+  const c=ctx();return c.audioWorklet.addModule(URL.createObjectURL(new Blob([code],{type:'application/javascript'}))).then(()=>{acWN=new AudioWorkletNode(c,'acaso-recebe',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2]});return acWN});
 }
-// o Acaso roda no mesmo processo da obra: mexer nele também pausa o desenho um instante (senão abas e botões do Acaso travavam o Chrome)
-$('acFr').addEventListener('load',()=>{try{const w=$('acFr').contentWindow;if(!w||w.location.href=='about:blank')return;
-  for(const ev of['pointerdown','focusin','wheel','keydown'])w.addEventListener(ev,()=>{uiPause=Math.max(uiPause,performance.now()+350)},true);
-  w.addEventListener('pointermove',e=>{if(e.buttons)uiPause=Math.max(uiPause,performance.now()+200)},true)}catch(e){}});
-$('acBt').onclick=abrirAcaso;$('acVer').onclick=()=>acVer();
-if(new URLSearchParams(location.search).has('acaso'))abrirAcaso();
+let acPrep=null;
+function acRecebe(m){
+  acLast=performance.now();
+  if(!acPrep)acPrep=acPlayer().catch(()=>null);
+  acPrep.then(w=>{if(!w)return;if(!acNode)acasoLigar(w);w.port.postMessage({L:m.L,R:m.R},[m.L.buffer,m.R.buffer])});
+}
+if(PONTE){
+  PONTE.onmessage=e=>{const m=e.data;
+    if(m.a)acRecebe(m);
+    else if(m.g){m.g.ms+=90;window.acasoGolpe(m.g);acT2=performance.now()}
+    else if(m.fim)acDesliga('Acaso fechado.')};
+  const ola=()=>PONTE.postMessage({ola:1});ola();setInterval(ola,1000);
+}
+let acT2=-1e9;
+function acDesliga(txt){acLast=acT2=-1e9;acSolta();if(acOn){acOn=false;rs()}$('acBt').textContent='🎲 Abrir o Acaso';if(txt)$('acInfo').textContent=txt;if(RAT[S.rat])tgt=[...RAT[S.rat]]}
+setInterval(()=>{const vivo=performance.now()-Math.max(acLast,acT2)<2500;
+  if(vivo){$('acBt').textContent='🎲 Fechar o Acaso';if(acOn)$('acInfo').textContent=ac&&ac.state!='running'?'Acaso tocando — clique na figura para ver o som dele.':'Acaso ligado (janela própria): o som dele está desenhando a figura.'}
+  else if(acOn||$('acBt').textContent.includes('Fechar'))acDesliga('Acaso parado ou fechado. Abra de novo ou aperte ▶ na janela dele.')},700);
+addEventListener('pointerdown',()=>{try{if(ac&&ac.state!='running')ac.resume()}catch(e){}},true);
+function abrirAcaso(){
+  try{ctx()}catch(e){}
+  if(performance.now()-Math.max(acLast,acT2)<2500&&PONTE){PONTE.postMessage({fechar:1});acDesliga('Acaso fechado.');return}
+  const w=460,h=Math.min(screen.availHeight||900,940);
+  window.open('../acaso-synth/?janela=1&v='+Date.now(),'_blank',`popup,noopener,width=${w},height=${h},left=${Math.max(0,(screen.availWidth||1400)-w)},top=0`);
+  $('acInfo').textContent='O Acaso abriu numa janela ao lado. Lá, toque em “Ligar o som”, ligue as partes e aperte ▶.';
+}
+$('acBt').onclick=abrirAcaso;
+if(new URLSearchParams(location.search).has('acaso'))$('acInfo').textContent='Aperte “Abrir o Acaso” (ou, se ele já está aberto em outra janela, aperte ▶ nele).';
 listarEntradas();
 
 function detPitch(){
@@ -571,7 +593,7 @@ $('iF').oninput=e=>{S.fv=+e.target.value;readF();save()};
 $('auto').onchange=e=>{S.auto=e.target.checked;save()};
 $('fitc').onchange=e=>{S.fit=e.target.checked;save()};
 addEventListener('keydown',e=>{if(/INPUT|SELECT/.test(e.target.tagName)&&e.target.type!='range'&&e.target.type!='checkbox')return;
-  if(e.code=='Space'){e.preventDefault();togglePlay()}else if(e.key=='h'||e.key=='H')setHide(!S.hide);else if((e.key=='a'||e.key=='A')&&acAberto)acVer();else if(e.key=='f'||e.key=='F')fullscreen();else if(e.key=='c'||e.key=='C'){S.cp=S.cp>=3?1:+S.cp+1;sync();save()}
+  if(e.code=='Space'){e.preventDefault();togglePlay()}else if(e.key=='h'||e.key=='H')setHide(!S.hide);else if(e.key=='f'||e.key=='F')fullscreen();else if(e.key=='c'||e.key=='C'){S.cp=S.cp>=3?1:+S.cp+1;sync();save()}
   else if(e.key>='1'&&e.key<='4')setMode(['veu','cascata','helice','espectro'][e.key-1])});
 
 /* ---------- memória local ---------- */

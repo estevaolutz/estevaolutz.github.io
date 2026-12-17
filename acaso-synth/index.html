@@ -178,7 +178,7 @@ select{flex:1;appearance:none;-webkit-appearance:none;background:#2a2f36 url("da
   <header>
     <a class="back" href="../" aria-label="Voltar aos apps">‹</a>
     <h1>Acaso <i>Synth</i></h1>
-    <a class="back" id="toOsc" href="../osciloscopio-harmonicos/?acaso=1" title="Ver o Acaso no Osciloscópio de Harmônicos" aria-label="Ver no Osciloscópio de Harmônicos" style="font-size:18px">◎</a>
+    <a class="back" id="toOsc" target="_blank" rel="noopener" href="../osciloscopio-harmonicos/?acaso=1" title="Ver o Acaso no Osciloscópio de Harmônicos" aria-label="Ver no Osciloscópio de Harmônicos" style="font-size:18px">◎</a>
     <div id="bpmBox"><button id="bpmDn" aria-label="Diminuir andamento">−</button><span id="bpmV">110<small>BPM</small></span><button id="bpmUp" aria-label="Aumentar andamento">+</button></div>
     <button id="play" aria-label="Tocar"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg></button>
   </header>
@@ -725,11 +725,39 @@ async function ensureAudio(){
   node.connect(ctx.destination);
   if (pctx && PAI.acasoLigar) try { PAI.acasoLigar(node); } catch (e) {}
   node.port.onmessage = e => { if (e.data.erro) motorFalhou(e.data.erro); else onEvents(e.data); };
+  if (!pctx) ligarPonte();
   node.port.postMessage({type:'settings', st:buildSettings()});
   if (ctx.state !== 'running') await ctx.resume();
   document.addEventListener('visibilitychange', () => { if (!document.hidden && ctx.state !== 'running') ctx.resume(); });
   setupMidi();
 }
+// ---------------------------------------------------------- ponte com o Osciloscópio de Harmônicos (17/12/2026)
+// O Acaso roda na SUA janela (processo e AudioContext próprios) e manda para a obra, por BroadcastChannel,
+// o som em blocos (para ela desenhar) e os golpes (para conduzir a figura). Juntos na mesma página travavam o Chrome.
+const PONTE = 'BroadcastChannel' in window ? new BroadcastChannel('acaso-osc') : null;
+let oscVisto = 0, tapNode = null;
+const ponteViva = () => PONTE && performance.now() - oscVisto < 4000;
+if (PONTE) PONTE.onmessage = e => {
+  const m = e.data;
+  if (m.ola) { oscVisto = performance.now(); }
+  if (m.fechar && new URLSearchParams(location.search).has('janela')) { try { if (node) node.port.postMessage({type:'panic'}); } catch (er) {} window.close(); }
+};
+async function ligarPonte(){
+  if (!PONTE || tapNode) return;
+  const code = `class T extends AudioWorkletProcessor{constructor(){super();this.L=new Float32Array(1024);this.R=new Float32Array(1024);this.i=0;this.on=false;this.port.onmessage=e=>{this.on=e.data}}
+  process(inp){const c=inp[0];if(this.on&&c&&c[0]){const l=c[0],r=c[1]||c[0];this.L.set(l,this.i);this.R.set(r,this.i);this.i+=l.length;
+  if(this.i>=1024){this.port.postMessage({L:this.L,R:this.R},[this.L.buffer,this.R.buffer]);this.L=new Float32Array(1024);this.R=new Float32Array(1024);this.i=0}}return true}}
+  registerProcessor('acaso-tap',T);`;
+  try {
+    await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], {type:'application/javascript'})));
+    tapNode = new AudioWorkletNode(ctx, 'acaso-tap', {numberOfInputs:1, numberOfOutputs:0});
+    node.connect(tapNode);
+    tapNode.port.onmessage = e => { if (ponteViva()) PONTE.postMessage({a:1, sr:ctx.sampleRate, L:e.data.L, R:e.data.R}); };
+    setInterval(() => tapNode.port.postMessage(ponteViva()), 500);   // só manda som enquanto a obra estiver aberta
+  } catch (e) {}
+}
+addEventListener('pagehide', () => { if (PONTE) PONTE.postMessage({fim:1}); });
+
 document.getElementById('startBtn').onclick = async () => {
   document.getElementById('start').classList.add('hide');
   try { await ensureAudio(); } catch (e) { alert('Não foi possível ligar o áudio neste navegador: ' + e.message); }
@@ -752,6 +780,7 @@ function onEvents(m){
     const c = ev[i], note = ev[i + 1], vel = ev[i + 2], t = m.t + ev[i + 3] / sr, extra = ev[i + 4];
     const pt = PART_BY_IDX[c];
     hist.push({c, lane:pt.pos, note, vel, t, extra});
+    if (ponteViva()) PONTE.postMessage({g:{c, note, vel, extra, tonica:V.tonica, escala:V.escala, ms:Math.max(0, (t - ctx.currentTime + (ctx.outputLatency || ctx.baseLatency || 0)) * 1000)}});
     if (EMB && PAI.acasoGolpe) try { PAI.acasoGolpe({c, note, vel, extra, tonica:V.tonica, escala:V.escala, ms:Math.max(0, (t - ctx.currentTime + (ctx.outputLatency || ctx.baseLatency || 0)) * 1000)}); } catch (e) {}
     // o acendimento dos pads sai do quadro de desenho (sem um timer e um reflow por golpe)
     pend.push(t, pt.pos, note >= 0 ? (c === 7 ? NOTAS[note % 12] + CHORD_SUF[extra] : noteName(note)) : null);

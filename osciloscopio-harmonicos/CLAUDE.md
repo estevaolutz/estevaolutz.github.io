@@ -37,3 +37,6 @@ H painel · F tela cheia · Espaço toca · 1–4 modos · C alterna 1/2/3 cópi
 - Qualquer alteração: commit e push direto (o GitHub Pages publica sozinho).
 - Botão "Voltar" vem de `/lib/voltar.js`. Não tirar.
 - Mexer dentro do iframe do Acaso (pointerdown/focusin/wheel/keydown, arraste) também pausa o desenho (`uiPause`, 350 ms): o iframe é da mesma origem e divide o processo com a obra.
+
+## Acaso em janela própria (17/12/2026 — substitui o iframe acima)
+O iframe continuava travando o Chrome ao escolher opções no Acaso. Agora 🎲 Abrir o Acaso abre `../acaso-synth/?janela=1` numa **janela separada** (`noopener` = outro processo, outro AudioContext). Ponte por `BroadcastChannel('acaso-osc')`: a obra manda `{ola}` a cada 1 s; o Acaso, enquanto ouve a obra, manda o som em blocos de 1024 amostras (`{a,L,R,sr}`, worklet `acaso-tap` lá) e os golpes (`{g}`); aqui o som entra num worklet mudo `acaso-recebe` (fila de 32768, começa com 3072) ligado por `acasoLigar` aos analisadores — não toca nos alto-falantes (o som sai da janela do Acaso). Golpes atrasam +90 ms (a fila). Sem som/golpes por 2,5 s = desligado. Fechar manda `{fechar}` e a janela do Acaso se fecha. O ◎ do Acaso abre a obra em outra aba e a ponte liga sozinha. `?perf=1` liga `window.__perf()` (tempo por etapa).

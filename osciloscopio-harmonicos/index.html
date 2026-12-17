@@ -332,9 +332,11 @@ function analyse(){
 const mk=()=>{const c=document.createElement('canvas');return[c,c.getContext('2d')]};
 const C=$('gl'),g=C.getContext('2d'),[O,o]=mk(),[B,b]=mk(),[Q,q]=mk(),[T,tt]=mk();let[F,f]=mk(),[F2,f2]=mk(),DP=1;
 let W=0,H=0,K=1;const hasF='filter' in g;
-function rs(){const d=Math.min(devicePixelRatio||1,acOn?1:1.5);   // com o Acaso aberto, resolução 1× para sobrar fôlego
+let QS=1;   // qualidade adaptativa: cai sozinha (até 0,5) quando o computador não acompanha
+function rs(){const d=Math.min(devicePixelRatio||1,acOn?1:1.5)*QS;   // com o Acaso aberto, resolução 1× para sobrar fôlego
  W=innerWidth;H=innerHeight;
-  DP=d;for(const[c,x]of[[C,g],[O,o],[Q,q],[T,tt],[F,f],[F2,f2]]){c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0)}
+  DP=d;for(const[c,x]of[[C,g],[O,o],[Q,q],[T,tt]]){c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0)}
+  const de=d*.5;for(const[c,x]of[[F,f],[F2,f2]]){c.width=Math.max(1,W*de|0);c.height=Math.max(1,H*de|0);x.setTransform(de,0,0,de,0,0)}   // eco em meia resolução: o rastro já é borrado, e era 3/4 do peso da obra
   B.width=Math.max(1,W/4|0);B.height=Math.max(1,H/4|0);K=Math.min(W,H)*1.1}
 rs();addEventListener('resize',rs);
 let cy_,sy_,cp_,sp_;
@@ -428,24 +430,26 @@ function bands(dt){
   if(frm%3==0){$('mL').style.width=LV.l*100+'%';$('mM').style.width=LV.m*100+'%';$('mH').style.width=LV.h*100+'%'}
 }
 /* ---------- eco, espelho, pulso, RGB, glitch ---------- */
+let ecoOn=false;
 function eco(L,Mi){
-  if(S.eco<.01)return O;
+  ecoOn=S.eco>=.01;if(!ecoOn)return;
   f2.globalCompositeOperation='copy';f2.save();f2.translate(W/2,H/2);
   f2.rotate(S.er*(1+Mi*2)*Math.PI/180);const z=1+S.ez*(1+L*2);f2.scale(z,z);f2.translate(-W/2,-H/2);
   f2.globalAlpha=Math.min(.975,S.eco*.93+L*.06);if(S.eh>0&&hasF)f2.filter=`hue-rotate(${S.eh*45}deg)`;
   f2.drawImage(F,0,0,W,H);f2.restore();f2.filter='none';f2.globalAlpha=1;
-  f2.globalCompositeOperation='lighter';f2.drawImage(O,0,0,W,H);
-  [F,F2]=[F2,F];[f,f2]=[f2,f];return F;
+  [F,F2]=[F2,F];[f,f2]=[f2,f];
 }
+function ecoAdd(){if(ecoOn){f.globalCompositeOperation='lighter';f.drawImage(O,0,0,W,H)}}
+function fig(x,y){if(ecoOn)q.drawImage(F,x,y,W,H);q.drawImage(O,x,y,W,H)}   // rastro (meia resolução) + figura nítida
 /* cópias: duplica/triplica a figura, com distância controlável (e respirando com os graves) */
 function copias(src){
-  const n=+S.cp;if(n<=1){q.drawImage(src,-W/2,-H/2,W,H);return}
+  const n=+S.cp;if(n<=1){q.globalCompositeOperation='lighter';fig(-W/2,-H/2);q.globalCompositeOperation='source-over';return}
   const D=S.cd*(1+LV.l*S.rea*S.cr*2)*(S.ca=='v'?H:S.ca=='c'?Math.min(W,H)*.6:W),pos=[];   // 100% = cópias encostadas
   if(S.ca=='c'){pos.push([0,0,1]);for(let i=0;i<n-1;i++){const a=i/(n-1)*2*Math.PI+t*.05-Math.PI/2;pos.push([Math.cos(a)*D,Math.sin(a)*D,0])}}
   else for(let i=0;i<n;i++){const u=i-(n-1)/2,orig=Math.abs(u)<.6?1:0;pos.push(S.ca=='h'?[u*D,0,orig]:S.ca=='v'?[0,u*D,orig]:[u*D*.8,u*D*.6,orig])}
   let sc=1;if(S.cf){const ex=Math.max(...pos.map(p=>Math.abs(p[0]))),ey=Math.max(...pos.map(p=>Math.abs(p[1])));sc=Math.min(1,W/(W+2*ex),H/(H+2*ey))}
   q.save();q.scale(sc,sc);q.globalCompositeOperation='lighter';
-  for(const[dx,dy,o]of pos){q.globalAlpha=o?1:S.cb;q.drawImage(src,-W/2+dx,-H/2+dy,W,H)}
+  for(const[dx,dy,o]of pos){q.globalAlpha=o?1:S.cb;fig(-W/2+dx,-H/2+dy)}
   q.restore();q.globalAlpha=1;q.globalCompositeOperation='source-over';
 }
 function espelho(src,pz){
@@ -462,7 +466,7 @@ function espelho(src,pz){
 }
 function saida(Hi){
   const off=S.rgb*(1.5+Hi*16+LV.gl*8);
-  if(off>.4){g.globalCompositeOperation='copy';g.fillStyle='#000';g.fillRect(0,0,W,H);
+  if(off>1.2){g.globalCompositeOperation='copy';g.fillStyle='#000';g.fillRect(0,0,W,H);
     for(const[c,dx,dy]of[['#f00',-off,off*.3],['#0f0',0,0],['#00f',off,-off*.3]]){
       tt.globalCompositeOperation='copy';tt.drawImage(Q,0,0,W,H);tt.globalCompositeOperation='multiply';tt.fillStyle=c;tt.fillRect(0,0,W,H);
       g.globalCompositeOperation='lighter';g.drawImage(T,dx,dy,W,H)}}
@@ -474,7 +478,16 @@ function saida(Hi){
       g.globalCompositeOperation=Math.random()<.25?'difference':'source-over';g.drawImage(Q,0,y*DP,Q.width,h*DP,dx,y,W,h)}}
   g.globalCompositeOperation='source-over';
 }
+let uiPause=0,gT0=0,gN=0,gBom=0;
+function gov(){   // mede o ritmo real (quadros por segundo) e ajusta a resolução (QS) para o painel continuar respondendo
+  const now=performance.now();if(!gT0)gT0=now;gN++;if(now-gT0<1500)return;
+  const q=(now-gT0)/1000/gN;gT0=now;gN=0;
+  if(q>1/35&&QS>.5){QS=Math.max(.5,+(QS-(q>1/20?.25:.15)).toFixed(2));gBom=0;rs()}
+  else if(q<1/52&&QS<1&&++gBom>=3){QS=Math.min(1,+(QS+.1).toFixed(2));gBom=0;rs()}
+}
+for(const ev of['pointerdown','focusin','wheel'])addEventListener(ev,e=>{if(e.target.closest&&e.target.closest('#ui,#mix'))uiPause=performance.now()+(e.target.tagName=='SELECT'?900:250)},true);
 function frame(now){
+  if(now<uiPause){last=now;gT0=0;gN=0;requestAnimationFrame(frame);return}   // mexendo no painel: a figura espera um instante
   const dt=Math.min(.05,(now-last)/1000);last=now;t+=dt*Math.PI*.5;beatPh+=dt*S.beat*2*Math.PI;frm++;
   bands(dt);const Rr=S.rea,L=LV.l*Rr,Mi=LV.m*Rr,Hi=LV.h*Rr;
   rbPh+=dt*S.rb*90;if(!S.rb){rbPh=((rbPh%360)+540)%360-180;rbPh*=Math.exp(-dt*1.2)}HUE=S.hue+rbPh+Hi*70;BM=1+L*1.4;VM=1+Mi*.7;
@@ -483,7 +496,8 @@ function frame(now){
   o.globalCompositeOperation='destination-out';o.fillStyle=`rgba(0,0,0,${1-S.fos*.92})`;o.fillRect(0,0,W,H);   // persistência do fósforo
   o.globalCompositeOperation='lighter';o.lineJoin='round';
   bx0=by0=1e9;bx1=by1=-1e9;({veu,cascata,helice,espectro})[S.mode](live);if(live&&S.mode=='veu'){AS+=(1.9-AS)*.06;OX*=.94;OY*=.94}else fit();
-  const src=eco(L,Mi);espelho(src,1+LV.k*Rr*S.pul*.18);saida(Hi);
+  eco(L,Mi);espelho(null,1+LV.k*Rr*S.pul*.18);ecoAdd();saida(Hi);
+  gov();
   requestAnimationFrame(frame);
 }
 

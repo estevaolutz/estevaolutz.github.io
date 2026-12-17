@@ -18,6 +18,12 @@ Botão Tocar: três `OscillatorNode` com `PeriodicWave` do timbre. X sai à esqu
 ## Efeitos de imagem (reagem ao áudio)
 Pipeline por quadro: `O` (figura, com fósforo por `destination-out`) → `eco()` (feedback com zoom, giro e hue-rotate) → `espelho()` com `copias()` (1 a 5 cópias: lado a lado, empilhadas, diagonal ou em volta; distância 100% = encostadas; "Encolher para caber") → `saida()` (separação RGB por canais, bloom em ¼ da resolução, glitch em faixas). Cenas prontas em `CENA`. Enquadramento automático (`fit`) mede a figura e preenche ~92% da tela.
 
+## Desempenho (17/12/2026 — os controles travavam o Chrome)
+- O eco era ~80% do custo: agora `F/F2` (rastro) ficam em **meia resolução** e guardam só o rastro; a figura nítida `O` entra por cima em `fig()` (dentro das cópias) e depois vai para o rastro em `ecoAdd()`.
+- `QS`: qualidade adaptativa. `gov()` mede os quadros por segundo a cada 1,5 s; abaixo de ~35 fps baixa a resolução (até 0,5×), acima de ~52 fps por 4,5 s sobe de volta.
+- Mexer no painel (`#ui`, `#mix`) pausa o desenho 250 ms (900 ms num `<select>`) para os menus abrirem na hora.
+- Separação RGB (9 passadas de tela) só entra com deslocamento > 1,2 px.
+
 ## Controles
 H painel · F tela cheia · Espaço toca · 1–4 modos · C alterna 1/2/3 cópias. Estado salvo no localStorage `osc-harm3`.
 

@@ -20,3 +20,5 @@ Versão web (para telefone) do plugin Acaso Synth, publicada em https://estevaol
 - Qualquer alteração: commit e push direto (GitHub Pages publica sozinho).
 
 - Botão "Voltar" para a página principal: vem de `/lib/voltar.js` (script no <head>). Não tirar; página nova → `python3 tools/voltar.py` na raiz do repositório.
+
+- Versão para computador (16/12/2026): mesma página; a partir de 900 px de largura (`@media (min-width:900px)` no fim do <style>) a tela vai até 1320 px, os nove pads ficam numa fileira só, as abas quebram linha e os painéis de cada aba ficam lado a lado em grade (`#panel > div`, colunas de 380 px). Notas e botões ocupam a linha inteira no fim. Telefone não muda.

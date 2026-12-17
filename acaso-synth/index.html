@@ -410,6 +410,43 @@ try {
 } catch (e) {}
 // o instrumento sempre abre em silêncio
 for (const pt of PARTS) V[pt.id + '_on'] = false;
+// cada vez que abre, uma configuração inteira nova gerada ao acaso (17/12/2026): timbres, tempo, BPM, filtros, efeitos.
+// As partes continuam começando desligadas; volume geral e limitador ficam como estão.
+function sorteiaTudo(){
+  const R = Math.random, u = (a, b) => a + (b - a) * R(), lg = (a, b) => Math.exp(u(Math.log(a), Math.log(b))), ri = (a, b) => Math.floor(u(a, b + 1)), pick = a => a[Math.floor(R() * a.length)];
+  const fixo = id => id.endsWith('_on') || id === 'master' || id === 'limiter' || id.endsWith('_modo');   // _modo: MIDI deixaria a parte muda
+  const regra = {
+    bpm: () => ri(72, 168), swing: () => R() < .5 ? 0 : ri(5, 45), tonica: () => ri(0, 11), escala: () => ri(0, 9),
+    dens: () => ri(55, 100), chance: () => ri(25, 100), desl: () => R() < .7 ? 0 : pick([25, 50, 75]),
+    oct: id => id === 'b_oct' ? pick([-2, -1, -1, 0]) : ri(-2, 1), pitch: () => R() < .75 ? 0 : pick([-12, -7, -5, 5, 7, 12]),
+    detune: () => ri(0, 40), syncamt: () => ri(0, 80), level: id => id === 'b_level' ? ri(50, 85) : ri(30, 70), pan: () => ri(-70, 70),
+    att: () => R() < .7 ? +lg(.5, 30).toFixed(1) : Math.round(lg(30, 1500)), dec: () => Math.round(lg(60, 2500)), sus: () => ri(10, 90),
+    rel: () => Math.round(lg(40, 3000)), cut: id => id === 'b_cut' ? Math.round(lg(150, 3000)) : Math.round(lg(300, 12000)),
+    res: () => ri(0, 70), fenv: () => ri(-60, 90), fdec: () => Math.round(lg(40, 2000)), dur: id => id === 'b_dur' ? ri(20, 95) : ri(20, 300),
+    rnota: id => id === 'b_rnota' ? ri(0, 7) : ri(0, 14), strum: () => R() < .5 ? 0 : ri(10, 150), passos: () => pick([16, 16, 16, 12, 8, 7, 5]),
+    glide: () => Math.round(lg(10, 300)), drive: () => ri(0, 60),
+    k_tom: () => ri(38, 75), k_queda: () => ri(15, 120), k_decay: () => Math.round(lg(150, 1200)), k_vol: () => ri(60, 95),
+    s_tom: () => ri(140, 320), s_corpo: () => Math.round(lg(60, 400)), s_esteira: () => Math.round(lg(80, 600)), s_filtro: () => Math.round(lg(800, 6000)), s_vol: () => ri(50, 85),
+    h_tom: () => ri(70, 160), h_decay: () => Math.round(lg(20, 400)), h_filtro: () => Math.round(lg(4000, 12000)), h_vol: () => ri(30, 70),
+    md_time: () => ri(3, 30), md_rate: () => +lg(.08, 4).toFixed(2), md_fb: () => ri(0, 60), md_mix: () => ri(0, 50),
+    pp_fb: () => ri(10, 65), pp_tom: () => Math.round(lg(1200, 12000)), pp_mix: () => ri(5, 40),
+    rv_size: () => ri(20, 90), rv_damp: () => ri(10, 80), rv_width: () => ri(50, 100), rv_mix: () => ri(5, 40),
+  };
+  for (const id of ORDER) {
+    if (fixo(id)) continue;
+    const p = P[id], suf = id.slice(id.indexOf('_') + 1);
+    let f = regra[id] || regra[suf], v;
+    if (f) v = f(id);
+    else if (/^b_st\d+$/.test(id)) v = R() < (id === 'b_st1' ? .9 : .45);
+    else if (p.kind === 'bool') v = R() < .5;
+    else if (p.kind === 'choice') v = ri(0, p.ch.length - 1);
+    else v = p.min + (p.max - p.min) * R();   // aleatórios (r…), mutação, acento etc.: a faixa inteira
+    if (p.kind === 'num' || p.kind === 'int') { v = Math.max(p.min, Math.min(p.max, v)); if (p.kind === 'int') v = Math.round(v); else if (!f) v = Math.round(v); }
+    V[id] = v;
+  }
+  if (V.rv_on === false && V.pp_on === false && V.md_on === false) V.rv_on = true;   // nunca tudo seco
+}
+sorteiaTudo();
 let running = false;
 
 function buildSettings(){

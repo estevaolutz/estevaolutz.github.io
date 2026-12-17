@@ -17,6 +17,10 @@ Sintetizador modular no estilo Eurorack, no navegador (Web Audio). Arquivo únic
 - `DEFS` define cada módulo (knobs, ins, outs, build, set). Patch = `{m:[{id,t,r,x,v,s}],c:[{a,b,col}]}`; salvo no localStorage `fiacao.patch`; presets em `PRESETS`.
 - Rack com 2 fileiras (ROWH 420 px), 1 HP = 15 px; módulos arrastados pelo topo.
 
+## Presets (17/dez/2026, pedido do Estevão: banco de 16 presets variados)
+- Menu em grupos: Batidas (Batida boom bap, Batida + baixo, Techno 4×4, Trip hop, Jungle), Baixos e melodias (Baixo sequenciado, Baixo ácido, Sino FM, Gotas generativas, Metal dobrado), Texturas (Drone que respira, Pad supersaw, Mar, Sirene dub), Experimentais (Percussão LPG, Lissajous) + Rack vazio.
+- Os novos (índices 6–16 em `PRESETS`) usam `mk(fileiras, cabos)`, que posiciona os módulos lado a lado em cada fileira.
+
 ## Pedidos do Estevão
 - Osciloscópio como módulo; ao pegar um cabo, acender onde ele pode ser ligado; cabos não podem cobrir os textos (rótulos das tomadas acima delas, cabos semitransparentes, botão Cabos normais/transparentes/escondidos); 3 vozes de bateria para batidas.
 - Tecla F = tela cheia. Espaço liga/para os clocks.

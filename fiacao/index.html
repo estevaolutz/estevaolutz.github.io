@@ -120,6 +120,7 @@ svg.cab .c{pointer-events:stroke;cursor:pointer}
 svg.cab g{opacity:.62;transition:opacity .12s}
 svg.cab g:hover,svg.cab g.t{opacity:1}
 svg.cab .c:hover{stroke-width:8}
+svg.cab circle.p{pointer-events:all;cursor:grab}svg.cab circle.p:hover{r:9}
 .wrap.cf svg.cab g{opacity:.28}.wrap.cf svg.cab g:hover{opacity:1}
 .wrap.ch svg.cab g:not(.t){display:none}
 </style>
@@ -135,12 +136,12 @@ details textarea{width:100%;height:120px;font:13px/1.4 ui-monospace,monospace;pa
 #msg{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1c1c1e;color:#fff;padding:10px 16px;border-radius:8px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
 #msg.on{opacity:1}
 body.cheia{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
-body.cheia .add,body.cheia .help{display:none}
+body.cheia .help{display:none}body.cheia .add{padding-bottom:6px}body.cheia .add button{min-height:36px;font-size:16px}
 body.cheia .top{padding-block:6px}body.cheia .top h1{font-size:28px}body.cheia .top p{display:none}
 body.cheia .wrap{flex:1;min-height:0}
 </style>
 <section class="help">
-  <p><b>Cabos.</b> Arraste de uma saída (placa escura) até uma entrada. Puxe o cabo pela ponta da entrada para mudar de lugar ou soltar. Dois cliques no cabo também o removem. Vários cabos na mesma entrada são somados.</p>
+  <p><b>Cabos.</b> Arraste de uma saída (placa escura) até uma entrada. Agarre a ponta de um cabo, de qualquer lado, e arraste para levá-la a outra tomada; dois cliques na ponta (ou no cabo) desfazem a conexão. Para puxar mais um cabo de uma saída já ocupada, comece pela borda da tomada. Vários cabos na mesma entrada são somados.</p>
   <p><b>Botões.</b> Arraste para cima ou para baixo (Shift para ajuste fino), use a roda do mouse, ou dê dois cliques para voltar ao valor padrão. O nome do módulo mostra o valor enquanto você gira.</p>
   <p><b>Módulos.</b> Arraste pelo topo para mudar de lugar ou de fileira. As entradas com anel colorido são de gate. <b>Espaço</b> liga e para os clocks, <b>F</b> entra em tela cheia. O botão <b>Cabos</b> deixa os cabos normais, transparentes ou escondidos, para ler os painéis. O patch fica salvo neste navegador.</p>
   <details><summary>Colar um patch</summary><textarea id="pj" aria-label="Patch em JSON" placeholder="Cole aqui o texto copiado com “Copiar patch”"></textarea><button id="ld" class="btn" style="margin-top:8px">Carregar patch</button></details>
@@ -402,7 +403,7 @@ function jackXY(mid,p){const m=mods.get(mid);const el=m&&m.el.querySelector(`[da
   const r=el.getBoundingClientRect(),R=rack.getBoundingClientRect();return[r.left+r.width/2-R.left,r.top+r.height/2-R.top]}
 function pth(x1,y1,x2,y2){const s=Math.min(110,24+Math.abs(x2-x1)*.22+Math.abs(y2-y1)*.08);return`M${x1} ${y1}C${x1} ${y1+s} ${x2} ${y2+s} ${x2} ${y2}`}
 function cab(p,q,col,i){const d=pth(p[0],p[1],q[0],q[1]);
-  return`<g class="${i==null?'t':''}"><path d="${d}" stroke="#0008" stroke-width="8" fill="none" stroke-linecap="round"/><path class="${i==null?'':'c'}" data-i="${i??''}" d="${d}" stroke="${col}" stroke-width="5.5" fill="none" stroke-linecap="round"/><circle cx="${p[0]}" cy="${p[1]}" r="7" fill="${col}" stroke="#0009" stroke-width="2"/><circle cx="${q[0]}" cy="${q[1]}" r="7" fill="${col}" stroke="#0009" stroke-width="2"/></g>`}
+  return`<g class="${i==null?'t':''}"><path d="${d}" stroke="#0008" stroke-width="8" fill="none" stroke-linecap="round"/><path class="${i==null?'':'c'}" data-i="${i??''}" d="${d}" stroke="${col}" stroke-width="5.5" fill="none" stroke-linecap="round"/><circle class="${i==null?'':'p'}" data-i="${i??''}" data-e="a" cx="${p[0]}" cy="${p[1]}" r="7" fill="${col}" stroke="#0009" stroke-width="2"/><circle class="${i==null?'':'p'}" data-i="${i??''}" data-e="b" cx="${q[0]}" cy="${q[1]}" r="7" fill="${col}" stroke="#0009" stroke-width="2"/></g>`}
 function draw(){
   let mx=0;mods.forEach(m=>mx=Math.max(mx,m.x+W(m.t)));rack.style.width=Math.max(wrap.clientWidth,mx+360)+'px';
   let h='';cables.forEach((c,i)=>{const p=jackXY(...c.a),q=jackXY(...c.b);if(p&&q)h+=cab(p,q,c.col,i)});
@@ -517,6 +518,7 @@ const modOf=el=>mods.get(el.closest('.mod').dataset.id);
 const specOf=(m,id)=>DEFS[m.t].k.find(k=>k.id===id);
 function toRack(e){const R=rack.getBoundingClientRect();return[e.clientX-R.left,e.clientY-R.top]}
 
+let lastTap={};
 rack.addEventListener('pointerdown',e=>{
   ctx.resume();
   const kn=e.target.closest('.knob'),jk=e.target.closest('.jack i'),hd=e.target.closest('.mod header');
@@ -524,21 +526,31 @@ rack.addEventListener('pointerdown',e=>{
     const mv=ev=>{v+=(y-ev.clientY)/160*(k.max-k.min)*(ev.shiftKey?.12:1);y=ev.clientY;v=Math.min(k.max,Math.max(k.min,v));setK(m,k,v)};
     const up=()=>{kn.removeEventListener('pointermove',mv);kn.removeEventListener('pointerup',up);kn.removeEventListener('pointercancel',up)};
     kn.addEventListener('pointermove',mv);kn.addEventListener('pointerup',up);kn.addEventListener('pointercancel',up);return}
-  if(jk){const j=jk.parentNode,m=modOf(j),p=j.dataset.p,dir=j.classList.contains('out')?'out':'in';e.preventDefault();
-    let col;
-    if(dir==='in'){const i=cables.map((c,i)=>c.b[0]===m.id&&c.b[1]===p?i:-1).filter(i=>i>=0).pop();
-      if(i!=null){const c=cables[i];unplug(c);cables.splice(i,1);col=c.col;const om=mods.get(c.a[0]);tmp={m:om,p:c.a[1],dir:'out',col};}}
-    if(!tmp)tmp={m,p,dir,col:COLS[colI%COLS.length]};
-    [tmp.x,tmp.y]=toRack(e);rack.setPointerCapture(e.pointerId);let hot=null;hint(tmp.m.id,tmp.p,tmp.dir);
-    const mv=ev=>{[tmp.x,tmp.y]=toRack(ev);const el=document.elementFromPoint(ev.clientX,ev.clientY)?.closest('.jack');if(hot!==el){hot&&hot.classList.remove('hot');hot=el;el&&el.classList.add('hot')}draw()};
-    const up=ev=>{rack.removeEventListener('pointermove',mv);rack.removeEventListener('pointerup',up);rack.removeEventListener('pointercancel',up);hot&&hot.classList.remove('hot');clearHint();
+  const pl=e.target.closest('circle.p');
+  if(pl||jk){e.preventDefault();
+    let grab=null,from=null;
+    if(pl)grab={i:+pl.dataset.i,e:pl.dataset.e};
+    else{const j=jk.parentNode,m=modOf(j),p=j.dataset.p,dir=j.classList.contains('out')?'out':'in';
+      if(dir==='in'){const i=cables.map((c,i)=>c.b[0]===m.id&&c.b[1]===p?i:-1).filter(i=>i>=0).pop();if(i!=null)grab={i,e:'b'}}
+      if(!grab)from={m,p,dir}}
+    const sx=e.clientX,sy=e.clientY;let started=false,hot=null;rack.setPointerCapture(e.pointerId);
+    const begin=()=>{started=true;
+      if(grab){const c=cables[grab.i];unplug(c);cables.splice(grab.i,1);
+        tmp=grab.e==='b'?{m:mods.get(c.a[0]),p:c.a[1],dir:'out',col:c.col}:{m:mods.get(c.b[0]),p:c.b[1],dir:'in',col:c.col}}
+      else tmp={...from,col:COLS[colI%COLS.length],nw:1};
+      hint(tmp.m.id,tmp.p,tmp.dir)};
+    const mv=ev=>{if(!started){if(Math.hypot(ev.clientX-sx,ev.clientY-sy)<5)return;begin()}
+      [tmp.x,tmp.y]=toRack(ev);const el=document.elementFromPoint(ev.clientX,ev.clientY)?.closest('.jack');if(hot!==el){hot&&hot.classList.remove('hot');hot=el;el&&el.classList.add('hot')}draw()};
+    const up=ev=>{rack.removeEventListener('pointermove',mv);rack.removeEventListener('pointerup',up);rack.removeEventListener('pointercancel',up);
+      if(!started){if(grab&&pl){const k=grab.i+grab.e,now=performance.now();
+          if(lastTap.k===k&&now-lastTap.t<400){const c=cables[grab.i];if(c){unplug(c);cables.splice(grab.i,1);draw();save();msg('Conexão desfeita')}lastTap={}}else lastTap={k,t:now}}return}
+      hot&&hot.classList.remove('hot');clearHint();
       const el=document.elementFromPoint(ev.clientX,ev.clientY)?.closest('.jack');
       if(el){const m2=modOf(el),p2=el.dataset.p,d2=el.classList.contains('out')?'out':'in';
         if(d2!==tmp.dir){const a=tmp.dir==='out'?[tmp.m.id,tmp.p]:[m2.id,p2],b=tmp.dir==='out'?[m2.id,p2]:[tmp.m.id,tmp.p];
-          const isNew=!tmp.col||tmp.col===COLS[colI%COLS.length];
-          if(connect(a,b,tmp.col)){if(isNew)colI++}else{el.classList.add('no');setTimeout(()=>el.classList.remove('no'),400);if(isGateIn(mods.get(b[0]).t,b[1])&&!isGateOut(mods.get(a[0]).t,a[1]))msg('Entradas de gate só aceitam saídas de gate (Clock, Sequenciador)')}}}
+          if(connect(a,b,tmp.col)){if(tmp.nw)colI++}else{el.classList.add('no');setTimeout(()=>el.classList.remove('no'),400);if(isGateIn(mods.get(b[0]).t,b[1])&&!isGateOut(mods.get(a[0]).t,a[1]))msg('Entradas de gate só aceitam saídas de gate (Clock, Sequenciador)')}}}
       tmp=null;draw();save()};
-    rack.addEventListener('pointermove',mv);rack.addEventListener('pointerup',up);rack.addEventListener('pointercancel',up);draw();return}
+    rack.addEventListener('pointermove',mv);rack.addEventListener('pointerup',up);rack.addEventListener('pointercancel',up);return}
   if(hd&&!e.target.closest('.x')){const m=modOf(hd),el=m.el,sx=e.clientX,sy=e.clientY,ox=m.x,oy=TOP+m.r*ROWH;hd.setPointerCapture(e.pointerId);el.classList.add('drag');
     const mv=ev=>{el.style.left=Math.max(0,ox+ev.clientX-sx)+'px';el.style.top=Math.min(TOP+ROWH,Math.max(TOP,oy+ev.clientY-sy))+'px';draw()};
     const up=ev=>{hd.removeEventListener('pointermove',mv);hd.removeEventListener('pointerup',up);hd.removeEventListener('pointercancel',up);el.classList.remove('drag');
@@ -564,9 +576,9 @@ rack.addEventListener('click',e=>{
   if(a==='hit')(m.io.trig||m.io.cl)(ctx.currentTime+.01,.1);
   if(a==='scale')m.s.sc=(m.s.sc+1)%SCALES.length;
   refresh(m);save()});
-svg.addEventListener('click',e=>{const p=e.target.closest('.c');if(!p)return;e.stopPropagation();const c=cables[+p.dataset.i];hint(c.a[0],c.a[1],'out',[c.b]);msg('Pontos verdes: onde este cabo pode ser ligado. Puxe a ponta da entrada para mudar.')});
+svg.addEventListener('click',e=>{const p=e.target.closest('.c');if(!p)return;e.stopPropagation();const c=cables[+p.dataset.i];hint(c.a[0],c.a[1],'out',[c.b]);msg('Pontos verdes: onde este cabo pode ser ligado. Arraste uma ponta para mudar; dois cliques nela desfazem.')});
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('svg .c'))clearHint()},true);
-svg.addEventListener('dblclick',e=>{const p=e.target.closest('.c');if(!p)return;const i=+p.dataset.i;unplug(cables[i]);cables.splice(i,1);draw();save()});
+svg.addEventListener('dblclick',e=>{const p=e.target.closest('.c,circle.p');if(!p)return;const i=+p.dataset.i;unplug(cables[i]);cables.splice(i,1);draw();save()});
 
 /* ---------- topo ---------- */
 const pwr=document.getElementById('pwr');

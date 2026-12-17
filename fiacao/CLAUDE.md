@@ -26,4 +26,5 @@ Sintetizador modular no estilo Eurorack, no navegador (Web Audio). Arquivo únic
 - Tecla F (ou botão "Tela cheia (F)") = tela cheia de verdade + modo `body.cheia` que esconde a barra de módulos e a ajuda (funciona também onde o navegador bloqueia a tela cheia). O menu de presets perde o foco ao escolher, para o F não ficar preso nele. Espaço liga/para os clocks.
 - Pendente: módulos MIDI (nanoPAD2), Joystick e Acaso.
 - Carregar um preset volta os cabos para "normais" e redesenha os cabos várias vezes depois de montar (17/dez/2026: o Estevão viu presets sem cabos).
+- 17/dez/2026: as pontas dos cabos (circle.p, data-e a/b) se agarram e arrastam para outra tomada (o arrasto só começa após 5 px, então um clique não solta nada); dois cliques na ponta desfazem a conexão (detectado à mão, porque a captura do ponteiro desvia o dblclick); em tela cheia a barra de módulos continua visível.
 - Regras: qualquer alteração → commit e push direto (GitHub Pages publica sozinho). Botão Voltar vem de `/lib/voltar.js`.

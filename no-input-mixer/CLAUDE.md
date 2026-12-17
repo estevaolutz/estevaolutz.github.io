@@ -77,3 +77,10 @@ Mesa de som virtual para no-input mixing: o som nasce da realimentação do pró
 - `BANKS` guarda valores em unidades de painel (dB para envio/fader/unity/mon, Hz, ms, fração para %); `inv(k,v)` converte para 0–1 por bisseção em `T[K[k]].f`. O que o patch não cita volta ao padrão; MONITOR e MUDO nunca mudam.
 - `loadPatch`: zera o circuito (`reset`), troca cabos e knobs, mostra a descrição e liga o áudio se estiver desligado.
 - Cada patch foi testado no node com o DSP real (som presente, sem NaN, volume normalizado pelo fader MAIN, quando o MAIN não faz parte do laço). Achados: laços com inversão par tendem a cair num ronco de ~30 Hz — HPF + GRAVE −10 trazem a nota para cima; um GATE dentro de um laço nunca reabre (por isso o Gagueira usa o gate fora do laço); o Trinado inverte a fase do laço com o LFO quadrado no RING e salta entre duas notas (~930 Hz ↔ 2,75 kHz).
+
+## LINHA nos canais e saída − nos auxiliares (17/dez/2026, pedido do Estevão)
+- Cada canal ganhou a entrada LINHA (`cl0`–`cl3`, entradas 24–27 do DSP): somada à ENTRADA antes do pré, com pad de 20 dB (`×0,1`). A SAÍDA DIR desceu para o rodapé, acima de HPF/MUTE.
+- Cada auxiliar ganhou a saída − (`an0`–`an3`, saídas 29–32): a perna invertida da saída balanceada (`nn[29+q]=-z`). O AUX MASTER mostra + e − empilhados.
+- Arrays: `o`/`n`/`jpk` com 33, `src` com 28 (DSP e `sync`). Índices novos ficam no fim para não renumerar os antigos.
+- Física: um laço fechado só pelo − é realimentação negativa; com o atraso de 1 amostra ele trava numa oscilação na Nyquist interna (ultrassônica): VU cheio, sem som — equivale à oscilação ultrassônica de uma mesa real. Com um atraso no caminho (delay, fita, mola) o − dá a série de notas "do meio" do pente (5 ms: ~700 Hz contra ~3 kHz no +).
+- Bancos: 26 patches; novos em B · Duas entradas (reverb volta pela LINHA) e Eco invertido (AUX 1 − no delay).

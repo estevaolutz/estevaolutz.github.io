@@ -176,7 +176,7 @@ def principal():
             ('abas/index.html', 'Lista completa · Estevão Lutz', 'Todos os projetos de Estevão Lutz, aba por aba', SITE + 'abas/'),
             ('panorama/index.html', 'Panorama · Estevão Lutz', 'Todos os projetos numa constelação, num plano som × imagem e numa linha do tempo', SITE + 'panorama/'),
             ('exposicao/index.html', 'Modo exposição · Estevão Lutz', 'As obras em sequência, em tela cheia, como numa exposição', SITE + 'exposicao/'),
-            ('instrumentos/index.html', 'Instrumentos · Estevão Lutz', 'Instrumentos musicais no navegador: tocados com as mãos diante da câmera, com MIDI, com o joystick ou com o toque', SITE + 'instrumentos/'),
+            ('instrumentos/index.html', 'Instrumentos sonoros · Estevão Lutz', 'Instrumentos musicais no navegador: tocados com as mãos diante da câmera, com MIDI, com o joystick ou com o toque', SITE + 'instrumentos/'),
             ('plugins/index.html', 'Plugins de áudio · Estevão Lutz', 'Plugins AU/VST3 para o Logic e o Pro Tools: fase, gate de bateria, randomizador, limpeza de vazamento e condutor de voz', SITE + 'plugins/'),
         ]:
             if escreve(os.path.join(RAIZ, arq), tit, desc, img, url):

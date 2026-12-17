@@ -66,3 +66,8 @@ Mesa de som virtual para no-input mixing: o som nasce da realimentação do pró
 
 ## Osciloscópio dentro do rack (16/dez/2026, pedido do Estevão)
 - O `#osw` virou um módulo `.md.osm` anexado ao fim do `#rk` (flex 1 1 340px), ocupando o espaço vazio à direita da 2ª fileira do rack. Sem recolher (o `setOpen` ficou inerte). TELA INDIVIDUAL continua igual. Dica de uso no rodapé do osciloscópio.
+
+## Tudo numa tela no computador (16/dez/2026, pedido do Estevão)
+- Osciloscópio de volta à aba recolhível abaixo do rack (versão de b7b7025), começando fechado (lembra a escolha em `nim-osc`).
+- Rack compacto numa fileira só: 13 módulos de 88 px, knobs 32 px, jacks 30 px, textos 11 px, tudo em 2 colunas; FILTRO LADDER virou só LADDER.
+- No computador (`desk()`), o encaixe considera mesa + rack + barra do osciloscópio (`fh = osw.offsetTop + barra`), então cabe tudo numa tela (1440×860 → escala ~0,96). No celular continua encaixando só a mesa.

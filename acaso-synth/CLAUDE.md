@@ -14,7 +14,7 @@ Versão web (para telefone) do plugin Acaso Synth, publicada em https://estevaol
 - Teclado na tela e MIDI USB (Web MIDI) disparam as fontes que estão em Disparo: MIDI.
 - Ajustes chegam ao worklet como objeto `Settings` já escalado (mensagem `settings`; o inicial vai em `processorOptions`).
 
-- Ligação com o Osciloscópio de Harmônicos (16/12/2026): botão ◎ no cabeçalho abre `../osciloscopio-harmonicos/?acaso=1`. Dentro do iframe da obra (`?osc`, constante `EMB`), o Acaso esconde os links do cabeçalho, manda o som para a obra (`PAI.acasoConectar(stream)`) e cada golpe (`PAI.acasoGolpe`). Não renomear essas funções sem mudar a obra.
+- Ligação com o Osciloscópio de Harmônicos (16/12/2026): botão ◎ no cabeçalho abre `../osciloscopio-harmonicos/?acaso=1`. Dentro do iframe da obra (`?osc`, constante `EMB`), o Acaso esconde os links do cabeçalho, usa o AudioContext da obra (`PAI.acasoContexto()`, nó criado com `PAI.AudioWorkletNode`, entregue por `PAI.acasoLigar(node)`), não desenha a linha do tempo (#vis escondido) e cada golpe (`PAI.acasoGolpe`). Não renomear essas funções sem mudar a obra.
 
 ## Regras
 - Qualquer alteração: commit e push direto (GitHub Pages publica sozinho).

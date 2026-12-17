@@ -154,8 +154,8 @@ body.awake #ui.hide ~ #showUi{opacity:.4;pointer-events:auto}
 <button id="showUi" class="semproj">☰ Painel</button>
 <div id="acBox" class="semproj"><iframe id="acFr" title="Acaso Synth" allow="autoplay; midi"></iframe></div>
 <style>
-#acBox{position:fixed;top:0;right:0;bottom:0;z-index:5;width:min(420px,100%);background:#0b0d12;border-left:1px solid rgba(255,255,255,.1);box-shadow:-10px 0 30px rgba(0,0,0,.5);transform:translateX(105%);transition:transform .25s}
-#acBox.on{transform:none}
+#acBox{position:fixed;top:0;right:0;bottom:0;z-index:5;width:min(420px,100%);background:#0b0d12;border-left:1px solid rgba(255,255,255,.1);transform:translateX(105%);visibility:hidden;transition:transform .25s,visibility 0s .25s}
+#acBox.on{transform:none;visibility:visible;transition:transform .25s}
 #acBox iframe{width:100%;height:100%;border:0;display:block}
 </style>
 
@@ -238,7 +238,7 @@ $('file').onchange=e=>{
   }catch(err){$('f0d').textContent='Não foi possível abrir esse arquivo neste navegador.'}
 };
 /* ---------- entrada ao vivo: microfone, interface de áudio ou áudio externo ---------- */
-let inSt=null,inSrc=null,inGain=null,inMonG=null,inOn=false;
+let inSt=null,inSrc=null,inGain=null,inMonG=null,inOn=false,acOn=false;
 function prepAn(){if(an)return;an=ac.createAnalyser();an.fftSize=8192;an.smoothingTimeConstant=.5;anL=ac.createAnalyser();anR=ac.createAnalyser();anL.fftSize=anR.fftSize=4096;
   td=new Float32Array(8192);fd=new Float32Array(4096);bl=new Float32Array(4096);br=new Float32Array(4096)}
 async function listarEntradas(){try{const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind=='audioinput');const sel=$('inDev'),v=sel.value||S.inDev||'';
@@ -269,7 +269,7 @@ $('inMon').onchange=()=>{if(inMonG)inMonG.gain.setTargetAtTime($('inMon').checke
 if(navigator.mediaDevices&&navigator.mediaDevices.addEventListener)navigator.mediaDevices.addEventListener('devicechange',listarEntradas);
 
 /* ---------- Acaso Synth: aberto ao lado (iframe); o som entra nos analisadores e os golpes conduzem a figura ---------- */
-let acOn=false,acSrc=null,acT=0,acAberto=false;
+let acT=0,acAberto=false,acNode=null;
 const SCALES=[[0,1,2,3,4,5,6,7,8,9,10,11],[0,2,4,5,7,9,11],[0,2,3,5,7,8,10],[0,2,3,5,7,9,10],[0,1,3,5,7,8,10],[0,2,4,5,7,9,10],[0,2,4,7,9],[0,3,5,7,10],[0,3,5,6,7,10],[0,2,4,6,8,10]];
 const CHORD_DEG=[[0,2,4],[0,2,4,6],[0,2,4,6,8],[0,1,4],[0,3,4],[0,3,6,9]];
 const JUSTA=[[1,1],[16,15],[9,8],[6,5],[5,4],[4,3],[7,5],[3,2],[8,5],[5,3],[7,4],[15,8]];   // razões justas por semitom
@@ -283,13 +283,14 @@ function razoesDoAcorde(root,tipo,tonica,escala){   // mesma conta do motor do A
   return Math.max(...r)>32?[4,5,6]:r;
 }
 function acFund(midi){let f=440*2**((midi-69)/12);while(f>260)f/=2;while(f<65)f*=2;S.fv=1000*Math.log2(f/30)/Math.log2(880/30);$('iF').value=S.fv;readF()}
-window.acasoConectar=stream=>{
-  try{ctx();prepAn();try{acSrc&&acSrc.disconnect()}catch(e){}
-    acSrc=ac.createMediaStreamSource(stream);const sp=ac.createChannelSplitter(2);
-    acSrc.connect(anM);acSrc.connect(an);acSrc.connect(sp);sp.connect(anL,0);sp.connect(anR,1);   // L = X, R = Y (o som já sai pelo próprio Acaso)
-    acOn=true;$('acInfo').textContent='Acaso ligado: o som dele está desenhando a figura.';
+window.acasoContexto=()=>ctx();   // o Acaso roda no mesmo AudioContext da obra (um motor de áudio só)
+window.acasoLigar=node=>{
+  try{prepAn();acSolta();acNode=node;const sp=ac.createChannelSplitter(2);
+    node.connect(anM);node.connect(an);node.connect(sp);sp.connect(anL,0);sp.connect(anR,1);   // L = X, R = Y
+    acOn=true;rs();$('acInfo').textContent='Acaso ligado: o som dele está desenhando a figura.';
   }catch(e){$('acInfo').textContent='Não foi possível ligar o som do Acaso a esta obra neste navegador.'}
 };
+function acSolta(){if(!acNode)return;try{acNode.port.postMessage({type:'panic'});acNode.disconnect()}catch(e){}acNode=null}
 window.acasoGolpe=g=>{
   if(!$('acCond').checked||g.note<0)return;
   setTimeout(()=>{
@@ -300,7 +301,7 @@ window.acasoGolpe=g=>{
 function acVer(v){const b=$('acBox');b.classList.toggle('on',v??!b.classList.contains('on'))}
 function abrirAcaso(){
   const fr=$('acFr');
-  if(acAberto){acAberto=false;fr.src='about:blank';try{acSrc&&acSrc.disconnect()}catch(e){}acSrc=null;acOn=false;acVer(false);
+  if(acAberto){acAberto=false;acSolta();fr.src='about:blank';acOn=false;rs();acVer(false);
     $('acVer').style.display='none';$('acBt').textContent='🎲 Abrir o Acaso';$('acInfo').textContent='Acaso fechado.';if(RAT[S.rat])tgt=[...RAT[S.rat]];return}
   acAberto=true;fr.src='../acaso-synth/?osc=1';$('acVer').style.display='';$('acBt').textContent='🎲 Fechar o Acaso';acVer(true);try{ctx()}catch(e){}
 }
@@ -331,7 +332,8 @@ function analyse(){
 const mk=()=>{const c=document.createElement('canvas');return[c,c.getContext('2d')]};
 const C=$('gl'),g=C.getContext('2d'),[O,o]=mk(),[B,b]=mk(),[Q,q]=mk(),[T,tt]=mk();let[F,f]=mk(),[F2,f2]=mk(),DP=1;
 let W=0,H=0,K=1;const hasF='filter' in g;
-function rs(){const d=Math.min(devicePixelRatio||1,1.5);W=innerWidth;H=innerHeight;
+function rs(){const d=Math.min(devicePixelRatio||1,acOn?1:1.5);   // com o Acaso aberto, resolução 1× para sobrar fôlego
+ W=innerWidth;H=innerHeight;
   DP=d;for(const[c,x]of[[C,g],[O,o],[Q,q],[T,tt],[F,f],[F2,f2]]){c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0)}
   B.width=Math.max(1,W/4|0);B.height=Math.max(1,H/4|0);K=Math.min(W,H)*1.1}
 rs();addEventListener('resize',rs);

@@ -143,7 +143,7 @@ select{flex:1;appearance:none;-webkit-appearance:none;background:#2a2f36 url("da
 @media (orientation:landscape) and (max-height:500px){
   #vis{height:64px} .pad{height:40px} #kb{height:110px}
 }
-.emb header .back{display:none}
+.emb header .back{display:none} .emb #vis{display:none}
 /* computador: tela larga, painéis lado a lado */
 @media (min-width:900px){
   #app{max-width:1320px}
@@ -714,11 +714,13 @@ async function ensureAudio(){
     const a = new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA=');
     a.loop = true; a.setAttribute('playsinline', ''); a.play().catch(() => {});
   } catch (e) {}
-  ctx = new (window.AudioContext || window.webkitAudioContext)({latencyHint:'interactive'});
-  await ctx.audioWorklet.addModule('dsp.js?v=' + VERSAO); // versão casada com esta página (evita juntar página antiga com motor novo)
-  node = new AudioWorkletNode(ctx, 'acaso-synth', {numberOfInputs:0, numberOfOutputs:1, outputChannelCount:[2], processorOptions:{st:buildSettings()}});
+  // dentro do Osciloscópio: usa o mesmo AudioContext da obra (um motor de áudio só, sem ponte de stream)
+  const pctx = EMB && PAI.acasoContexto ? PAI.acasoContexto() : null;
+  ctx = pctx || new (window.AudioContext || window.webkitAudioContext)({latencyHint:'interactive'});
+  await ctx.audioWorklet.addModule(new URL('dsp.js?v=' + VERSAO, location.href).href); // versão casada com esta página (evita juntar página antiga com motor novo)
+  node = new (pctx ? PAI.AudioWorkletNode : AudioWorkletNode)(ctx, 'acaso-synth', {numberOfInputs:0, numberOfOutputs:1, outputChannelCount:[2], processorOptions:{st:buildSettings()}});
   node.connect(ctx.destination);
-  if (EMB) try { const d = ctx.createMediaStreamDestination(); d.channelCount = 2; node.connect(d); PAI.acasoConectar && PAI.acasoConectar(d.stream); } catch (e) {}
+  if (pctx && PAI.acasoLigar) try { PAI.acasoLigar(node); } catch (e) {}
   node.port.onmessage = e => { if (e.data.erro) motorFalhou(e.data.erro); else onEvents(e.data); };
   node.port.postMessage({type:'settings', st:buildSettings()});
   if (ctx.state !== 'running') await ctx.resume();
@@ -784,6 +786,7 @@ function draw(){
   requestAnimationFrame(draw);
   const now = ctx ? ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0) : 0;
   flushHits(now);
+  if (EMB) return; // dentro do Osciloscópio a obra é o desenho: a linha do tempo não é desenhada
   // parado e sem golpes na tela: não redesenha (só quando algo muda)
   const lastT = hist.length ? hist[hist.length - 1].t : -1e9;
   const idleKey = !running && now - lastT > 4.5 ? PARTS.map(pt => V[pt.id + '_on'] ? 1 : 0).join('') + cv.clientWidth + 'x' + cv.clientHeight : '';

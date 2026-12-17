@@ -45,3 +45,7 @@ Mesa de som virtual para no-input mixing: o som nasce da realimentação do pró
 ## Envios para os efeitos e tap tempo (16/dez/2026, pedido do Estevão)
 - Cada canal tem knobs DELAY e REVERB (lilás, ao lado do fader, `c<n>.x1`/`c<n>.x2`, até +15 dB), pós-fader; somam num barramento FX (média das subamostras, `fs1`/`fs2`) que entra no efeito junto com o jack IN. O fader DELAY/REVERB agora também devolve o efeito ao Main (em fase com os canais); a saída OUT continua plugável. Reverb com entrada ×0,035 (antes ×0,12, batia no trilho).
 - TAP no delay (botão abaixo do TOM e tecla T): média dos últimos intervalos (até 5 toques, zera depois de 2 s parado), ajusta o TEMPO (1–1500 ms) e mostra ms/BPM; LED pisca no tempo do delay.
+
+## Sem espaços vazios (16/dez/2026, pedido do Estevão)
+- `layout()` estica a altura da mesa (`bd.style.minHeight`) até a proporção da tela (no máx. 1,6× a altura natural); o espaço extra vai para os faders (`.ft`/`.fdw`/`.fr` com flex:1, mín. 136 px) e para as células do AUX MASTER (VU alto ao lado do knob).
+- Delay com knobs em 2×2 (TEMPO, REALIM., TOM, TAP), faixa de efeito com 108 px.

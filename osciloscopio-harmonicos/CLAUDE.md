@@ -36,3 +36,4 @@ H painel · F tela cheia · Espaço toca · 1–4 modos · C alterna 1/2/3 cópi
 ## Regras
 - Qualquer alteração: commit e push direto (o GitHub Pages publica sozinho).
 - Botão "Voltar" vem de `/lib/voltar.js`. Não tirar.
+- Mexer dentro do iframe do Acaso (pointerdown/focusin/wheel/keydown, arraste) também pausa o desenho (`uiPause`, 350 ms): o iframe é da mesma origem e divide o processo com a obra.

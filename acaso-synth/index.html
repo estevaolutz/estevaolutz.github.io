@@ -145,6 +145,7 @@ select{flex:1;appearance:none;-webkit-appearance:none;background:#2a2f36 url("da
 @media (orientation:landscape) and (max-height:500px){
   #vis{height:64px} .pad{height:40px} #kb{height:110px}
 }
+.emb header .back{display:none}
 </style>
 <script src="/lib/voltar.js" defer></script>
 </head>
@@ -153,6 +154,7 @@ select{flex:1;appearance:none;-webkit-appearance:none;background:#2a2f36 url("da
   <header>
     <a class="back" href="../" aria-label="Voltar aos apps">‹</a>
     <h1>Acaso <i>Synth</i></h1>
+    <a class="back" id="toOsc" href="../osciloscopio-harmonicos/?acaso=1" title="Ver o Acaso no Osciloscópio de Harmônicos" aria-label="Ver no Osciloscópio de Harmônicos" style="font-size:18px">◎</a>
     <div id="bpmBox"><button id="bpmDn" aria-label="Diminuir andamento">−</button><span id="bpmV">110<small>BPM</small></span><button id="bpmUp" aria-label="Aumentar andamento">+</button></div>
     <button id="play" aria-label="Tocar"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg></button>
   </header>
@@ -187,6 +189,10 @@ select{flex:1;appearance:none;-webkit-appearance:none;background:#2a2f36 url("da
 'use strict';
 const VERSAO = '4'; // subir junto com CACHE no sw.js a cada mudança do dsp.js
 let motorErro = false;
+// dentro do Osciloscópio de Harmônicos (iframe ?osc): manda o som e os golpes para a obra
+const EMB = window.parent !== window && new URLSearchParams(location.search).has('osc');
+const PAI = EMB ? window.parent : null;
+if (EMB) document.documentElement.classList.add('emb');
 function motorFalhou(msg){
   motorErro = true;
   console.error('Acaso Synth: motor parou —', msg);
@@ -689,6 +695,7 @@ async function ensureAudio(){
   await ctx.audioWorklet.addModule('dsp.js?v=' + VERSAO); // versão casada com esta página (evita juntar página antiga com motor novo)
   node = new AudioWorkletNode(ctx, 'acaso-synth', {numberOfInputs:0, numberOfOutputs:1, outputChannelCount:[2], processorOptions:{st:buildSettings()}});
   node.connect(ctx.destination);
+  if (EMB) try { const d = ctx.createMediaStreamDestination(); d.channelCount = 2; node.connect(d); PAI.acasoConectar && PAI.acasoConectar(d.stream); } catch (e) {}
   node.port.onmessage = e => { if (e.data.erro) motorFalhou(e.data.erro); else onEvents(e.data); };
   node.port.postMessage({type:'settings', st:buildSettings()});
   if (ctx.state !== 'running') await ctx.resume();
@@ -717,6 +724,7 @@ function onEvents(m){
     const c = ev[i], note = ev[i + 1], vel = ev[i + 2], t = m.t + ev[i + 3] / sr, extra = ev[i + 4];
     const pt = PART_BY_IDX[c];
     hist.push({c, lane:pt.pos, note, vel, t, extra});
+    if (EMB && PAI.acasoGolpe) try { PAI.acasoGolpe({c, note, vel, extra, tonica:V.tonica, escala:V.escala, ms:Math.max(0, (t - ctx.currentTime + (ctx.outputLatency || ctx.baseLatency || 0)) * 1000)}); } catch (e) {}
     const pad = padEls[pt.pos], fl = pad.querySelector('.fl');
     const delay = Math.max(0, (t - ctx.currentTime + (ctx.outputLatency || ctx.baseLatency || 0)) * 1000);
     setTimeout(() => {

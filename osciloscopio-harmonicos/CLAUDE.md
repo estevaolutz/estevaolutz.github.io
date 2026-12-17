@@ -13,6 +13,8 @@ Botão Tocar: três `OscillatorNode` com `PeriodicWave` do timbre. X sai à esqu
 
 **Entrada ao vivo** (06/12/2026): botão 🎤 Ligar entrada, escolha do aparelho (microfone, interface de áudio), ganho e "Ouvir a entrada" (desligado por padrão, por causa da microfonia). Sem eco/ruído/ganho automático do navegador. Alimenta `anM` e os analisadores X/Y; entrada estéreo = L em X e R em Y; mono = Y atrasado 2,5 ms. Arquivo tocando desliga a entrada e vice-versa. Aparelho escolhido fica em `S.inDev`.
 
+**Acaso Synth** (16/12/2026): botão 🎲 Abrir o Acaso abre `../acaso-synth/?osc=1` num iframe na gaveta da direita (`#acBox`, tecla A mostra/esconde; `?acaso=1` na URL abre direto). O Acaso passa o som por `window.acasoConectar(stream)` (MediaStreamDestination, L = X, R = Y; o som sai pelo próprio Acaso, aqui só entra nos analisadores) e cada golpe por `window.acasoGolpe({c,note,vel,extra,tonica,escala,ms})`. "Acaso conduz a figura": acorde (c=7) vira razões X:Y:Z em entonação justa (`razoesDoAcorde`, mesma conta HarmScale/CHORD_DEG do dsp.js) e a fundamental; sem acordes, o baixo (c=8) dá a fundamental. Enquanto conduz, a Jornada pára e o glide fica em 0,35 s.
+
 ## Efeitos de imagem (reagem ao áudio)
 Pipeline por quadro: `O` (figura, com fósforo por `destination-out`) → `eco()` (feedback com zoom, giro e hue-rotate) → `espelho()` com `copias()` (1 a 5 cópias: lado a lado, empilhadas, diagonal ou em volta; distância 100% = encostadas; "Encolher para caber") → `saida()` (separação RGB por canais, bloom em ¼ da resolução, glitch em faixas). Cenas prontas em `CENA`. Enquadramento automático (`fit`) mede a figura e preenche ~92% da tela.
 

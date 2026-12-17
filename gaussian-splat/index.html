@@ -224,16 +224,17 @@ let cs=null; // estado da câmera
 let facing='user',stream=null,frozen=false,source='camera',src=vid;
 const img=new Image();let objURL=null;
 const dims=()=>src===img?[img.naturalWidth,img.naturalHeight]:[vid.videoWidth,vid.videoHeight];
+function motivoCam(e){const n=e&&e.name||'';return n==='NotAllowedError'?'permissão negada: libere a câmera para este site no navegador e no Android':n==='NotReadableError'||n==='AbortError'?'câmera ocupada por outro app':n==='NotFoundError'||n==='OverconstrainedError'?'câmera não encontrada':!navigator.mediaDevices?'abra no Chrome, fora do WhatsApp/Instagram':(n||'erro')+(e&&e.message?': '+e.message:'')}
 async function startCam(){
   source='camera';src=vid;vid.removeAttribute('src');vid.muted=true;vid.loop=false;marcar();
   say('Abrindo a câmera…');
   try{if(stream)stream.getTracks().forEach(t=>t.stop());
-    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1920},height:{ideal:1080}},audio:false});
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:small?640:1920},height:{ideal:small?480:1080}},audio:false});
     vid.srcObject=stream;await vid.play();say('');
-  }catch(e){say('Não consegui abrir a câmera. Toque para tentar de novo.',true)}}
+  }catch(e){say('Não consegui abrir a câmera ('+motivoCam(e)+'). Toque para tentar de novo.',true)}}
 addEventListener('camera-trocada',()=>{if(stream&&vid.srcObject!==stream)vid.srcObject=stream});
 /* Detalhe: número de gaussianas em escala logarítmica (celular 8 mil–150 mil, computador 10 mil–400 mil) */
-const DMIN=small?8000:10000,DMAX=small?150000:400000;
+const DMIN=small?8000:10000,DMAX=small?60000:400000;
 const pontos=()=>Math.round(DMIN*Math.pow(DMAX/DMIN,+$('detail').value));
 const mostrarD=()=>{const n=pontos();$('dval').textContent=n>=1e3?Math.round(n/1e3)+' mil':n};
 try{const v=localStorage.getItem('gsplat-detalhe');$('detail').value=v!==null?v:(Math.log((small?40000:90000)/DMIN)/Math.log(DMAX/DMIN)).toFixed(2)}catch(_){$('detail').value=(Math.log((small?40000:90000)/DMIN)/Math.log(DMAX/DMIN)).toFixed(2)}
@@ -332,6 +333,7 @@ async function carregarIA(){
   mostrarProf()}
 async function inferir(){
   if(source==='comodo'||DEP.modo!=='ia'||DEP.estado!=='pronto'||DEP.busy||frozen)return;
+  if(small&&source!=='foto'&&performance.now()-(DEP.ult||0)<1500)return;DEP.ult=performance.now();
   const[vw,vh]=dims();if(!vw)return;
   if(source==='foto'){if(src!==img||DEP.feito===img.src)return}
   else if(source==='video'&&vid.paused&&DEP.map)return;
@@ -431,14 +433,14 @@ function girarPose(p){const y=CAP.yaw0,c=Math.cos(y),s=Math.sin(y),n=v=>[c*v[0]+
 function poseCap(){const p=poseDev();if(!p)return null;if(CAP.yaw0==null)CAP.yaw0=Math.atan2(p.f[0],-p.f[2]);return girarPose(p)}
 async function abrirCaptura(){
   await pedirGiro();
-  stopCam();CAP.on=true;CAP.fotos=[];CAP.feitos=new Set();CAP.yaw0=null;CAP.prevF=null;CAP.hold=0;CAP.manual=false;CAP.t0=performance.now();ori=null;
+  stopCam();CAP.on=true;CAP.fotos=[];CAP.feitos=new Set();CAP.yaw0=null;CAP.prevF=null;CAP.hold=0;CAP.lastT=0;CAP.manual=false;CAP.t0=performance.now();ori=null;
   CAP.tipo=tipo;CAP.alvos=padrao(+$('padrao').value,tipo);$('padrao').disabled=false;
   $('capd').textContent=tipo==='objeto'?'Ponha o objeto dentro do círculo tracejado e ande em volta dele, sempre mirando o objeto, com o celular a uma distância constante. A foto sai sozinha quando o centro encosta num círculo verde.'
     :'Fique no centro do cômodo, segure o celular em pé e gire o corpo sem sair do lugar. Mire o círculo: a foto sai sozinha quando o centro encosta nele.';
   $('cap').hidden=false;capInfo();
   try{CAP.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}},audio:false});
     capv.srcObject=CAP.stream;await capv.play()}
-  catch(e){$('capt').textContent='Não consegui abrir a câmera';$('capd').textContent='Libere a câmera para este site ou use Importar fotos.'}
+  catch(e){$('capt').textContent='Não consegui abrir a câmera';$('capd').textContent=motivoCam(e)+' — ou use Importar fotos.'}
   requestAnimationFrame(desenharCap)}
 function fecharCaptura(){CAP.on=false;$('cap').hidden=true;if(CAP.stream){CAP.stream.getTracks().forEach(t=>t.stop());CAP.stream=null}capv.srcObject=null}
 function proximo(){for(let i=0;i<CAP.alvos.length;i++)if(!CAP.feitos.has(i))return i;return-1}
@@ -477,7 +479,8 @@ function desenharCap(now){if(!CAP.on)return;
   capx.lineWidth=2.5;capx.strokeStyle='rgba(255,255,255,.9)';capx.beginPath();capx.arc(cx,cy,16,0,TAU);capx.stroke();
   if(CAP.tipo==='objeto'){capx.save();capx.setLineDash([10,8]);capx.strokeStyle='rgba(255,255,255,.55)';capx.lineWidth=2;capx.beginPath();capx.arc(cx,cy,Math.min(W,H)*.3,0,TAU);capx.stroke();capx.restore()}
   if(pose){
-    const dt=CAP.prevF?Math.acos(Math.min(1,dot3(pose.f,CAP.prevF)))/D:9;CAP.prevF=pose.f;
+    const sec=CAP.lastT?Math.max(.001,Math.min(.25,(now-CAP.lastT)/1000)):.016;CAP.lastT=now;
+    const vel=CAP.prevF?Math.acos(Math.min(1,dot3(pose.f,CAP.prevF)))/D/sec:999;CAP.prevF=pose.f;
     let alvo=-1,best=-2;
     CAP.alvos.forEach((a,k)=>{const xc=dot3(a.d,pose.r),yc=dot3(a.d,pose.u),zc=dot3(a.d,pose.f),feito=CAP.feitos.has(k);
       if(!feito&&zc>best){best=zc;alvo=k}
@@ -490,8 +493,8 @@ function desenharCap(now){if(!CAP.on)return;
       if(zc<.5||Math.abs(fpx*xc/zc)>W/2||Math.abs(fpx*yc/zc)>H/2){ // fora da tela: seta para o alvo
         const ang=Math.atan2(-yc,xc),R2=Math.min(W,H)*.32,ax=cx+Math.cos(ang)*R2,ay=cy+Math.sin(ang)*R2;
         capx.save();capx.translate(ax,ay);capx.rotate(ang);capx.fillStyle='rgba(80,230,120,.95)';capx.beginPath();capx.moveTo(22,0);capx.lineTo(-10,-14);capx.lineTo(-10,14);capx.fill();capx.restore()}
-      if(err<5&&dt<.8&&!CAP.busy){CAP.hold+=1/60;if(CAP.hold>.45)fotografar(alvo,pose)}else CAP.hold=0;
-      if(CAP.hold>0){capx.strokeStyle='#50e678';capx.lineWidth=5;capx.beginPath();capx.arc(cx,cy,24,-Math.PI/2,-Math.PI/2+TAU*Math.min(1,CAP.hold/.45));capx.stroke()}}
+      if(err<7&&vel<25&&!CAP.busy){CAP.hold+=sec;if(CAP.hold>.35)fotografar(alvo,pose)}else CAP.hold=Math.max(0,CAP.hold-sec*2);
+      if(CAP.hold>0){capx.strokeStyle='#50e678';capx.lineWidth=5;capx.beginPath();capx.arc(cx,cy,24,-Math.PI/2,-Math.PI/2+TAU*Math.min(1,CAP.hold/.35));capx.stroke()}}
   }
   requestAnimationFrame(desenharCap)}
 addEventListener('keydown',e=>{if(CAP.on&&e.key==='Escape')$('capsair').click()});
@@ -657,13 +660,14 @@ const teclas=new Set();addEventListener('keyup',e=>teclas.delete(e.key.toLowerCa
 
 let idle=0;const wake=()=>{idle=0;document.body.classList.remove('hide')};
 for(const ev of['pointermove','pointerdown','keydown'])addEventListener(ev,wake);
-const resize=()=>{const r=Math.min(devicePixelRatio||1,small?1.5:2);cv.width=Math.round(innerWidth*r);cv.height=Math.round(innerHeight*r);gl.viewport(0,0,cv.width,cv.height)};
+const resize=()=>{const r=Math.min(devicePixelRatio||1,small?1:2);cv.width=Math.round(innerWidth*r);cv.height=Math.round(innerHeight*r);gl.viewport(0,0,cv.width,cv.height)};
 addEventListener('resize',resize);resize();
 
 /* ================= laço ================= */
 let last=performance.now();
 const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
-function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;clock+=dt;
+function frame(now){if(CAP.on){last=now;requestAnimationFrame(frame);return}
+  const dt=Math.min(.05,(now-last)/1000);last=now;clock+=dt;
   idle+=dt;if(idle>4&&$('msg').hidden)document.body.classList.add('hide');
   train*=Math.exp(-dt*.75);
   if(an){an.getFloatTimeDomainData(abuf);let s=0;for(let i=0;i<abuf.length;i++)s+=abuf[i]*abuf[i];lvl+=(Math.min(1,Math.sqrt(s/abuf.length)*6)-lvl)*.25}else lvl*=.9;

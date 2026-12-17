@@ -9,9 +9,9 @@ export const FilesetResolver = { forVisionTasks: async () => ({}) };
 
 function pos(lado, s) {   // lado 1 = mão direita do performer (lado esquerdo da imagem, vídeo não espelhado)
   const f = lado === 1 ? 1 : 1.37, ph = lado === 1 ? 0 : 2.1;
-  const cx = lado === 1 ? 0.3 : 0.7;
+  const cx = lado === 1 ? 0.38 : 0.62;   // perto do centro: as miniaturas também aparecem recortadas em quadrado
   return {
-    x: cx + 0.17 * Math.sin(s * 0.55 * f + ph),
+    x: cx + 0.12 * Math.sin(s * 0.55 * f + ph),
     y: 0.42 + 0.22 * Math.sin(s * 0.83 * f + ph * 1.7),
     abre: 0.5 + 0.5 * Math.sin(s * 0.9 * f + ph),
     pinca: Math.sin(s * 1.7 * f + ph) > 0.7

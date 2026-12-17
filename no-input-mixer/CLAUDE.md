@@ -60,3 +60,6 @@ Mesa de som virtual para no-input mixing: o som nasce da realimentação do pró
 ## Osciloscópio embaixo do rack (16/dez/2026, pedido do Estevão)
 - `#osw` (depois do `#rack`) com cabeçalho clicável ▾/▸ que recolhe o `#osc` (estado em localStorage `nim-osc`; começa aberto no computador e fechado no celular). Agora existe em qualquer aparelho. A tela encaixa só a mesa; rack e osciloscópio ficam abaixo, com rolagem.
 - TELA INDIVIDUAL: move o `#osc` para o `<body>` com a classe `.solo` (fixed, tela toda), canvas redimensionado por `sizeOsc()`; ✕ FECHAR ou Esc devolve para o `#osw`. O F continua sendo tela cheia da página.
+
+## Faders mais curtos (16/dez/2026, pedido do Estevão: 50% mais curtos)
+- Todos os faders com altura fixa de 110 px (`.fdw`), alinhados na base de cada faixa; a mesa não estica mais até a proporção da tela (sai o `minHeight` do `layout()`), então no celular o começo do rack aparece logo abaixo da mesa.

@@ -58,9 +58,7 @@ header h1 i{font-style:normal;color:var(--ac)}
 .pad.on{border-color:color-mix(in srgb,var(--c) 55%,var(--line))}
 .pad.on::before{opacity:1}
 .pad.on b{color:var(--br)}
-.pad .fl{position:absolute;inset:0;background:var(--c);opacity:0;pointer-events:none}
-.pad .fl.go{animation:fl .32s ease-out}
-@keyframes fl{from{opacity:.45}to{opacity:0}}
+.pad .fl{position:absolute;inset:0;background:var(--c);opacity:0;pointer-events:none;will-change:opacity}
 #hint{flex:none;text-align:center;font-size:12px;color:var(--mut);padding:2px 14px 6px;min-height:22px}
 
 /* abas */
@@ -211,7 +209,7 @@ select{flex:1;appearance:none;-webkit-appearance:none;background:#2a2f36 url("da
 
 <script>
 'use strict';
-const VERSAO = '4'; // subir junto com CACHE no sw.js a cada mudança do dsp.js
+const VERSAO = '5'; // subir junto com CACHE no sw.js a cada mudança do dsp.js
 let motorErro = false;
 // dentro do Osciloscópio de Harmônicos (iframe ?osc): manda o som e os golpes para a obra
 const EMB = window.parent !== window && new URLSearchParams(location.search).has('osc');
@@ -662,6 +660,7 @@ const padEls = PARTS.map((pt, i) => {
   padsEl.appendChild(d);
   return d;
 });
+const padFl = padEls.map(d => d.querySelector('.fl')), padSmall = padEls.map(d => d.querySelector('small'));
 function refreshPads(){
   PARTS.forEach((pt, i) => {
     const on = !!V[pt.id + '_on'];
@@ -749,30 +748,51 @@ function onEvents(m){
     const pt = PART_BY_IDX[c];
     hist.push({c, lane:pt.pos, note, vel, t, extra});
     if (EMB && PAI.acasoGolpe) try { PAI.acasoGolpe({c, note, vel, extra, tonica:V.tonica, escala:V.escala, ms:Math.max(0, (t - ctx.currentTime + (ctx.outputLatency || ctx.baseLatency || 0)) * 1000)}); } catch (e) {}
-    const pad = padEls[pt.pos], fl = pad.querySelector('.fl');
-    const delay = Math.max(0, (t - ctx.currentTime + (ctx.outputLatency || ctx.baseLatency || 0)) * 1000);
-    setTimeout(() => {
-      fl.classList.remove('go'); void fl.offsetWidth; fl.style.opacity = ''; fl.classList.add('go');
-      if (note >= 0) pad.querySelector('small').textContent = c === 7 ? NOTAS[note % 12] + CHORD_SUF[extra] : noteName(note);
-    }, delay);
+    // o acendimento dos pads sai do quadro de desenho (sem um timer e um reflow por golpe)
+    pend.push(t, pt.pos, note >= 0 ? (c === 7 ? NOTAS[note % 12] + CHORD_SUF[extra] : noteName(note)) : null);
   }
   if (hist.length > 900) hist.splice(0, hist.length - 900);
   const bs = m.bs || [];
-  for (let i = 0; i < bs.length; i += 2) {
-    const step = bs[i], t = m.t + bs[i + 1] / sr;
-    setTimeout(() => showStep(V.b_on ? step : -1), Math.max(0, (t - ctx.currentTime + (ctx.outputLatency || ctx.baseLatency || 0)) * 1000));
+  for (let i = 0; i < bs.length; i += 2) stepPend.push(m.t + bs[i + 1] / sr, bs[i]);
+  if (pend.length > 600) pend.splice(0, pend.length - 600);
+  if (stepPend.length > 200) stepPend.splice(0, stepPend.length - 200);
+}
+const pend = [], stepPend = []; // filas [tempo, pad, texto] e [tempo, passo], consumidas no draw()
+const padHit = new Array(PARTS.length).fill(-1e9), padOp = new Array(PARTS.length).fill(0);
+function flushHits(now){
+  const pnow = performance.now();
+  let k = 0;
+  while (k < pend.length && pend[k] <= now) {
+    const pos = pend[k + 1], txt = pend[k + 2];
+    padHit[pos] = pnow; if (txt !== null) padSmall[pos].textContent = txt;
+    k += 3;
+  }
+  if (k) pend.splice(0, k);
+  k = 0; let st = null;
+  while (k < stepPend.length && stepPend[k] <= now) { st = stepPend[k + 1]; k += 2; }
+  if (k) { stepPend.splice(0, k); showStep(V.b_on ? st : -1); }
+  for (let i = 0; i < padHit.length; i++) {
+    const a = Math.max(0, 0.45 * (1 - (pnow - padHit[i]) / 320));
+    if (a !== padOp[i]) { padOp[i] = a; padFl[i].style.opacity = a.toFixed(3); }
   }
 }
 const cv = document.getElementById('cv'), g = cv.getContext('2d');
 const COLS = ['#7bc4ff', '#7bc4ff', '#ffa45c', '#ffa45c', '#ffa45c', '#7bc4ff', '#7bc4ff', '#ff7a90', '#ff7a90']; // por índice do motor
 const NL = PARTS.length;
+let drawnIdle = '';
 function draw(){
   requestAnimationFrame(draw);
-  const dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;
-  if (cv.width !== W * dpr || cv.height !== H * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
+  const now = ctx ? ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0) : 0;
+  flushHits(now);
+  // parado e sem golpes na tela: não redesenha (só quando algo muda)
+  const lastT = hist.length ? hist[hist.length - 1].t : -1e9;
+  const idleKey = !running && now - lastT > 4.5 ? PARTS.map(pt => V[pt.id + '_on'] ? 1 : 0).join('') + cv.clientWidth + 'x' + cv.clientHeight : '';
+  if (idleKey && idleKey === drawnIdle) return;
+  drawnIdle = idleKey;
+  const dpr = Math.min(1.5, window.devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
   const lh = H / NL, span = 4; // segundos visíveis
-  const now = ctx ? ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0) : 0;
   const xNow = W - 18;
   // grade de tempos
   g.strokeStyle = 'rgba(255,255,255,.05)'; g.lineWidth = 1;

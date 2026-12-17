@@ -22,3 +22,5 @@ Versão web (para telefone) do plugin Acaso Synth, publicada em https://estevaol
 - Botão "Voltar" para a página principal: vem de `/lib/voltar.js` (script no <head>). Não tirar; página nova → `python3 tools/voltar.py` na raiz do repositório.
 
 - Versão para computador (16/12/2026): mesma página; a partir de 900 px de largura (`@media (min-width:900px)` no fim do <style>) a tela vai até 1320 px, os nove pads ficam numa fileira só, as abas quebram linha e os painéis de cada aba ficam lado a lado em grade (`#panel > div`, colunas de 380 px). Notas e botões ocupam a linha inteira no fim. Telefone não muda.
+
+- Leveza (17/12/2026, queixa de travar o computador): o motor renderiza cada voz ativa por trechos entre golpes (`OscVoice.renderBlock`, som idêntico ao anterior, diferença < 1e-6) e pula vozes paradas; o worklet junta os golpes em lotes de ~20 ms (antes era uma mensagem a cada 128 amostras); na página, os pads acendem pelo `draw()` (filas `pend`/`stepPend`, sem setTimeout nem reflow por golpe), a linha do tempo não redesenha quando está parada e usa no máximo 1,5× de densidade de pixels.

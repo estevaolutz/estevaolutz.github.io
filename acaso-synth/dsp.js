@@ -174,6 +174,39 @@ class OscVoice {
     x = this.filt.process(x, o.ftype) * this.env * this.vel * o.level;
     acc.l += x * this.panL; acc.r += x * this.panR;
   }
+  // mesmo cálculo de render(), mas um trecho inteiro de amostras por chamada (bem mais leve que uma chamada por amostra)
+  renderBlock(o, k, fs, L, R, i0, i1) {
+    for (let i = i0; i < i1; i++) {
+      if (!this.active) return;
+      if (this.wait > 0) { this.wait--; continue; }
+      if (this.gate > 0 && --this.gate === 0) this.stage = 3;
+      switch (this.stage) {
+        case 0: this.env += k.atk; if (this.env >= 1) { this.env = 1; this.stage = 1; } break;
+        case 1: this.env = o.sus + k.decK * (this.env - o.sus); if (this.env - o.sus < 1e-4) this.stage = 2; break;
+        case 2: this.env = o.sus; break;
+        case 3: this.env *= k.relK; if (this.env < 1e-4) { this.active = false; return; } break;
+      }
+      this.fenv *= k.fdK;
+      let x = 0;
+      for (let j = 0; j < k.nSub; j++) {
+        const inc = Math.min(0.45, this.freq * k.cm[j] / fs);
+        if (o.sync) {
+          const sInc = Math.min(0.45, inc * k.ratio);
+          this.pm[j] += inc; this.ps[j] += sInc;
+          if (this.pm[j] >= 1) { this.pm[j] -= 1; let s = this.pm[j] * k.ratio; this.ps[j] = s - Math.floor(s); }
+          else if (this.ps[j] >= 1) this.ps[j] -= Math.floor(this.ps[j]);
+          x += wave(o.wave, this.ps[j], sInc);
+        } else {
+          this.ps[j] += inc; if (this.ps[j] >= 1) this.ps[j] -= 1;
+          x += wave(o.wave, this.ps[j], inc);
+        }
+      }
+      x /= k.nSub;
+      if ((this.ctr++ & 7) === 0) this.filt.set(o.cutoff * this.cutMul * Math.pow(2, o.fenv * this.fenv * 6), o.res, fs);
+      x = this.filt.process(x, o.ftype) * this.env * this.vel * o.level;
+      L[i] += x * this.panL; R[i] += x * this.panR;
+    }
+  }
 }
 
 // ---------------------------------------------------------------- baixo (monofônico, com slide e acento)
@@ -393,20 +426,27 @@ class Engine {
     const sp = st.snare.pan, hpn = st.hat.pan;
     const spa = (clamp(sp, -1, 1) + 1) * Math.PI * 0.25, hpa = (clamp(hpn, -1, 1) + 1) * Math.PI * 0.25;
     const sL = Math.cos(spa) * SQ2, sR = Math.sin(spa) * SQ2, hL = Math.cos(hpa) * SQ2, hR = Math.sin(hpa) * SQ2;
-    let ti = 0;
-    for (let i = 0; i < n; i++) {
+    // o bloco é cortado nos golpes: entre dois golpes cada voz ativa renderiza o trecho inteiro de uma vez
+    L.fill(0, 0, n); R.fill(0, 0, n);
+    const cv = this.chordV, cs = st.acorde.som, ck = this.k[NO];
+    let ti = 0, i = 0;
+    while (i < n) {
       while (ti < this.nt && tk[ti].pos <= i) { this.fire(tk[ti], st, spq); ti++; }
-      acc.l = 0; acc.r = 0;
+      const end = ti < this.nt ? Math.min(n, tk[ti].pos) : n;
       for (let o = 0; o < NO; o++) {
         const vs = this.voices[o], os = st.osc[o], k = this.k[o];
-        for (let v = 0; v < 6; v++) vs[v].render(os, k, fs, acc);
+        for (let v = 0; v < 6; v++) if (vs[v].active) vs[v].renderBlock(os, k, fs, L, R, i, end);
       }
-      const cv = this.chordV, cs = st.acorde.som, ck = this.k[NO];
-      for (let v = 0; v < 16; v++) cv[v].render(cs, ck, fs, acc);
-      this.bass.render(bs, fs, bk, acc);
-      const kk = this.kick.render(st.kick, fs), sn = this.snare.render(st.snare, fs), hh = this.hat.render(st.hat, fs);
-      L[i] = acc.l + kk + sn * sL + hh * hL;
-      R[i] = acc.r + kk + sn * sR + hh * hR;
+      for (let v = 0; v < 16; v++) if (cv[v].active) cv[v].renderBlock(cs, ck, fs, L, R, i, end);
+      const bass = this.bass, kick = this.kick, snare = this.snare, hat = this.hat;
+      for (let j = i; j < end; j++) {
+        acc.l = 0; acc.r = 0;
+        bass.render(bs, fs, bk, acc);
+        const kk = kick.render(st.kick, fs), sn = snare.render(st.snare, fs), hh = hat.render(st.hat, fs);
+        L[j] += acc.l + kk + sn * sL + hh * hL;
+        R[j] += acc.r + kk + sn * sR + hh * hR;
+      }
+      i = end;
     }
 
     this.effects(st, n, spq);
@@ -587,6 +627,7 @@ if (typeof AudioWorkletProcessor !== 'undefined') {
       super();
       this.engine = new Engine(sampleRate);
       this.st = normalize((options && options.processorOptions && options.processorOptions.st) || null); this.notes = []; this.failed = false;
+      this.bev = []; this.bbs = []; this.bt = -1;
       this.port.onmessage = (ev) => {
         const m = ev.data;
         if (m.type === 'settings') { this.st = normalize(m.st); this.failed = false; }
@@ -607,9 +648,19 @@ if (typeof AudioWorkletProcessor !== 'undefined') {
         if (!this.failed) { this.failed = true; this.port.postMessage({ erro: String(err && err.message || err) }); }
         return true;
       }
-      const ev = this.engine.events;
-      const bs = this.engine.steps;
-      if (ev.length || bs.length) { this.port.postMessage({ ev, bs, t: currentTime }); this.engine.events = []; this.engine.steps = []; }
+      // golpes juntados em lotes de ~20 ms: uma mensagem por bloco de 128 amostras sobrecarregava a página
+      const ev = this.engine.events, bs = this.engine.steps;
+      if (ev.length || bs.length) {
+        if (this.bt < 0) this.bt = currentTime;
+        const off = Math.round((currentTime - this.bt) * sampleRate);
+        for (let i = 0; i < ev.length; i += 5) this.bev.push(ev[i], ev[i + 1], ev[i + 2], ev[i + 3] + off, ev[i + 4]);
+        for (let i = 0; i < bs.length; i += 2) this.bbs.push(bs[i], bs[i + 1] + off);
+        this.engine.events = []; this.engine.steps = [];
+      }
+      if (this.bt >= 0 && currentTime - this.bt >= 0.02) {
+        this.port.postMessage({ ev: this.bev, bs: this.bbs, t: this.bt });
+        this.bev = []; this.bbs = []; this.bt = -1;
+      }
       return true;
     }
   }

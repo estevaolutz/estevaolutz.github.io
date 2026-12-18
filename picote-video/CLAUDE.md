@@ -1,4 +1,6 @@
-# Picote AV
+# Picote Vídeo (antes Picote AV)
+
+**18/12/2026, pedido do Estevão: "só precisamos do app Picote Vídeo, não precisamos de dois apps".** O código vive só em `picote-video/index.html`, com `VID=true` fixo (só os bancos E–H; o kit de fábrica A–D ficou no código, sem uso). `picote-av/` virou só um redirecionamento para `picote-video/` e saiu da Lista completa, da página dos instrumentos e do `lib/en.json`. O armazenamento continua com os nomes antigos (`picoteav1`, IndexedDB `picoteav`, `picoteav-abas`) para não perder nada gravado. As notas abaixo falam em "Picote AV"/cópia entre as duas pastas: isso acabou — agora é um arquivo só.
 
 Sampler audiovisual feito sobre o Picote (`../picote/`): cada pad guarda um clipe curto de **vídeo com som**; tocar o pad dispara imagem e áudio juntos. Arquivo único: `index.html`. Publicado em https://estevaolutz.github.io/picote-av/ (aba Instrumentos sonoros, em desenvolvimento).
 

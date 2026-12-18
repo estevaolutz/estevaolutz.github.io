@@ -136,6 +136,7 @@ button,select,input{font:inherit;color:inherit}
 .dev{padding:14px}
 @media(min-width:981px){.wrap{grid-template-columns:minmax(0,680px) minmax(0,1fr)}}
 @media(max-width:480px){.dev{padding:10px}.ctr{gap:4px}.ctr .lbl{display:none}.ctr .b{padding:0 6px;font-size:12px}.ctr .bk{width:26px}.ctr #bkMenu{width:28px;padding:0}.ctr #vfxK{display:none}.ctr select{font-size:12px;padding:0 4px}.ctr #vfx{width:76px}.ctr #vmode{width:62px}.ctr .bk{width:24px}.ctr input[type=number]{width:3.2em;font-size:12px}.ctr .sp{display:none}}
+.pgs{display:flex;gap:4px;flex-wrap:wrap}.pgs .b{min-height:36px;min-width:36px;padding:0 8px}
 .sm2{font-size:14px;color:var(--mut);margin-top:6px}
 .b.arm{background:#ffd23f;color:#2a1a12}
 .ks{margin-top:12px;background:#0002;border-radius:12px;padding:8px 10px}
@@ -244,6 +245,12 @@ button,select,input{font:inherit;color:inherit}
 </div></details>
 
 <details class="fold" id="fSeq"><summary>Sequenciador <small>banco <span id="gb">A</span></small></summary><div class="fb">
+  <div class="row" style="margin-top:0">
+    <label>Compassos <select id="bars" aria-label="Número de compassos"><option>1</option><option>2</option><option>4</option><option>8</option></select></label>
+    <div class="pgs" id="pgs" role="tablist" aria-label="Compasso mostrado"></div>
+    <label><input type="checkbox" id="follow" checked> Seguir</label>
+    <button class="b" id="cpyB" title="Copia o compasso mostrado para o seguinte (com todos os bancos)">Copiar → próximo</button>
+  </div>
   <div class="row">
     <button class="b" id="solo" title="Toca só o banco que está na tela (na gravação é sempre assim)">Só este banco</button>
     <button class="b" id="roll">Roll</button>
@@ -344,7 +351,7 @@ if(VID)for(let k=0;k<64;k++)pads.push(P('',null));else(function kit(){
 for(let k=0;k<64;k++)pads.push(P('vazio',null,{custom:true}));
 
 /* ---------- estado ---------- */
-const pat=Array.from({length:NP},()=>new Array(16).fill(0));
+const MS=128;let bars=1,page=0;const pat=Array.from({length:NP},()=>new Array(MS).fill(0));const P0=()=>page*16;
 const fx={type:'filtro',on:false,c:[.5,.3,.2],vol:.85};
 let bank=0,sel=0,playing=false,rec=false,metOn=true,soloOn=false,countIn=0,cntShow=0,stepMode=false,rollLatch=false,rollKey=false,rollDiv=4,bpm=90,swing=.12,vmode='corte',nvid=0,loading=false;
 let st=0,nt=0,cur=-1,hist=[];const cq=[],q=[],skip=new Set(),held=new Map();
@@ -431,14 +438,14 @@ function tick(){
   if(playing)while(nt<ah){
     if(countIn>0){const c=16-countIn;if(c%4===0){click(nt,c===0);cq.push({t:nt,n:c/4+1})}nt+=60/bpm/4;if(--countIn===0)cq.push({t:nt,n:0});continue}
     if(rec&&metOn&&st%4===0)click(nt,st===0);
-    schedStep(st,nt);nt+=stepLen(st);st=(st+1)%16}
+    schedStep(st,nt);nt+=stepLen(st);st=(st+1)%(bars*16)}
   const rd=60/bpm/rollDiv;
   for(const[i,t0]of held){let t=t0;while(t<ah){trig(i,Math.max(t,now),.8);if(rec&&playing&&!countIn)recHit(i,t);t+=rd}held.set(i,t)}
 }
 const soloNow=()=>rec||soloOn;
 function click(t,acc){const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=acc?1760:1180;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(acc?.32:.2,t+.002);g.gain.exponentialRampToValueAtTime(.001,t+.06);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+.07)}
-function schedStep(s,t){hist.push({s,t});if(hist.length>6)hist.shift();q.push({s,t});const lo=soloNow()?bank*16:VID?UB:0,hi=soloNow()?bank*16+16:NP;for(let i=lo;i<hi;i++){const v=pat[i][s];if(v){const k=i*16+s;if(skip.has(k)){skip.delete(k);continue}trig(i,t,v===2?1:.72)}}}
-function recHit(i,t){let best=null;for(const h of[...hist,{s:st,t:nt,f:1}])if(!best||Math.abs(h.t-t)<Math.abs(best.t-t))best=h;if(!best)return;if(!pat[i][best.s]){pat[i][best.s]=1;if(best.f)skip.add(i*16+best.s);cell(i,best.s)}save()}
+function schedStep(s,t){hist.push({s,t});if(hist.length>6)hist.shift();q.push({s,t});const lo=soloNow()?bank*16:VID?UB:0,hi=soloNow()?bank*16+16:NP;for(let i=lo;i<hi;i++){const v=pat[i][s];if(v){const k=i*MS+s;if(skip.has(k)){skip.delete(k);continue}trig(i,t,v===2?1:.72)}}}
+function recHit(i,t){let best=null;for(const h of[...hist,{s:st,t:nt,f:1}])if(!best||Math.abs(h.t-t)<Math.abs(best.t-t))best=h;if(!best)return;if(!pat[i][best.s]){pat[i][best.s]=1;if(best.f)skip.add(i*MS+best.s);cell(i,best.s)}save()}
 function play(on=!playing){ensureAudio();playing=on;if(!on){rec=false;countIn=0;cntShow=0;cq.length=0}if(on){st=0;nt=ctx.currentTime+.06;hist=[];q.length=0;skip.clear()}else{cur=-1;for(let i=0;i<NP;i++)if(pads[i].loop)stopPad(i,ctx.currentTime);showCur()}ui()}
 function setBpm(v){bpm=Math.max(40,Math.min(240,Math.round(v)));if(document.activeElement!==$('bpm'))$('bpm').value=bpm;chSet?.(fx.c);save()}
 
@@ -518,7 +525,7 @@ padsEl.innerHTML=KL.map((k,i)=>`<button class="pad" id="pd${i}" data-k="${i}"><c
 const rollOn=()=>rollLatch||rollKey;
 function padDown(k,vel){
   ensureAudio();
-  if(stepMode){pat[sel][k]=pat[sel][k]?0:1;cell(sel,k);renderPads();save();return}
+  if(stepMode){const z=P0()+k;pat[sel][z]=pat[sel][z]?0:1;cell(sel,z);renderPads();save();return}
   const i=bank*16+k,p=pads[i];select(i);
   if(rollOn()){held.set(i,ctx.currentTime);return}
   if(p.loop&&!p.gate&&voices[i].size){stopPad(i,ctx.currentTime);return}
@@ -533,7 +540,7 @@ padsEl.addEventListener('contextmenu',e=>e.preventDefault());
 padsEl.addEventListener('dragover',e=>{if(e.target.closest('.pad'))e.preventDefault()});
 padsEl.addEventListener('drop',e=>{const b=e.target.closest('.pad');if(!b)return;e.preventDefault();loadFile(e.dataTransfer.files[0])});
 function thumb(el,p){const cv=el.querySelector('canvas'),g=cv.getContext('2d');g.clearRect(0,0,160,160);if(!(p.d&&p.d.v))return;const b=frameAt(p.d.v,p.start*dur(p.d)+(p.d.vs||0));if(b)cover(g,b,0,0,160,160)}
-function renderPads(){for(let k=0;k<16;k++){const i=bank*16+k,el=$('pd'+k),p=pads[i],tv=!stepMode&&!!(p.d&&p.d.v);el.style.setProperty('--c',COL[bank]);el.querySelector('b').textContent=p.d?p.name:'vazio';el.classList.toggle('tv',tv);if(tv)thumb(el,p);el.classList.toggle('s',!stepMode&&i===sel);el.classList.toggle('e',!p.d);el.classList.toggle('on',stepMode&&pat[sel][k]>0);el.classList.toggle('ph',stepMode&&k===cur);el.setAttribute('aria-label',stepMode?`Passo ${k+1}`:`Pad ${BK[bank]}${k+1}: ${p.d?p.name:'vazio'}`)}}
+function renderPads(){for(let k=0;k<16;k++){const i=bank*16+k,el=$('pd'+k),p=pads[i],tv=!stepMode&&!!(p.d&&p.d.v);el.style.setProperty('--c',COL[bank]);el.querySelector('b').textContent=p.d?p.name:'vazio';el.classList.toggle('tv',tv);if(tv)thumb(el,p);el.classList.toggle('s',!stepMode&&i===sel);el.classList.toggle('e',!p.d);el.classList.toggle('on',stepMode&&pat[sel][P0()+k]>0);el.classList.toggle('ph',stepMode&&P0()+k===cur);el.setAttribute('aria-label',stepMode?`Passo ${k+1}`:`Pad ${BK[bank]}${k+1}: ${p.d?p.name:'vazio'}`)}}
 function setBank(b){bank=b;$('gb').textContent=BK[b];renderPads();renderGrid();ui();save()}
 function select(i){if(sel===i)return;sel=i;renderPads();renderEd();renderGrid();save()}
 
@@ -616,7 +623,7 @@ async function saveBank(){
   for(const i of idx){const d=pads[i].d;if(cmap.has(d))continue;const c={sr:d.sr,vs:d.vs||0,L:add(new Blob([d.L])),R:add(new Blob([d.R])),tm:d.v?d.v.tm:null,fr:[]};
     if(d.v)for(const b of d.v.fr){cv.width=b.width;cv.height=b.height;g.drawImage(b,0,0);c.fr.push(add(await new Promise(r=>cv.toBlob(r,'image/jpeg',.85))))}
     cmap.set(d,clips.length);clips.push(c)}
-  const meta={app:'picoteav',v:1,banco:BK[bank],bpm,data:new Date().toLocaleString('pt-BR'),pads:idx.map(i=>({k:i%16,n:pads[i].name,a:prm(pads[i]),c:cmap.get(pads[i].d),p:pat[i]})),clips};
+  const meta={app:'picoteav',v:1,banco:BK[bank],bpm,data:new Date().toLocaleString('pt-BR'),pads:idx.map(i=>({k:i%16,n:pads[i].name,a:prm(pads[i]),c:cmap.get(pads[i].d),p:pat[i].slice(0,bars*16)})),bars,clips};
   const js=new TextEncoder().encode(JSON.stringify(meta)),hd=new Uint8Array(8);hd.set([80,65,86,49]);new DataView(hd.buffer).setUint32(4,js.length,true);
   const blob=new Blob([hd,js,...parts],{type:'application/octet-stream'}),dt=new Date(),nm=`Picote AV banco ${BK[bank]} ${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')} ${String(dt.getHours()).padStart(2,'0')}h${String(dt.getMinutes()).padStart(2,'0')}.picoteav`;
   try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nm;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);toast(`Arquivo “${nm}” (${(blob.size/1048576).toFixed(1)} MB) baixado`)}catch(e){toast('Este navegador não deixou baixar o arquivo')}
@@ -629,7 +636,7 @@ async function openBank(f){
     toast('Abrindo o banco…');const ds=[];
     for(const c of meta.clips){const sl=([o,n])=>buf.slice(base+o,base+o+n),d={L:new Float32Array(sl(c.L)),R:new Float32Array(sl(c.R)),sr:c.sr,vs:c.vs||0,v:null};
       if(c.fr&&c.fr.length){const fr=[];for(const r of c.fr)fr.push(await createImageBitmap(new Blob([sl(r)],{type:'image/jpeg'})));d.v={fr,tm:c.tm}}ds.push(d)}
-    for(const e of meta.pads){const i=b*16+e.k,d=ds[e.c];Object.assign(pads[i],{d,name:e.n,custom:true,choke:0});setPrm(pads[i],e.a);if(Array.isArray(e.p))pat[i]=e.p.slice(0,16).map(v=>v|0)}
+    for(const e of meta.pads){const i=b*16+e.k,d=ds[e.c];Object.assign(pads[i],{d,name:e.n,custom:true,choke:0});setPrm(pads[i],e.a);if(Array.isArray(e.p)){pat[i].fill(0);e.p.slice(0,MS).forEach((v,k)=>pat[i][k]=v|0)}}if(meta.bars>bars)setBars(meta.bars);
     ds.forEach(d=>saveClip(d));sel=b*16;setBank(b);renderEd();save();toast(`Banco ${meta.banco||''} aberto no banco ${BK[b]} (${meta.pads.length} pads)`);
   }catch(e){toast('Esse arquivo não é um banco do Picote AV')}
 }
@@ -664,9 +671,9 @@ async function loadFile(f){
 function capture(){if(!ctx)return toast('Toque alguma coisa primeiro');const sr=ctx.sampleRate,N=ring[0].length,n=Math.min(N,Math.round(8*60/bpm*sr)),L=new Float32Array(n),R=new Float32Array(n);for(let k=0;k<n;k++){const j=(rpos-n+k+N)%N;L[k]=ring[0][j];R[k]=ring[1][j]}let a=0;while(a<n&&Math.abs(L[a])<.003&&Math.abs(R[a])<.003)a++;if(a>=n-100)return toast('Nada tocou nos últimos segundos');putNew({L:L.slice(a),R:R.slice(a),sr},'Captura',{},'Captura (só som)')}
 async function resample(){
   if(!pat.some(r=>r.some(v=>v)))return toast('O padrão está vazio');
-  const len=16*60/bpm/4,oc=new OfflineAudioContext(2,Math.ceil((len+3)*SR),SR),inp=oc.createGain();
+  const NS=bars*16,len=NS*60/bpm/4,oc=new OfflineAudioContext(2,Math.ceil((len+3)*SR),SR),inp=oc.createGain();
   if(fx.on&&fx.type!=='looper')FX[fx.type].b(oc,inp,oc.destination)(fx.c);else inp.connect(oc.destination);
-  let t=0;for(let s=0;s<16;s++){for(let i=0;i<NP;i++)if(pat[i][s])voiceAt(oc,inp,i,t,pat[i][s]===2?1:.72);t+=stepLen(s)}
+  let t=0;for(let s=0;s<NS;s++){for(let i=UB;i<NP;i++)if(pat[i][s])voiceAt(oc,inp,i,t,pat[i][s]===2?1:.72);t+=stepLen(s)}
   toast('Reamostrando…');const r=await oc.startRendering(),n=Math.round(len*SR),a=r.getChannelData(0),b=r.getChannelData(1),L=a.slice(0,n),R=b.slice(0,n);
   for(let i=n;i<a.length;i++){const j=(i-n)%n;L[j]+=a[i];R[j]+=b[i]}
   putNew(norm({L,R,sr:SR}),'Reamostra '+Math.round(bpm),{loop:true,gate:true},'1 compasso (só som)')
@@ -733,13 +740,18 @@ $('chop').onclick=chop;
 
 /* ---------- grade ---------- */
 const grid=$('grid');
-function renderGrid(){grid.innerHTML=Array.from({length:16},(_,k)=>{const i=bank*16+k,p=pads[i];return`<div class="gr${i===sel?' s':''}"><button class="gn" data-i="${i}">${k+1} · ${esc(p.d?p.name:'vazio')}</button>${pat[i].map((v,s)=>`<button class="c v${v}${s%4===0?' q':''}${s===cur?' now':''}" id="c${i}_${s}" data-i="${i}" data-s="${s}" aria-label="Pad ${k+1} passo ${s+1}"></button>`).join('')}</div>`}).join('')}
+function renderGrid(){grid.innerHTML=Array.from({length:16},(_,k)=>{const i=bank*16+k,p=pads[i];return`<div class="gr${i===sel?' s':''}"><button class="gn" data-i="${i}">${k+1} · ${esc(p.d?p.name:'vazio')}</button>${pat[i].slice(P0(),P0()+16).map((v,j)=>{const s=P0()+j;return`<button class="c v${v}${j%4===0?' q':''}${s===cur?' now':''}" id="c${i}_${s}" data-i="${i}" data-s="${s}" aria-label="Pad ${k+1} compasso ${page+1} passo ${j+1}"></button>`}).join('')}</div>`}).join('')}
 function cell(i,s){const el=$(`c${i}_${s}`);if(el)el.className=`c v${pat[i][s]}${s%4===0?' q':''}${s===cur?' now':''}`}
 grid.addEventListener('click',e=>{const c=e.target.closest('.c');if(c){const i=+c.dataset.i,s=+c.dataset.s;pat[i][s]=(pat[i][s]+1)%3;cell(i,s);if(i===sel)renderPads();save();return}const n=e.target.closest('.gn');if(n){ensureAudio();const i=+n.dataset.i;select(i);trig(i,ctx.currentTime)}});
+function renderPages(){$('pgs').innerHTML=bars>1?Array.from({length:bars},(_,b)=>`<button class="b pg${b===page?' on':''}" data-p="${b}">${b+1}</button>`).join(''):'';$('bars').value=bars;$('cpyB').hidden=bars<2}
+function setBars(n){const old=bars;bars=n;if(n>old)for(const r of pat)for(let k=old*16;k<n*16;k++)r[k]=r[k%(old*16)];if(page>=bars)page=bars-1;if(st>=bars*16)st=0;renderPages();renderGrid();renderPads();save()}
+$('bars').onchange=e=>{setBars(+e.target.value);e.target.blur();toast(bars>1?`${bars} compassos — os novos começam como cópia dos anteriores`:'1 compasso')};
+$('pgs').onclick=e=>{const b=e.target.closest('.pg');if(!b)return;page=+b.dataset.p;renderPages();renderGrid();renderPads()};
+$('cpyB').onclick=()=>{if(page>=bars-1)return toast('Já é o último compasso');const a=page*16,b2=a+16;for(const r of pat)for(let k=0;k<16;k++)r[b2+k]=r[a+k];page++;renderPages();renderGrid();renderPads();save();toast(`Compasso ${page} copiado para o ${page+1}`)};
 $('clrB').onclick=()=>{for(let k=0;k<16;k++)pat[bank*16+k].fill(0);renderGrid();renderPads();save()};
 $('demo').onclick=()=>{demo();renderGrid();renderPads();save();toast('Padrão de exemplo carregado')};
 let shown=-1;
-function showCur(){if(shown===cur)return;document.querySelectorAll('.c.now').forEach(c=>c.classList.remove('now'));if(cur>=0)document.querySelectorAll(`.c[data-s="${cur}"]`).forEach(c=>c.classList.add('now'));shown=cur;if(stepMode)renderPads()}
+function showCur(){if(shown===cur)return;if(playing&&cur>=0&&$('follow').checked&&Math.floor(cur/16)!==page){page=Math.floor(cur/16);renderGrid();renderPages();if(stepMode)renderPads()}document.querySelectorAll('.c.now').forEach(c=>c.classList.remove('now'));if(cur>=0)document.querySelectorAll(`.c[data-s="${cur}"]`).forEach(c=>c.classList.add('now'));shown=cur;if(stepMode)renderPads()}
 
 /* ---------- monitor ---------- */
 const scr=$('scr');let lvl=0;
@@ -767,9 +779,9 @@ function paint(g,w,h,now,mode){
   if(exp){const t=`● EXPORTANDO ${Math.floor(now-exp.t0)} s`;g.font=`${Math.max(12,Math.round(h*.075))}px VT323, monospace`;g.textBaseline='top';const tw=g.measureText(t).width;g.fillStyle='#000a';g.fillRect(w-tw-26,5,tw+10,h*.09);g.fillStyle='#ff4d4d';g.fillText(t,w-tw-21,6)}
   const F=n=>`${Math.max(12,Math.round(h*n))}px VT323, monospace`;
   g.textBaseline='top';g.font=F(.075);
-  const L1=`BANCO ${BK[bank]}${stepMode?' · PASSO':''}${rec?' · REC':''}  ${bpm} BPM`;g.fillStyle='#000a';g.fillRect(6,5,g.measureText(L1).width+10,h*.09);g.fillStyle='#7dffb0';g.fillText(L1,11,6);
+  const L1=`BANCO ${BK[bank]}${bars>1?` · COMPASSO ${(playing&&cur>=0?Math.floor(cur/16):page)+1}/${bars}`:''}${stepMode?' · PASSO':''}${rec?' · REC':''}  ${bpm} BPM`;g.fillStyle='#000a';g.fillRect(6,5,g.measureText(L1).width+10,h*.09);g.fillStyle='#7dffb0';g.fillText(L1,11,6);
   const L2=(BK[sel>>4]+(sel%16+1)+' '+(p.d?p.name:'vazio')).toUpperCase().slice(0,24)+(fx.on?' · FX '+FX[fx.type].n.toUpperCase():'');g.fillStyle='#000a';g.fillRect(6,h*.84-4,g.measureText(L2).width+10,h*.09);g.fillStyle=fx.on?'#ffd23f':'#7dffb0';g.fillText(L2,11,h*.84-3);
-  const sw=(w-20)/16;for(let k=0;k<16;k++){g.fillStyle=playing&&k===cur?'#ffd23f':pat[sel][k]?'#7dffb0':'#1f4a33';g.fillRect(10+k*sw+1,h*.95,sw-3,h*.03)}
+  const sw=(w-20)/16;for(let k=0;k<16;k++){const z=P0()+k;g.fillStyle=playing&&z===cur?'#ffd23f':pat[sel][z]?'#7dffb0':'#1f4a33';g.fillRect(10+k*sw+1,h*.95,sw-3,h*.03)}
   if(an){an.getFloatTimeDomainData(mb);let m=0;for(let i=0;i<mb.length;i++){const v=Math.abs(mb[i]);if(v>m)m=v}lvl=Math.max(Math.min(1,m),lvl*.9);g.fillStyle=lvl>.95?'#ff4d4d':'#7dffb0';g.fillRect(w-9,h*.15+h*.6*(1-lvl),4,h*.6*lvl)}
 }
 function frame(){
@@ -838,11 +850,11 @@ try{navigator.requestMIDIAccess?.().then(a=>{const hook=()=>{let n=0;for(const i
 
 /* ---------- guardar e iniciar ---------- */
 const prm=p=>[p.start,p.end,p.vol,p.pitch,p.pan,+p.reverse,+p.loop,+p.gate];
-function snap(){return{v:1,bpm,swing,bank,sel,vmode,vfx,vfxK,nvid,metOn,soloOn,fx:{type:fx.type,c:fx.c,vol:fx.vol},pat,pp:pads.map((p,i)=>VID&&i<UB?(rawPP[i]??null):p.custom?(p.d?{c:p.d.id||null,n:p.name,a:prm(p),vs:p.d.vs||0}:{c:null}):prm(p))}}
+function snap(){return{v:1,bars,bpm,swing,bank,sel,vmode,vfx,vfxK,nvid,metOn,soloOn,fx:{type:fx.type,c:fx.c,vol:fx.vol},pat,pp:pads.map((p,i)=>VID&&i<UB?(rawPP[i]??null):p.custom?(p.d?{c:p.d.id||null,n:p.name,a:prm(p),vs:p.d.vs||0}:{c:null}):prm(p))}}
 let svT;function save(){if(loading)return;clearTimeout(svT);svT=setTimeout(()=>{try{localStorage.setItem('picoteav1',JSON.stringify(snap()))}catch(e){}},400)}
 const setPrm=(p,a)=>Object.assign(p,{start:a[0],end:a[1],vol:a[2],pitch:a[3],pan:a[4],reverse:!!a[5],loop:!!a[6],gate:!!a[7]});
 let rawPP=[];
-function restore(s){if(!s||s.v!==1)return;rawPP=Array.isArray(s.pp)?s.pp.slice(0,UB):[];bpm=s.bpm||bpm;swing=s.swing??swing;bank=s.bank|0;sel=s.sel|0;vmode=s.vmode||vmode;if(VFX[s.vfx])vfx=s.vfx;vfxK=s.vfxK??vfxK;nvid=s.nvid|0;metOn=s.metOn??metOn;soloOn=!!s.soloOn;if(s.fx&&FX[s.fx.type]){fx.type=s.fx.type;fx.c=s.fx.c||fx.c;fx.vol=s.fx.vol??fx.vol}if(Array.isArray(s.pat))s.pat.forEach((r,i)=>{if(pat[i]&&Array.isArray(r))r.forEach((v,k)=>{if(k<16)pat[i][k]=v|0})});(s.pp||[]).forEach((a,i)=>{if(!pads[i]||!a)return;if(Array.isArray(a))setPrm(pads[i],a);})}
+function restore(s){if(!s||s.v!==1)return;rawPP=Array.isArray(s.pp)?s.pp.slice(0,UB):[];bpm=s.bpm||bpm;swing=s.swing??swing;bank=s.bank|0;sel=s.sel|0;vmode=s.vmode||vmode;if(VFX[s.vfx])vfx=s.vfx;vfxK=s.vfxK??vfxK;nvid=s.nvid|0;metOn=s.metOn??metOn;soloOn=!!s.soloOn;if(s.fx&&FX[s.fx.type]){fx.type=s.fx.type;fx.c=s.fx.c||fx.c;fx.vol=s.fx.vol??fx.vol}if(Array.isArray(s.pat))s.pat.forEach((r,i)=>{if(pat[i]&&Array.isArray(r))r.forEach((v,k)=>{if(k<MS)pat[i][k]=v|0})});if([1,2,4,8].includes(s.bars))bars=s.bars;(s.pp||[]).forEach((a,i)=>{if(!pads[i]||!a)return;if(Array.isArray(a))setPrm(pads[i],a);})}
 async function restoreClips(s){
   const pp=s&&s.pp;if(!pp)return;const need=pp.some(e=>e&&!Array.isArray(e)&&e.c);if(!need)return;
   loading=true;toast('Carregando clipes guardados…');const cache={};
@@ -852,7 +864,7 @@ async function restoreClips(s){
   }catch(e){}
   loading=false;if(sel<UB&&!pads[sel].d)sel=VID?UB:0;renderPads();renderEd();renderGrid();if(moved){save();toast(`${moved} gravação(ões) passaram para o banco E; os bancos A–D voltaram aos sons de fábrica`)}
 }
-function start(d){let s=d&&d.v?d:null;if(!s)try{s=JSON.parse(localStorage.getItem('picoteav1'))}catch(e){}restore(s);if(VID){if(bank<4)bank=4;if(sel<UB)sel=bank*16;document.title='Picote Vídeo';}$('gb').textContent=BK[bank];renderPads();renderEd();renderGrid();ui();requestAnimationFrame(frame);restoreClips(s)}
+function start(d){setTimeout(renderPages,0);let s=d&&d.v?d:null;if(!s)try{s=JSON.parse(localStorage.getItem('picoteav1'))}catch(e){}restore(s);if(VID){if(bank<4)bank=4;if(sel<UB)sel=bank*16;document.title='Picote Vídeo';}$('gb').textContent=BK[bank];renderPads();renderEd();renderGrid();ui();requestAnimationFrame(frame);restoreClips(s)}
 {const sk=$('skin');let v='grafite';try{v=localStorage.getItem('picoteav-cor')||v}catch(e){}const ap=x=>{document.documentElement.dataset.skin=x;sk.value=x};ap(v);sk.onchange=()=>{ap(sk.value);try{localStorage.setItem('picoteav-cor',sk.value)}catch(e){}}}
 try{const o=JSON.parse(localStorage.getItem('picoteav-abas')||'{}');document.querySelectorAll('.fold').forEach(d=>{if(o[d.id])d.open=true;d.addEventListener('toggle',()=>{try{const a={};document.querySelectorAll('.fold').forEach(x=>a[x.id]=x.open);localStorage.setItem('picoteav-abas',JSON.stringify(a))}catch(e){}})})}catch(e){}
 const hot=window.claude?.hot;hot?.snapshot?.(snap);

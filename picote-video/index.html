@@ -219,7 +219,7 @@ button,select,input{font:inherit;color:inherit}
       <label>Volume <b id="volO"></b><input type="range" id="vol" min="0" max="1.5" step="0.01"></label>
       <label>Afinação e velocidade <b id="pitO"></b><input type="range" id="pit" min="-24" max="24" step="1"></label>
       <label>Pan <b id="panO"></b><input type="range" id="pan" min="-1" max="1" step="0.05"></label>
-      <label>Sincronia da imagem <b id="synO"></b><input type="range" id="syn" min="-250" max="250" step="10"></label>
+      <label>Sincronia da imagem <b id="synO"></b><input type="range" id="syn" min="-400" max="400" step="5"><button class="btn" id="synA" type="button" style="min-height:34px;margin-top:4px" title="Acha a batida mais forte do som e o movimento mais brusco da imagem e alinha os dois — grave batendo uma palma na frente da câmera">Sincronizar pela batida</button></label>
     </div>
     <div class="chk">
       <label><input type="checkbox" id="rev"> Reverso</label>
@@ -573,26 +573,36 @@ async function camOn(){
     const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:cam.face,width:{ideal:640},height:{ideal:360}},audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
     cam.s=s;const v=cam.v=document.createElement('video');v.muted=true;v.playsInline=true;v.srcObject=s;await v.play();
     cam.cv=document.createElement('canvas');cam.g=cam.cv.getContext('2d');
-    const src=cam.src=ctx.createMediaStreamSource(s),sp=cam.sp=ctx.createScriptProcessor(1024,2,2),z=cam.z=ctx.createGain();z.gain.value=0;src.connect(sp);sp.connect(z).connect(ctx.destination);
-    sp.onaudioprocess=e=>{const ib=e.inputBuffer,n=ib.length,t=ctx.currentTime-n/ctx.sampleRate,L=ib.getChannelData(0).slice(),R=ib.getChannelData(1).slice();cam.ch.push({t,L,R});while(cam.ch.length&&cam.ch[0].t<t-6)cam.ch.shift();
-      if(cam.armed){let m=0;for(let i=0;i<n;i++){const a=Math.abs(L[i]);if(a>m)m=a}if(m>.1){cam.armed=false;recStart(t);ui()}}};
-    cam.on=true;cam.last=0;requestAnimationFrame(grab);ui();return true;
+    const src=cam.src=ctx.createMediaStreamSource(s),z=cam.z=ctx.createGain();z.gain.value=0;
+    const chunk=(t,L,R)=>{cam.ch.push({t,L,R});while(cam.ch.length&&cam.ch[0].t<t-6)cam.ch.shift();
+      if(cam.armed){let m=0;for(let i=0;i<L.length;i++){const a=Math.abs(L[i]);if(a>m)m=a}if(m>.1){let j=0;while(j<L.length&&Math.abs(L[j])<=.1)j++;cam.armed=false;recStart(t+j/ctx.sampleRate);ui()}}};
+    let wk=null;
+    if(ctx.audioWorklet&&window.AudioWorkletNode){try{if(!wkReady){await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WK],{type:'application/javascript'})));wkReady=true}
+      wk=new AudioWorkletNode(ctx,'picote-cap',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:'explicit'});wk.port.onmessage=e=>chunk(e.data.t,e.data.L,e.data.R)}catch(e){wk=null}}
+    if(wk){cam.sp=wk;src.connect(wk);wk.connect(z).connect(ctx.destination)}
+    else{const sp=cam.sp=ctx.createScriptProcessor(1024,2,2);src.connect(sp);sp.connect(z).connect(ctx.destination);
+      sp.onaudioprocess=e=>{const ib=e.inputBuffer,n=ib.length;chunk(e.playbackTime-2*n/ctx.sampleRate,ib.getChannelData(0).slice(),ib.getChannelData(1).slice())}}
+    cam.on=true;cam.last=-1;if(v.requestVideoFrameCallback)v.requestVideoFrameCallback(vfc);else requestAnimationFrame(grab);ui();return true;
   }catch(e){toast('A câmera ao vivo não foi liberada aqui — abrindo a câmera ou os arquivos do aparelho');try{$('file').click()}catch(_){}return false}
 }
 function camOff(){if(!cam.on)return;cam.on=cam.rec=cam.armed=false;cam.s.getTracks().forEach(t=>t.stop());try{cam.src.disconnect();cam.sp.disconnect();cam.z.disconnect()}catch(e){}for(const f of cam.fr)if(!f.k)f.b.close();cam.fr=[];cam.ch=[];ui()}
-function grab(){
-  if(!cam.on)return;const v=cam.v;
-  if(v.readyState>=2&&v.videoWidth){const now=ctx.currentTime;if(now-cam.last>=1/31){cam.last=now;const iw=v.videoWidth,ih=v.videoHeight,H=240,W=Math.round(H*iw/ih);if(cam.cv.width!==W||cam.cv.height!==H){cam.cv.width=W;cam.cv.height=H}const g=cam.g;g.save();if(cam.face==='user'){g.translate(W,0);g.scale(-1,1)}g.drawImage(v,0,0,W,H);g.restore();
-    createImageBitmap(cam.cv).then(b=>{cam.fr.push({t:now,b});while(cam.fr.length&&cam.fr[0].t<now-6){const o=cam.fr.shift();if(!o.k)o.b.close()}}).catch(()=>{})}}
-  if(cam.rec&&ctx.currentTime>=cam.t0+MAXR)recStop();
-  requestAnimationFrame(grab);
+/* relógio comum: tempo do AudioContext ↔ relógio do navegador (performance.now) */
+let wkReady=false;const WK=`class C extends AudioWorkletProcessor{constructor(){super();this.n=0;this.L=new Float32Array(1024);this.R=new Float32Array(1024);this.t=0}process(i){const x=i[0];if(!x||!x.length)return true;const L=x[0],R=x[1]||x[0];if(this.n===0)this.t=currentTime;this.L.set(L,this.n);this.R.set(R,this.n);this.n+=L.length;if(this.n>=1024){this.port.postMessage({t:this.t,L:this.L.slice(0,this.n),R:this.R.slice(0,this.n)});this.n=0}return true}}registerProcessor('picote-cap',C)`;
+const perfToCtx=ms=>ctx.currentTime-(performance.now()-ms)/1000;
+function heardTime(){if(!ctx)return 0;try{const o=ctx.getOutputTimestamp&&ctx.getOutputTimestamp();if(o&&o.contextTime>0&&o.performanceTime>0)return o.contextTime+(performance.now()-o.performanceTime)/1000}catch(e){}return ctx.currentTime-(ctx.outputLatency||0)-(ctx.baseLatency||0)}
+function vfc(nowMs,md){if(!cam.on)return;const t=perfToCtx(md&&md.captureTime?md.captureTime:(md&&md.presentationTime?md.presentationTime-30:nowMs));snapFrame(t);cam.v.requestVideoFrameCallback(vfc)}
+function grab(){if(!cam.on)return;snapFrame(ctx.currentTime-.03);requestAnimationFrame(grab)}
+function snapFrame(now){
+  const v=cam.v;
+  if(v.readyState>=2&&v.videoWidth){if(now-cam.last>=1/31){cam.last=now;const iw=v.videoWidth,ih=v.videoHeight,H=240,W=Math.round(H*iw/ih);if(cam.cv.width!==W||cam.cv.height!==H){cam.cv.width=W;cam.cv.height=H}const g=cam.g;g.save();if(cam.face==='user'){g.translate(W,0);g.scale(-1,1)}g.drawImage(v,0,0,W,H);g.restore();
+    createImageBitmap(cam.cv).then(b=>{cam.fr.push({t:now,b});cam.fr.sort((a,b2)=>a.t-b2.t);while(cam.fr.length&&cam.fr[0].t<now-6){const o=cam.fr.shift();if(!o.k)o.b.close()}}).catch(()=>{})}}
 }
 function recStart(t){cam.rec=true;cam.t0=t-.1;ui()}
 function recStop(){
   if(!cam.rec)return;cam.rec=false;const t1=ctx.currentTime,t0=cam.t0,sr=ctx.sampleRate,tot=Math.max(1,Math.ceil((t1-t0)*sr)),L=new Float32Array(tot),R=new Float32Array(tot);
   for(const c of cam.ch){const o=Math.round((c.t-t0)*sr);for(let k=0;k<c.L.length;k++){const j=o+k;if(j>=0&&j<tot){L[j]=c.L[k];R[j]=c.R[k]}}}
   const fr=cam.fr.filter(f=>f.t>=t0-.05&&f.t<=t1);fr.forEach(f=>f.k=1);
-  const d=norm({L,R,sr});d.v=fr.length?{fr:fr.map(f=>f.b),tm:fr.map(f=>f.t-t0)}:null;d.vs=.08;
+  const d=norm({L,R,sr});d.v=fr.length?{fr:fr.map(f=>f.b),tm:fr.map(f=>f.t-t0)}:null;d.vs=0;
   nvid++;const i=putNew(d,'Vídeo '+nvid,{start:trimStart(d)},`Clipe de ${(t1-t0).toFixed(1)} s`);ui();
   if(i>=0)setTimeout(()=>trig(i,ctx.currentTime),80);
 }
@@ -738,6 +748,13 @@ function outs(){const p=pads[sel],sv=+$('syn').value;$('volO').textContent=Math.
 $('vol').oninput=e=>{pads[sel].vol=+e.target.value;outs();save()};
 $('pit').oninput=e=>{pads[sel].pitch=+e.target.value;outs();save()};
 $('pan').oninput=e=>{pads[sel].pan=+e.target.value;outs();save()};
+function autoSync(d){
+  if(!d||!d.v||d.v.fr.length<3)return null;const sr=d.sr,hop=256,E=[];for(let i=0;i+hop<=d.L.length;i+=hop){let a=0;for(let j=0;j<hop;j++){const x=(d.L[i+j]+d.R[i+j])/2;a+=x*x}E.push(Math.sqrt(a/hop))}
+  let bk=1,bv=-1;for(let k=1;k<E.length;k++){const f=E[k]-E[k-1];if(f>bv){bv=f;bk=k}}const ta=bk*hop/sr;
+  const c=document.createElement('canvas');c.width=32;c.height=18;const g=c.getContext('2d',{willReadFrequently:true});let prev=null,best=-1,tv=ta;
+  d.v.fr.forEach((b,k)=>{g.drawImage(b,0,0,32,18);const px=g.getImageData(0,0,32,18).data;if(prev&&Math.abs(d.v.tm[k]-ta)<.45){let s2=0;for(let i=0;i<px.length;i+=4)s2+=Math.abs(px[i]-prev[i])+Math.abs(px[i+1]-prev[i+1])+Math.abs(px[i+2]-prev[i+2]);if(s2>best){best=s2;tv=d.v.tm[k]}}prev=px.slice()});
+  return Math.max(-.4,Math.min(.4,+(tv-ta).toFixed(3)))}
+$('synA').onclick=()=>{const d=pads[sel].d;if(!d||!d.v)return toast('Esse pad não tem vídeo');const v=autoSync(d);if(v===null)return toast('Vídeo curto demais para sincronizar');d.vs=v;$('syn').value=Math.round(v*1000);outs();renderPads();save();ensureAudio();trig(sel,ctx.currentTime);toast(`Sincronia ajustada: imagem ${v>=0?'+':''}${Math.round(v*1000)} ms`)};
 $('syn').oninput=e=>{const d=pads[sel].d;if(d){d.vs=+e.target.value/1000;outs();renderPads();save()}};
 $('rev').onchange=e=>{pads[sel].reverse=e.target.checked;save()};
 $('lp').onchange=e=>{pads[sel].loop=e.target.checked;if(ctx)stopPad(sel,ctx.currentTime);save()};
@@ -798,7 +815,8 @@ function paint(g,w,h,now,mode){
   if(an){an.getFloatTimeDomainData(mb);let m=0;for(let i=0;i<mb.length;i++){const v=Math.abs(mb[i]);if(v>m)m=v}lvl=Math.max(Math.min(1,m),lvl*.9);g.fillStyle=lvl>.95?'#ff4d4d':'#7dffb0';g.fillRect(w-9,h*.15+h*.6*(1-lvl),4,h*.6*lvl)}
 }
 function frame(){
-  const now=ctx?ctx.currentTime:0;
+  if(cam.rec&&ctx&&ctx.currentTime>=cam.t0+MAXR)recStop();
+  const now=ctx?(exp?ctx.currentTime:heardTime()):0;
   if(ctx){while(q.length&&q[0].t<=now)cur=q.shift().s;if(playing)showCur();while(cq.length&&cq[0].t<=now){cntShow=cq.shift().n;ui()}}
   compose(now);out(now);if(exp){paint(og,1280,720,now,'file');if(exp.stopAt&&now>=exp.stopAt)expStop()}drawTl(selVoice(now),now);
   while(vv.length&&vv[0].t0<now-1&&!vAlive(vv[0],now)&&vv.length>1)vv.shift();

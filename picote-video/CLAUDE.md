@@ -4,7 +4,7 @@
 
 Sampler audiovisual feito sobre o Picote (`../picote/`): cada pad guarda um clipe curto de **vídeo com som**; tocar o pad dispara imagem e áudio juntos. Arquivo único: `index.html`. Publicado em https://estevaolutz.github.io/picote-av/ (aba Instrumentos sonoros, em desenvolvimento).
 
-- **Lixeira** (19/12/2026, pedido do Estevão: "criar botão de lixeira na tela principal para apagar pad"): o botão Apagar (`#del`, fileira de cima, ao lado de Virar) virou um ícone de lixeira vermelho (SVG, classe `.lix`, guardado em `LIX`); depois de apagar vira "↶ Desfazer" por 6 s e volta ao ícone.
+- **Lixeira** (19/12/2026, pedido do Estevão: "criar botão de lixeira na tela principal para apagar pad"): o botão Apagar (`#del`, fileira de cima, ao lado de Virar) virou um ícone de lixeira vermelho (SVG, classe `.lix`, guardado em `LIX`); a lixeira fica sempre lixeira (dá para apagar vários pads em seguida); o "↶ Desfazer" é um botão separado (`#undoB`) que aparece ao lado por 6 s após cada apagamento e desfaz o último (correção de 19/12/2026: antes a própria lixeira virava Desfazer e impedia apagar o próximo pad).
 
 ## Origem
 - 17/12/2026, pedido do Estevão: "usando o modelo do sampler Roland como base, criar um sampler audiovisual — gravo um vídeo com um som, os pads disparam imagem e áudio, editável como áudio, e a janela da onda mostra o vídeo". Protótipo em artefato: https://claude.ai/artifact/KDc4tyTm16EEmhdntBWACX

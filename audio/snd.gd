@@ -93,6 +93,7 @@ func _setup_buses() -> void:
 		AudioServer.add_bus_effect(m, l)
 	_bus_mus = _bus("Musica", "Master")
 	_bus_sfx = _bus("Efeitos", "Master")
+	vol_changed.call_deferred()
 	_nvox = 8 if G.LEVE else 16
 	for v in 16:
 		var bi := _bus("SfxV%d" % v, "Efeitos")
@@ -174,6 +175,17 @@ func _play(st: AudioStream, pan := 0.0, gain := 1.0) -> void:
 	best.p.play()
 	best.t = _now()
 
+# ======================= volumes (20/12/2026) =======================
+## G.cfg.volM / volS (0–1) → barramentos Musica / Efeitos. 1,0 = +7 dB sobre o nível antigo (o geral estava baixo;
+## o limitador do Master segura os picos). Padrão 0,8.
+const VOL_MAX_DB := 7.0
+func vol_changed() -> void:
+	for par in [[_bus_mus, "volM"], [_bus_sfx, "volS"]]:
+		if par[0] < 0: continue
+		var v := clampf(float(G.cfg.get(par[1], 0.8)), 0.0, 1.0)
+		AudioServer.set_bus_mute(par[0], v <= 0.001)
+		AudioServer.set_bus_volume_db(par[0], VOL_MAX_DB + linear_to_db(maxf(0.001, v * v)))
+
 # ======================= sons dos menus (20/12/2026) =======================
 var _ui_p: AudioStreamPlayer
 var _ui_st := {}
@@ -186,7 +198,7 @@ func ui(n: String) -> void:
 	if n == "move" and agora - _ui_t < 0.22: return
 	if n != "move": _ui_t = agora
 	if _ui_p == null:
-		_ui_p = AudioStreamPlayer.new(); _ui_p.volume_db = -9.0; add_child(_ui_p)
+		_ui_p = AudioStreamPlayer.new(); _ui_p.volume_db = -9.0; _ui_p.bus = "Efeitos"; add_child(_ui_p)
 		for k in ["move", "ok", "back"]: _ui_st[k] = load("res://assets/ui/ui_" + k + ".wav")
 	if not _ui_st.has(n): return
 	_ui_p.stream = _ui_st[n]; _ui_p.play()

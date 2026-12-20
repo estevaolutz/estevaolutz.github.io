@@ -64,6 +64,9 @@ func _physics_process(_dt: float) -> void:
 	if _shot == "": return
 	_nf += 1
 	if _tela == "ctl" and _nf == 60: Inp.abrirCtl()
+	if _tela == "ctl2" and _nf == 60:
+		Inp.abrirCtl(); Ui._ctlAdv = true; Ui._sync_ctl_adv()
+	if _tela == "ajustes" and _nf == 60: Ui.open_sub("ajustes")
 	if _tela == "pause" and _nf == 30: Core.newGame(1)
 	if _tela == "pause" and _nf == 90: Core.setState("pause")
 	if _nf == _shot_frames:

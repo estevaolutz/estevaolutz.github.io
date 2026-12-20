@@ -113,6 +113,10 @@ static func _mat(inst: bool) -> ShaderMaterial:
 
 static func _apply_level(lv: int) -> void:
 	_lvl = lv
+	# 20/12/2026: suavização das bordas das linhas 3D (antes desligada: tudo serrilhado)
+	if vp:
+		vp.msaa_3d = Viewport.MSAA_2X if lv == 0 else Viewport.MSAA_4X
+		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 	var hl := 0.0 if lv == 0 else 0.38
 	for m in [mat_dyn, mat_mm, mat_bg]:
 		m.set_shader_parameter("halo", 1.0 if lv == 0 else 3.2)
@@ -123,7 +127,7 @@ static func _apply_level(lv: int) -> void:
 ## resolução do SubViewport: a da janela, limitada (aparelho fraco não precisa de 3D em 1080p+)
 static func _fit_size() -> void:
 	var ws: Vector2i = G.ci.get_viewport().get_window().size if G.ci.get_viewport().get_window() else Vector2i(1600, 900)
-	var cap := 540 if _lvl == 0 else (720 if _lvl == 1 else 900)
+	var cap := 720 if _lvl == 0 else (900 if _lvl == 1 else 1080)   # 20/12/2026: mais resolução (figuras serrilhadas)
 	var h := clampi(ws.y, 200, cap)
 	var w := maxi(16, int(round(h * G.W / G.H)))
 	if vp.size != Vector2i(w, h): vp.size = Vector2i(w, h)

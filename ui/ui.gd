@@ -276,7 +276,7 @@ static func _restyle(b: Button) -> void:
 		_:
 			_style_btn(b, CY, 20, 26, 10); b.custom_minimum_size = Vector2(0, 52)
 
-static func _flow(sep := 12) -> HFlowContainer:
+static func _flow(sep := 24) -> HFlowContainer:
 	var f := HFlowContainer.new()
 	f.alignment = FlowContainer.ALIGNMENT_CENTER
 	f.add_theme_constant_override("h_separation", sep)
@@ -284,7 +284,7 @@ static func _flow(sep := 12) -> HFlowContainer:
 	return f
 
 ## 20/12/2026: botões espalhados — principais empilhados (um embaixo do outro), secundários em grade de 2 colunas
-static func _stack(sep := 22) -> VBoxContainer:
+static func _stack(sep := 26) -> VBoxContainer:
 	var v := VBoxContainer.new()
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_theme_constant_override("separation", sep)
@@ -333,7 +333,7 @@ static func _section(id: String, dim: bool) -> VBoxContainer:
 	pc.add_theme_stylebox_override("panel", st)
 	cc.add_child(pc)
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 16)
+	vb.add_theme_constant_override("separation", 22)
 	vb.alignment = BoxContainer.ALIGNMENT_CENTER
 	pc.add_child(vb)
 	sections[id] = sc
@@ -410,7 +410,7 @@ static func _build_menu() -> void:
 	mains.add_child(_btn("play2", "2P", "mainS", func(): _audio(); Core.newGame(2)))
 	v.add_child(_center(mains))
 	v.add_child(_gap(16))
-	var row := _grid2(10)
+	var row := _grid2(24)
 	row.columns = 1      # 20/12/2026: sem o "Como jogar": empilhados em pé, lado a lado deitado (relayout)
 	N["menuRow"] = row
 	row.add_child(_btn("ajBtn", "Ajustes", "row", func(): open_sub("ajustes")))
@@ -428,7 +428,7 @@ static func _build_menu() -> void:
 static func _build_ajustes() -> void:
 	var v := _section("ajustes", true)
 	v.add_child(_h2("Ajustes"))
-	var row := _flow(10)
+	var row := _flow(24)
 	row.add_child(_btn("mus", "Música: ligada", "row", func(): _audio(); toggleMusic()))
 	row.add_child(_btn("snd", "Efeitos: ligados", "row", func(): _audio(); toggleSound()))
 	row.add_child(_btn("vib", "Vibração: ligada", "row", _vib_click))
@@ -437,13 +437,17 @@ static func _build_ajustes() -> void:
 	var di := _lbl("Fácil: 5 vidas cada · 2 jogadores dividem os poderes · 3 continues", 13, LI)
 	N["difInfo"] = di
 	v.add_child(di)
-	var row2 := _flow(10)
+	var row2 := _flow(24)
 	row2.add_child(_btn("perf", "Qualidade gráfica: automática", "row", _perf_click))
 	row2.add_child(_btn("fs", "Tela cheia", "row", fullscreen))
 	v.add_child(row2)
 	var qi := _lbl("", 13, Color(SUBC, 0.6))
 	N["perfInfo"] = qi
 	v.add_child(qi)
+	var vol := _flow(24)
+	vol.add_child(_slider_row("Volume da música", "volM", 0.0, 1.0, 0.05, func(x): G.cfg.volM = x; Snd.vol_changed(); saveCfg()))
+	vol.add_child(_slider_row("Volume dos efeitos", "volS", 0.0, 1.0, 0.05, func(x): G.cfg.volS = x; Snd.vol_changed(); saveCfg(); Snd.ui("move")))
+	v.add_child(vol)
 	var sl := _flow(24)
 	sl.add_child(_slider_row("Brilho", "gl", 0.0, 2.0, 0.1, func(x): G.cfg.glow = x; saveCfg()))
 	sl.add_child(_slider_row("Espessura do traço", "lw", 0.6, 2.6, 0.1, func(x): G.cfg.line = x; saveCfg()))
@@ -540,11 +544,11 @@ static func _sync_vib() -> void:
 static func _build_ctl() -> void:
 	var v0 := _section("ctl", true)
 	v0.add_child(_h2("Controle"))
-	var simples := _lbl("Arraste o dedo: a nave anda e atira\nDois toques rápidos: bomba\nBotão de pausa no canto: pausa\nJoystick: é só ligar e jogar", 17, TX)
+	var simples := _lbl("", 17, TX)
 	simples.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	N["ctlSimples"] = simples
 	v0.add_child(simples)
-	var abrir := _btn("ctlAdvBtn", "Configurar joystick", "row", func():
+	var abrir := _btn("ctlAdvBtn", "Trocar botões do joystick", "row", func():
 		_ctlAdv = not _ctlAdv; _sync_ctl_adv())
 	N["ctlAdvRow"] = _center(abrir)
 	v0.add_child(N["ctlAdvRow"])
@@ -558,10 +562,11 @@ static func _build_ctl() -> void:
 	var vivo := _flow(6)
 	N["padVivo"] = vivo
 	v.add_child(vivo)
+	vivo.visible = false      # 20/12/2026: tela Controle enxuta
 	var g := GridContainer.new()
 	g.columns = 3
 	g.add_theme_constant_override("h_separation", 14)
-	g.add_theme_constant_override("v_separation", 6)
+	g.add_theme_constant_override("v_separation", 14)
 	N["acoes"] = g
 	v.add_child(g)
 	var sl := _flow(24)
@@ -581,26 +586,33 @@ static func _build_ctl() -> void:
 		c.custom_minimum_size = Vector2(0, 48)
 		c.add_theme_font_size_override("font_size", 15)
 	v.add_child(sl)
+	sl.visible = false        # alavanca/eixos/zona morta: fora da tela (valores padrão servem)
 	var av := _lbl("", 16, YE, 0.5)
 	av.custom_minimum_size = Vector2(0, 26)
 	N["aviso"] = av
 	v.add_child(av)
-	var row := _flow(10)
+	var row := _flow(24)
 	row.add_child(_btn("padReset", "Voltar ao padrão", "row", func(): Inp.padReset()))
 	v.add_child(row)
 	v0.add_child(_gap(6))
 	v0.add_child(_center(_btn("ctlOk", "Pronto", "main", func(): Inp.fecharCtl())))
 
 ## celular / tela estreita: só o resumo; o resto (joystick) abre no botão
-static func _ctl_compacto() -> bool: return _mobile() or _narrow()
+static func _ctl_compacto() -> bool: return true     # 20/12/2026: sempre começa pelo resumo
 
 static func _sync_ctl_adv() -> void:
 	if not N.has("ctlAdv"): return
-	var comp := _ctl_compacto()
-	N["ctlAdv"].visible = (not comp) or _ctlAdv
-	N["ctlAdvRow"].visible = comp
-	N["ctlSimples"].visible = comp
-	N["ctlAdvBtn"].text = "Esconder joystick" if _ctlAdv else "Configurar joystick"
+	N["ctlAdv"].visible = _ctlAdv
+	N["ctlAdvRow"].visible = true
+	N["ctlSimples"].visible = not _ctlAdv
+	N["ctlAdvBtn"].text = "Esconder botões" if _ctlAdv else "Trocar botões do joystick"
+	var t := ""
+	if DisplayServer.is_touchscreen_available():
+		t += "Toque: arraste o dedo para andar e atirar · dois toques rápidos soltam a bomba\n\n"
+	else:
+		t += "Teclado: setas ou WASD movem · Espaço atira · B bomba · P pausa · F tela cheia\n\n"
+	t += "Joystick: direcional ou alavanca movem · X atira · Quadrado bomba\nLB e RB esquivam · Start pausa"
+	N["ctlSimples"].text = t
 
 static func _opt_row(text: String, id: String, cb: Callable) -> Control:
 	var h := HBoxContainer.new()
@@ -624,7 +636,7 @@ static func _build_pause() -> void:
 	m.add_child(_btn("resume", "Continuar", "main", func(): Core.setState("play")))
 	v.add_child(_center(m))
 	v.add_child(_gap(18))
-	var row := _stack(16)
+	var row := _stack(24)
 	row.add_child(_btn("fs2", "Tela cheia", "row", fullscreen))
 	row.add_child(_btn("ctlBtn2", "Controle", "row", func(): Inp.abrirCtl()))
 	row.add_child(_btn("perfP", "Gráfico: automático", "row", _perf_pause))
@@ -667,7 +679,7 @@ static func _build_over() -> void:
 	m.add_child(_btn("again", "Jogar de novo", "main", func(): _audio(); Core.newGame(G.NP)))
 	v.add_child(_center(m))
 	v.add_child(_gap(14))
-	var row := _stack(16)
+	var row := _stack(24)
 	row.add_child(_btn("menu2", "Voltar ao menu", "row", func(): Core.setState("menu")))
 	v.add_child(_center(row))
 
@@ -686,7 +698,7 @@ static func _build_cont() -> void:
 	m.add_child(_btn("contSim", "Continuar", "main", func(): _audio(); Core.doContinue()))
 	v.add_child(_center(m))
 	v.add_child(_gap(14))
-	var row := _stack(16)
+	var row := _stack(24)
 	row.add_child(_btn("contNao", "Encerrar o jogo", "row", func(): G.conts = 0; finalOver()))
 	v.add_child(_center(row))
 
@@ -910,6 +922,9 @@ static func syncUI():
 	N["mus"].text = "Música: " + ("ligada" if G.cfg.music else "desligada")
 	N["dif"].text = "Dificuldade: " + ("fácil" if G.cfg.easy else "normal")
 	N["difInfo"].visible = bool(G.cfg.easy)
+	Snd.vol_changed()
+	N["volM"].set_value_no_signal(float(G.cfg.get("volM", 0.8)))
+	N["volS"].set_value_no_signal(float(G.cfg.get("volS", 0.8)))
 	N["gl"].set_value_no_signal(float(G.cfg.glow))
 	N["lw"].set_value_no_signal(float(G.cfg.line))
 
@@ -1099,8 +1114,10 @@ static func build_acoes() -> void:
 		g.remove_child(c); c.queue_free()
 	_dots.clear(); _bindLbl.clear()
 	_learnBtn = null
-	g.columns = 1 if _vw() * 100.0 <= 700 else 3
+	var estreito := _vw() * 100.0 <= 700
+	g.columns = 2 if estreito else 3
 	for a in Inp.ACOES:
+		if a[0] in ["up", "down", "left", "right"]: continue     # direções: ficam no padrão
 		var nm := HBoxContainer.new()
 		nm.add_theme_constant_override("separation", 8)
 		var dot := Panel.new()
@@ -1111,22 +1128,27 @@ static func build_acoes() -> void:
 		var l := _lbl(a[1], 15, TX); l.autowrap_mode = TextServer.AUTOWRAP_OFF
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		nm.add_child(l)
-		g.add_child(nm)
 		_dots[a[0]] = dot
 		var bd := _lbl("", 14, YE)
 		bd.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		bd.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		bd.custom_minimum_size = Vector2(150, 0)
-		g.add_child(bd)
+		if estreito:      # celular em pé: nome em cima, botões atuais embaixo, "Trocar" ao lado
+			var cel := VBoxContainer.new()
+			cel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			cel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			cel.add_child(nm); cel.add_child(bd)
+			g.add_child(cel)
+		else:
+			g.add_child(nm); g.add_child(bd)
 		_bindLbl[a[0]] = bd
 		var bs := HBoxContainer.new()
 		bs.add_theme_constant_override("separation", 4)
-		for m in [["trocar", "Trocar"], ["add", "+ Outro"], ["limpar", "Limpar"]]:
+		for m in [["trocar", "Trocar"]]:
 			var b := _btn("", m[1], "small")
 			var act: String = a[0]; var mm: String = m[0]
 			b.pressed.connect(func(): Inp.acaoClick(act, mm, b))
 			bs.add_child(b)
-		if g.columns == 1: bs.add_child(_gap(8))
 		g.add_child(bs)
 
 static func set_bind(a: String, t: String) -> void:

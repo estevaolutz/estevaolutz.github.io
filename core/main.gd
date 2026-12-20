@@ -9,23 +9,24 @@ func _ready() -> void:
 	Post.setup(self)
 
 func _on_resize() -> void:
-	# altura do mundo sempre 900 e largura variável (como o W do original): ajusta o tamanho-base do stretch à janela
-	var ws := DisplayServer.window_get_size()
-	if ws.y <= 0: ws = get_window().size
-	if ws.y > 0:
-		var want := Vector2i(int(round(900.0 * ws.x / ws.y)), 900)
-		if get_window().content_scale_size != want: get_window().content_scale_size = want
+	# altura do mundo sempre 900 e largura variável (como o W do original).
+	# 20/12/2026: a base do stretch agora é FIXA e bem estreita (300x900). Com keep_height, qualquer tela real
+	# é mais larga que isso, então a largura sempre se expande sozinha e a altura fica 900 — sem depender de
+	# ler o tamanho da janela na hora de girar o celular (no Android esse valor chegava velho ao voltar para
+	# em pé, e o jogo ficava deitado e espremido numa tela em pé).
+	var base := Vector2i(300, 900)
+	if get_window().content_scale_size != base: get_window().content_scale_size = base
 	var r := get_viewport_rect().size
-	G.W = r.x * (G.H / r.y)
+	if r.y > 0: G.W = r.x * (G.H / r.y)
 	G.S = 1.0
 
 var _ws_ant := Vector2i.ZERO
 func _process(dt: float) -> void:
 	# 20/12/2026: no Android, ao girar de deitado para em pé o aviso de tamanho pode chegar com o
 	# tamanho antigo (ou não chegar); confere todo quadro e refaz a conta quando a janela muda
-	var ws := DisplayServer.window_get_size()
-	if ws != _ws_ant and ws.y > 0:
-		_ws_ant = ws
+	var vr := Vector2i(get_viewport_rect().size)
+	if vr != _ws_ant and vr.y > 0:
+		_ws_ant = vr
 		_on_resize()
 		Ui.relayout()
 	Core.frame(dt)

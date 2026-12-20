@@ -429,6 +429,12 @@ static func spawn(type = null, x = null):
 static func spawnFormation(rows = null, cols = null):
 	var sp := 92.0
 	var sy := 78.0
+	# tela estreita (celular em pé): a fileira original (sp=92 fixo) passava da largura e despencava.
+	# Corta as colunas que não cabem (mesmas linhas, menos invasores) e ajusta o espaçamento à largura.
+	var avail: float = (G.W - 140.0) * 0.7   # 30% de folga para a fileira andar de um lado a outro
+	var maxc: int = max(2, int(floor(avail / 60.0)) + 1)
+	if int(cols) > maxc: cols = maxc
+	if int(cols) > 1: sp = minf(92.0, avail / (int(cols) - 1))
 	G.form = {"x": G.W / 2.0, "y": -rows * sy - 60, "ty": 130.0, "dir": 1, "sp": (48 + G.wave * 5) * _D(), "enter": true, "total": rows * cols, "fire": 1.5}
 	var zc: Array = [col("crab"), "#ff9a3c", "#ff5ab4", "#4dd0ff"]
 	for r in int(rows):

@@ -16,34 +16,27 @@ class_name Fx
 static var vibrar := true          # ajuste do jogador (o menu pode expor)
 static var off := "--semfx" in OS.get_cmdline_user_args()   # teste: desliga todos os efeitos (medir custo)
 
-# ---------------- faíscas (struct-of-arrays, remoção por troca com o último) ----------------
-const _CAPMAX := 1100
-const _CAP := [160, 480, 1100]
-static var _n := 0
-static var _px := PackedFloat32Array()
-static var _py := PackedFloat32Array()
-static var _vx := PackedFloat32Array()
-static var _vy := PackedFloat32Array()
-static var _lf := PackedFloat32Array()     # vida 1 → 0
-static var _dc := PackedFloat32Array()     # decaimento por segundo
-static var _dr := PackedFloat32Array()     # arrasto
-static var _st := PackedFloat32Array()     # comprimento do rastro (s de movimento)
-static var _cl := PackedColorArray()
+# ---------------- partículas na GPU (faíscas, brasas, poeira, destroços, estilhaços) ----------------
+## MultiMesh num canvas item filho do Stage (desenhado por cima do mundo, como antes) com
+## shaders/fx_parts.gdshader. A CPU escreve cada partícula UMA vez, quando nasce (anel circular de
+## instâncias); movimento, rastro, cor e vida são calculados no shader a partir do relógio _clk.
+const _GMAX := 8192
+const _GCAP := [384, 2560, 8192]      # instâncias por nível de qualidade
+const _GSTRIDE := 16
+static var _gmm := RID()
+static var _gci := RID()
+static var _gmesh := RID()
+static var _gmat: ShaderMaterial = null
+static var _gbuf := PackedFloat32Array()
+static var _gi := 0
+static var _gcap := 384
+static var _gnew := PackedInt32Array()
+static var _gall := false
+static var _clk := 0.0
+static var _glvl := -1
+static var _gvis := false
+static var _n := 0                     # partículas emitidas desde o último clear (só para o --fxprof)
 static var _init := false
-
-# ---------------- destroços longos girando ----------------
-const _DCAP := 160
-static var _dn := 0
-static var _dx := PackedFloat32Array()
-static var _dy := PackedFloat32Array()
-static var _dvx := PackedFloat32Array()
-static var _dvy := PackedFloat32Array()
-static var _da := PackedFloat32Array()
-static var _dva := PackedFloat32Array()
-static var _dl := PackedFloat32Array()
-static var _dlf := PackedFloat32Array()
-static var _ddc := PackedFloat32Array()
-static var _dcl := PackedColorArray()
 
 # ---------------- anéis, clarões, explosões agendadas, nave-mãe agonizando ----------------
 static var _rings: Array = []      # {x,y,r,vr,dmp,life,dec,col:Color,w}
@@ -164,6 +157,10 @@ static func on_bomb(x: float, y: float) -> void:
 	for i in _count(70):
 		var a := randf() * TAU; var sp := 500.0 + randf() * 1100.0
 		_spark(x, y, cos(a) * sp, sin(a) * sp, 1.1 + randf() * 0.7, 1.6, 0.03, cy.lerp(WHITE, randf() * 0.7))
+	if Q.level() > 0:
+		for i in _count(120):
+			var a := randf() * TAU; var sp := 200.0 + randf() * 900.0
+			ember(x, y, cos(a) * sp, sin(a) * sp, 0.5 + randf() * 0.6, 2.5, 0.8 + randf() * 1.2, cy.lerp(WHITE, randf() * 0.5))
 
 static func on_pickup(k, x: float, y: float) -> void:
 	if off: return
@@ -203,32 +200,10 @@ static func _update(dt: float) -> void:
 		clear(); return
 	_ensure()
 	var t := dt
-	# faíscas
-	var i := _n - 1
-	while i >= 0:
-		var lf := _lf[i] - _dc[i] * t
-		if lf <= 0.0:
-			_n -= 1
-			if i != _n: _copy(_n, i)
-		else:
-			_lf[i] = lf
-			var f := maxf(0.0, 1.0 - _dr[i] * t * 60.0)
-			_vx[i] *= f; _vy[i] *= f
-			_px[i] += _vx[i] * t; _py[i] += _vy[i] * t
-		i -= 1
-	# destroços
-	i = _dn - 1
-	while i >= 0:
-		var lf := _dlf[i] - _ddc[i] * t
-		if lf <= 0.0:
-			_dn -= 1
-			if i != _dn: _dcopy(_dn, i)
-		else:
-			_dlf[i] = lf
-			var f := maxf(0.0, 1.0 - 0.9 * t)
-			_dvx[i] *= f; _dvy[i] *= f
-			_dx[i] += _dvx[i] * t; _dy[i] += _dvy[i] * t; _da[i] += _dva[i] * t
-		i -= 1
+	_clk += t
+	if _gvis and G.V3.get("on"):
+		_gvis = false
+		if _gci.is_valid(): RenderingServer.canvas_item_set_visible(_gci, false)
 	# anéis
 	var k := _rings.size() - 1
 	while k >= 0:
@@ -280,7 +255,7 @@ static func draw_front() -> void:
 	var d := Time.get_ticks_usec() - t0
 	_pd += d; _pn += 1
 	if _pn % 300 == 0:
-		print("FXPROF q=%d update %.3f ms | draw %.3f ms (por quadro, média de 300) | faíscas=%d destroços=%d anéis=%d clarões=%d" % [Q.level(), _pu / 300000.0, _pd / 300000.0, _n, _dn, _rings.size(), _blobs.size()])
+		print("FXPROF q=%d update %.3f ms | draw %.3f ms (por quadro, média de 300) | partículas emitidas=%d (cap %d) anéis=%d clarões=%d" % [Q.level(), _pu / 300000.0, _pd / 300000.0, _n, _gcap, _rings.size(), _blobs.size()])
 		_pu = 0; _pd = 0
 
 static func _draw_front() -> void:
@@ -317,49 +292,14 @@ static func _draw_front() -> void:
 		var w: float = r.w * (0.4 + 0.6 * a)
 		if lvl > 0: ci.draw_arc(Vector2(r.x, r.y), rr, 0.0, TAU, seg, Color(c.r, c.g, c.b, a * 0.16), w * 3.5, false)
 		ci.draw_arc(Vector2(r.x, r.y), rr, 0.0, TAU, seg, Color(minf(1.6, c.r * 1.3 + 0.25), minf(1.6, c.g * 1.3 + 0.25), minf(1.6, c.b * 1.3 + 0.25), a), w, false)
-	# destroços (segmentos do contorno girando)
-	if _dn > 0:
-		_pts.resize(_dn * 2); _cols.resize(_dn); _gcols.resize(_dn)
-		for i in _dn:
-			var h := _dl[i] * 0.5
-			var ca := cos(_da[i]) * h; var sa := sin(_da[i]) * h
-			_pts[i * 2] = Vector2(_dx[i] - ca, _dy[i] - sa)
-			_pts[i * 2 + 1] = Vector2(_dx[i] + ca, _dy[i] + sa)
-			var c := _dcl[i]
-			var a := minf(1.0, _dlf[i] * 1.6)
-			if _dlf[i] < 0.35 and int(G.time * 30.0 + i) % 3 == 0: a *= 0.3   # cintila antes de sumir
-			_cols[i] = Color(c.r * 1.25 + 0.15, c.g * 1.25 + 0.15, c.b * 1.25 + 0.15, a)
-			_gcols[i] = Color(c.r, c.g, c.b, a * 0.25)
-		if lvl > 0: ci.draw_multiline_colors(_pts, _gcols, 8.0)
-		ci.draw_multiline_colors(_pts, _cols, 2.5)
-	# faíscas com rastro
-	if _n > 0:
-		_pts.resize(_n * 2); _cols.resize(_n); _gcols.resize(_n)
-		for i in _n:
-			var lf := _lf[i]
-			var x := _px[i]; var y := _py[i]
-			var st := _st[i]
-			var tx := _vx[i] * st; var ty := _vy[i] * st
-			var l2 := tx * tx + ty * ty
-			if l2 < 9.0:   # rastro mínimo de 3 px (faísca parada continua visível)
-				var l := sqrt(l2) + 0.001
-				tx = tx / l * 3.0; ty = ty / l * 3.0
-			_pts[i * 2] = Vector2(x, y)
-			_pts[i * 2 + 1] = Vector2(x - tx, y - ty)
-			var c := _cl[i]
-			var hot := lf * lf   # começa branca e esfria para a cor
-			var k := Color(c.r + (1.0 - c.r) * hot, c.g + (1.0 - c.g) * hot, c.b + (1.0 - c.b) * hot)
-			_cols[i] = Color(k.r * 1.35, k.g * 1.35, k.b * 1.35, minf(1.0, lf * 1.8))
-			_gcols[i] = Color(c.r, c.g, c.b, lf * 0.3)
-		if lvl > 0: ci.draw_multiline_colors(_pts, _gcols, 6.0)
-		ci.draw_multiline_colors(_pts, _cols, 2.0 if lvl > 0 else 2.6)
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 	# bordas vermelhas (sem tremor)
 	if _edge > 0.0: _draw_edges(ci)
+	_gp_frame(lvl)
 
 ## limpa tudo (novo jogo / menu)
 static func clear() -> void:
-	_n = 0; _dn = 0; _rings.clear(); _blobs.clear(); _sched.clear(); _dying.clear(); _edge = 0.0
+	_n = 0; _gp_clear(); _rings.clear(); _blobs.clear(); _sched.clear(); _dying.clear(); _edge = 0.0
 
 # =====================================================================================
 #                                     TEMPO
@@ -446,6 +386,7 @@ static func _chain_pop(s) -> void:
 	if Q.level() > 1 and randf() < 0.5: _post_shock(s.x, s.y, 0.35)
 
 static func _boss_final(d) -> void:
+	var lvl := Q.level()
 	var col := Cx.col(d.col)
 	var c2 := Cx.col(d.get("c2", "#ffe14a"))
 	var x: float = d.x; var y: float = d.y; var r: float = d.r
@@ -468,6 +409,12 @@ static func _boss_final(d) -> void:
 		var a := randf() * TAU; var sp := 300.0 + randf() * 1300.0
 		_spark(x + cos(a) * r * 0.3, y + sin(a) * r * 0.3, cos(a) * sp, sin(a) * sp, 0.6 + randf() * 0.7, 1.4, 0.03,
 			[col, c2, WHITE][i % 3])
+	# poeira luminosa: nuvem grande e lenta
+	if lvl > 0:
+		for i in _count(160):
+			var a := randf() * TAU; var sp := 30.0 + randf() * randf() * 520.0
+			ember(x + cos(a) * r * 0.4 * randf(), y + sin(a) * r * 0.3 * randf(), cos(a) * sp, sin(a) * sp, 0.35 + randf() * 0.5, 1.6,
+				0.8 + randf() * 1.6, [col, c2, WHITE][i % 3].lerp(WHITE, randf() * 0.3))
 	# brasas lentas
 	for i in _count(30):
 		var a := randf() * TAU; var sp := 40.0 + randf() * 160.0
@@ -489,23 +436,26 @@ static func _explosion(x: float, y: float, s: float, col: Color, vx: float, vy: 
 		var sp := (140.0 + randf() * 380.0) * (0.8 + s * 0.25)
 		var c := col if i % 3 else col.lerp(WHITE, 0.6)
 		_spark(x, y, vx + cos(a) * sp, vy + sin(a) * sp, 1.5 + randf() * 1.6, 2.0 + randf() * 0.8, 0.03, c)
-	# brasas lentas (poucas)
+	# brasas lentas e poeira luminosa (só com qualidade ≥ 1)
 	if lvl > 0:
 		for i in _count(int(2.0 + 2.0 * s)):
 			var a := randf() * TAU; var sp := 30.0 + randf() * 90.0
 			_spark(x, y, vx + cos(a) * sp, vy + sin(a) * sp, 1.0 + randf() * 0.6, 0.0, 0.01, col.lerp(WHITE, 0.3))
+		for i in _count(int(5.0 + 6.0 * s)):
+			var a := randf() * TAU; var sp := 20.0 + randf() * 150.0 * s
+			ember(x + cos(a) * 6.0 * s, y + sin(a) * 6.0 * s, vx * 0.5 + cos(a) * sp, vy * 0.5 + sin(a) * sp, 0.7 + randf() * 0.9, 2.2,
+				0.8 + randf() * 1.1, col.lerp(WHITE, randf() * 0.4))
 
 ## destroços longos a partir do contorno (sh, como Neon.shatter); frac = fração dos segmentos usados
 static func _debris_from(sh, x: float, y: float, r: float, rot: float, col: Color, frac: float) -> void:
 	if sh == null or not (sh is Array): return
 	var c := cos(rot); var s := sin(rot)
 	var lvl := Q.level()
-	var fr: float = frac * [0.35, 0.7, 1.0][lvl]
+	var fr: float = frac * [0.35, 0.8, 1.0][lvl]
 	for p in sh:
 		var m: int = p.size()
 		for i in m:
 			if randf() > fr: continue
-			if _dn >= _DCAP: return
 			var A = p[i]; var B = p[(i + 1) % m]
 			var ax: float = x + (A[0] * c - A[1] * s) * r; var ay: float = y + (A[0] * s + A[1] * c) * r
 			var bx: float = x + (B[0] * c - B[1] * s) * r; var by: float = y + (B[0] * s + B[1] * c) * r
@@ -513,24 +463,112 @@ static func _debris_from(sh, x: float, y: float, r: float, rot: float, col: Colo
 			var dx := mx - x; var dy := my - y
 			var d := maxf(1.0, sqrt(dx * dx + dy * dy))
 			var sp := 40.0 + randf() * 170.0
-			var j := _dn; _dn += 1
-			_dx[j] = mx; _dy[j] = my
-			_dvx[j] = dx / d * sp; _dvy[j] = dy / d * sp
-			_da[j] = atan2(by - ay, bx - ax); _dva[j] = (randf() - 0.5) * 7.0
-			_dl[j] = minf(90.0, sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay)))
-			_dlf[j] = 1.0; _ddc[j] = 0.38 + randf() * 0.3
-			_dcl[j] = col if randf() < 0.75 else col.lerp(WHITE, 0.6)
+			var cc := col if randf() < 0.75 else col.lerp(WHITE, 0.6)
+			seg(mx, my, dx / d * sp, dy / d * sp, atan2(by - ay, bx - ax), (randf() - 0.5) * 7.0,
+				minf(90.0, sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay))), 0.38 + randf() * 0.3, 0.9, cc, 1.25)
 
+## faísca com rastro (API interna antiga, mesmos parâmetros): dec = vida/s, streak = rastro (centésimos de s),
+## drag = arrasto por quadro de 60 qps
 static func _spark(x: float, y: float, vx: float, vy: float, dec: float, streak: float, drag: float, col: Color) -> void:
+	var k := 0.0 if drag <= 0.0 else -60.0 * log(maxf(1.0 - drag, 0.01))
+	_emit(0.0, x, y, vx, vy, maxf(0.2, dec), k, streak * 0.01, 1.0 if Q.level() > 0 else 1.3, randf(), col)
+
+## brasa / poeira: ponto suave que deriva devagar e cintila
+static func ember(x: float, y: float, vx: float, vy: float, dec: float, drag_k: float, size: float, col: Color) -> void:
+	_emit(1.0, x, y, vx, vy, dec, drag_k, 0.0, size, randf(), col)
+
+## segmento girando (destroço / estilhaço do Neon.shatter): a = ângulo inicial, va = giro (rad/s), l = comprimento
+static func seg(x: float, y: float, vx: float, vy: float, a: float, va: float, l: float, dec: float, drag_k: float, col: Color, hw := 1.25) -> void:
+	_emit(2.0 + fposmod(a, TAU) / TAU * 0.999, x, y, vx, vy, dec, drag_k, l, hw, va, col)
+
+## true quando as partículas da GPU estão prontas para receber (Neon.shatter/spark usam)
+static func gpu_ready() -> bool:
+	return _gmm.is_valid() and not off and not G.V3.get("on")
+
+static func _emit(kind: float, x: float, y: float, vx: float, vy: float, dec: float, k: float, p1: float, cw: float, p3: float, col: Color) -> void:
+	if off: return
 	_ensure()
-	var cap: int = _CAP[Q.level()]
-	var j := _n
-	if _n >= cap:
-		j = randi() % _n   # cheio: substitui uma qualquer (nunca cresce)
-	else: _n += 1
-	_px[j] = x; _py[j] = y; _vx[j] = vx; _vy[j] = vy
-	_lf[j] = 1.0; _dc[j] = maxf(0.2, dec)
-	_dr[j] = drag; _st[j] = streak * 0.01; _cl[j] = col
+	var j := _gi
+	_gi += 1
+	if _gi >= _gcap: _gi = 0
+	_n += 1
+	var o := j * _GSTRIDE
+	var b := _gbuf
+	b[o] = vx; b[o + 1] = vy; b[o + 3] = x
+	b[o + 4] = _clk; b[o + 5] = dec; b[o + 7] = y
+	b[o + 8] = col.r; b[o + 9] = col.g; b[o + 10] = col.b; b[o + 11] = kind
+	b[o + 12] = k; b[o + 13] = p1; b[o + 14] = cw; b[o + 15] = p3
+	if not _gall:
+		if _gnew.size() >= 48: _gall = true
+		else: _gnew.append(j)
+
+static func _gp_init() -> void:
+	if _gmm.is_valid() or G.ci == null or not G.ci.is_inside_tree(): return
+	var rs := RenderingServer
+	_gmesh = rs.mesh_create()
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)])
+	arr[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)])
+	rs.mesh_add_surface_from_arrays(_gmesh, rs.PRIMITIVE_TRIANGLES, arr)
+	_gmm = rs.multimesh_create()
+	rs.multimesh_set_mesh(_gmm, _gmesh)
+	rs.multimesh_allocate_data(_gmm, _GMAX, rs.MULTIMESH_TRANSFORM_2D, true, true)
+	# todas mortas: nascidas em -1e9
+	for i in _GMAX: _gbuf[i * _GSTRIDE + 4] = -1.0e9
+	rs.multimesh_set_buffer(_gmm, _gbuf)
+	_gall = false; _gnew.clear()
+	_gmat = ShaderMaterial.new(); _gmat.shader = load("res://shaders/fx_parts.gdshader")
+	_gci = rs.canvas_item_create()
+	rs.canvas_item_set_parent(_gci, G.ci.get_canvas_item())
+	rs.canvas_item_set_custom_rect(_gci, true, Rect2(-1.0e5, -1.0e5, 2.0e5, 2.0e5))
+	rs.canvas_item_set_material(_gci, _gmat.get_rid())
+	rs.canvas_item_add_multimesh(_gci, _gmm)
+	_gvis = true
+	G.ci.tree_exiting.connect(_gp_free, CONNECT_ONE_SHOT)
+
+static func _gp_free() -> void:
+	var rs := RenderingServer
+	if _gci.is_valid(): rs.free_rid(_gci)
+	if _gmm.is_valid(): rs.free_rid(_gmm)
+	if _gmesh.is_valid(): rs.free_rid(_gmesh)
+	_gci = RID(); _gmm = RID(); _gmesh = RID(); _glvl = -1
+
+## por quadro (dentro do draw_front): sobe as instâncias novas e atualiza relógio/tremor/qualidade
+static func _gp_frame(lvl: int) -> void:
+	_gp_init()
+	if not _gmm.is_valid(): return
+	var rs := RenderingServer
+	if lvl != _glvl:
+		_glvl = lvl
+		_gcap = _GCAP[lvl]
+		if _gi >= _gcap: _gi = 0
+		rs.multimesh_set_visible_instances(_gmm, _gcap)
+		var comp := RenderingServer.get_current_rendering_method() == "gl_compatibility"
+		_gmat.set_shader_parameter("hot", (1.15 if comp else 2.2) if lvl > 0 else (1.0 if comp else 1.6))
+		_gmat.set_shader_parameter("glow", 1.0 if lvl > 0 else 0.0)
+	if _gall:
+		rs.multimesh_set_buffer(_gmm, _gbuf)
+	else:
+		var b := _gbuf
+		for j in _gnew:
+			var o := j * _GSTRIDE
+			rs.multimesh_instance_set_transform_2d(_gmm, j, Transform2D(Vector2(b[o], b[o + 4]), Vector2(b[o + 1], b[o + 5]), Vector2(b[o + 3], b[o + 7])))
+			rs.multimesh_instance_set_color(_gmm, j, Color(b[o + 8], b[o + 9], b[o + 10], b[o + 11]))
+			rs.multimesh_instance_set_custom_data(_gmm, j, Color(b[o + 12], b[o + 13], b[o + 14], b[o + 15]))
+	_gall = false; _gnew.clear()
+	_gmat.set_shader_parameter("now", _clk)
+	var x := Cx.xf
+	_gmat.set_shader_parameter("xf_x", x.x)
+	_gmat.set_shader_parameter("xf_y", x.y)
+	_gmat.set_shader_parameter("xf_o", x.origin)
+	if not _gvis:
+		_gvis = true
+		rs.canvas_item_set_visible(_gci, true)
+
+static func _gp_clear() -> void:
+	if _gmat != null: _gmat.set_shader_parameter("kill_t", _clk + 0.0001)
+	_clk += 0.001
 
 static func _ring(x: float, y: float, r: float, vr: float, col: Color, dmp: float, dec: float, w: float, life := 1.0, body := true) -> void:
 	if _rings.size() >= 40: _rings.pop_front()
@@ -543,19 +581,10 @@ static func _blob(x: float, y: float, r: float, gr: float, dec: float, col: Colo
 
 ## quantas partículas soltar: qualidade × lotação da tela (tela cheia de tiros → menos efeito)
 static func _count(n: int) -> int:
-	var q: float = [0.4, 0.75, 1.0][Q.level()]
+	var q: float = [0.45, 1.3, 2.6][Q.level()]
 	var load := float(G.ens.size()) + float(G.ebul.size()) * 0.5
 	var b := clampf(1.0 - (load - 25.0) / 110.0, 0.35, 1.0)
 	return maxi(1, int(round(n * q * b)))
-
-static func _copy(from: int, to: int) -> void:
-	_px[to] = _px[from]; _py[to] = _py[from]; _vx[to] = _vx[from]; _vy[to] = _vy[from]
-	_lf[to] = _lf[from]; _dc[to] = _dc[from]; _dr[to] = _dr[from]; _st[to] = _st[from]; _cl[to] = _cl[from]
-
-static func _dcopy(from: int, to: int) -> void:
-	_dx[to] = _dx[from]; _dy[to] = _dy[from]; _dvx[to] = _dvx[from]; _dvy[to] = _dvy[from]
-	_da[to] = _da[from]; _dva[to] = _dva[from]; _dl[to] = _dl[from]; _dlf[to] = _dlf[from]
-	_ddc[to] = _ddc[from]; _dcl[to] = _dcl[from]
 
 static func _draw_edges(ci: CanvasItem) -> void:
 	var a := _edge * _edge * 0.6
@@ -571,10 +600,7 @@ static func _draw_edges(ci: CanvasItem) -> void:
 static func _ensure() -> void:
 	if _init: return
 	_init = true
-	_px.resize(_CAPMAX); _py.resize(_CAPMAX); _vx.resize(_CAPMAX); _vy.resize(_CAPMAX)
-	_lf.resize(_CAPMAX); _dc.resize(_CAPMAX); _dr.resize(_CAPMAX); _st.resize(_CAPMAX); _cl.resize(_CAPMAX)
-	_dx.resize(_DCAP); _dy.resize(_DCAP); _dvx.resize(_DCAP); _dvy.resize(_DCAP); _da.resize(_DCAP)
-	_dva.resize(_DCAP); _dl.resize(_DCAP); _dlf.resize(_DCAP); _ddc.resize(_DCAP); _dcl.resize(_DCAP)
+	_gbuf.resize(_GMAX * _GSTRIDE)
 	# clarão: radial suave (centro quente)
 	var N := 64
 	var img := Image.create(N, N, false, Image.FORMAT_RGBA8)

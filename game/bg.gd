@@ -11,7 +11,7 @@ class_name Bg
 ## Qualidade (Q.level()): 0 = exatamente o cenário antigo (barato), 1 = médio, 2 = completo.
 ## Estilo: só linhas e brilho, fundo escuro e de alfa baixo — tiros e inimigos sempre mandam.
 
-const NEB_SHADER := "res://shaders/bg_neb.gdshader"
+const NEB_SHADER := "res://shaders/art_bg.gdshader"
 
 static var lv := 0
 static var _z := -1          # zona desenhada (0..3)
@@ -75,7 +75,10 @@ static func _create() -> void:
 	RenderingServer.set_default_clear_color(Color.BLACK)
 	_bn = Node2D.new(); _bn.name = "BgBack"
 	main.add_child(_bn)
-	main.move_child(_bn, G.ci.get_index())
+	var idx: int = G.ci.get_index()
+	var gr: Node = main.get_node_or_null("Grid")
+	if gr != null: idx = mini(idx, gr.get_index())
+	main.move_child(_bn, idx)
 	_vp = SubViewport.new()
 	_vp.disable_3d = true
 	_vp.transparent_bg = false
@@ -107,36 +110,17 @@ static func _v3(hex: String, k := 1.0) -> Vector3:
 	var c := Cx.col(hex)
 	return Vector3(c.r, c.g, c.b) * k
 
-## alvo do fundo por shader para o contexto atual
-static func _target() -> Dictionary:
-	var t := {"a": Vector3.ZERO, "b": Vector3.ZERO, "amt": 0.0, "dens": 0.5, "h": Vector3.ZERO, "hamt": 0.0, "hy": 0.62, "base": Vector3.ZERO}
-	if G.LT.get("on"):
-		var zt: int = int(G.LT.get("zt", 0))
-		match zt:
-			0:
-				t.h = _v3("#29f3ff"); t.hamt = 0.10; t.hy = 0.78
-				t.a = _v3("#4d8bff"); t.b = _v3("#ff3df2"); t.amt = 0.05; t.dens = 0.58
-			1:
-				t.h = _v3("#ff9a3c"); t.hamt = 0.08; t.hy = 0.5
-				t.a = _v3("#ff9a3c"); t.b = _v3("#ffe14a"); t.amt = 0.04; t.dens = 0.6
-			2:
-				t.h = _v3("#00ffb3"); t.hamt = 0.16; t.hy = 0.66
-				t.a = _v3("#c47dff"); t.b = _v3("#00ffb3"); t.amt = 0.09; t.dens = 0.5
-			_:
-				t.h = _v3("#ff3df2"); t.hamt = 0.14; t.hy = 0.6
-				t.a = _v3("#6cff5a"); t.b = _v3("#29f3ff"); t.amt = 0.0
-		return t
-	match G.zone % 4:
-		0: t.a = _v3("#4d8bff"); t.b = _v3("#ff3df2"); t.amt = 0.07; t.dens = 0.56
-		1: t.a = _v3("#ff9a3c"); t.b = _v3("#a0522d"); t.amt = 0.06; t.dens = 0.55
-		2: t.a = _v3("#c47dff"); t.b = _v3("#00ffb3"); t.amt = 0.15; t.dens = 0.47
-		_: t.base = Vector3(0.0, 0.012, 0.006)
-	return t
+## zona do fundo de arte e cruzamento entre zonas
+static var _za := -1
+static var _zb := 0
+static var _mz := 1.0
 
 ## chamado no começo do Core.draw. true = o fundo por shader está cobrindo a tela (não pinte de preto).
+## Desde a direção de arte nova o fundo vale em todos os níveis (no 0 sem ruído e em resolução mínima).
 static func backdrop() -> bool:
 	lv = Q.level()
-	var on: bool = lv > 0 and G.state != "menu" and not G.V3.get("on")
+	Art.apply()
+	var on: bool = not G.V3.get("on") and not G.LT.get("on")
 	if not on:
 		if _bn != null and is_instance_valid(_bn) and _bn.visible:
 			_bn.visible = false
@@ -147,37 +131,51 @@ static func backdrop() -> bool:
 	var dt := 0.0
 	if _bt >= 0.0: dt = clampf(G.time - _bt, 0.0, 0.1)
 	_bt = G.time
-	var t := _target()
-	var k := 1.0 - exp(-dt * 0.9)          # cruzamento suave (~3 s) entre cenários
-	if _vlv < 0: k = 1.0
-	for key in ["a", "b", "h", "base"]: _u[key] = (_u[key] as Vector3).lerp(t[key], k)
-	for key in ["amt", "dens", "hamt", "hy"]: _u[key] = lerpf(_u[key], t[key], k)
-	var lat: bool = bool(G.LT.get("on"))
-	_offs += (Vector2(0.06, 0.0) if lat else Vector2(0.0, -0.035)) * dt
+	var z: int = maxi(0, G.zone) % 4
+	if _za < 0: _za = z; _zb = z; _mz = 1.0
+	elif z != _za: _zb = _za; _za = z; _mz = 0.0
+	_mz = minf(1.0, _mz + dt / 2.5)
+	_offs += Vector2(0.0, -0.035) * dt
 	if _offs.length() > 200.0: _offs = Vector2.ZERO
 	# resolução da SubViewport por nível
 	if _vlv != lv or absf(_vw - G.W) > 1.0:
 		_vlv = lv; _vw = G.W
-		var hh := 150 if lv >= 2 else 96
+		var hh: int = [64, 110, 160][lv]
 		var ww := maxi(16, int(round(hh * G.W / G.H)))
 		_vp.size = Vector2i(ww, hh)
 		_cr.size = Vector2(ww, hh)
 		_spr.scale = Vector2(G.W / ww, G.H / hh)
-		_mat.set_shader_parameter("octaves", 5 if lv >= 2 else 3)
+		_mat.set_shader_parameter("octaves", [0, 3, 5][lv])
 		_mat.set_shader_parameter("warp", 1.0 if lv >= 2 else 0.0)
 		_mat.set_shader_parameter("aspect", G.W / G.H)
 	var m := _mat
-	m.set_shader_parameter("col_a", _u.a)
-	m.set_shader_parameter("col_b", _u.b)
-	m.set_shader_parameter("amount", _u.amt)
-	m.set_shader_parameter("dens", _u.dens)
-	m.set_shader_parameter("hcol", _u.h)
-	m.set_shader_parameter("hamt", _u.hamt)
-	m.set_shader_parameter("hy", _u.hy)
-	m.set_shader_parameter("base", _u.base)
+	m.set_shader_parameter("zone_a", _za)
+	m.set_shader_parameter("zone_b", _zb)
+	m.set_shader_parameter("mixz", _mz * _mz * (3.0 - 2.0 * _mz))
 	m.set_shader_parameter("offs", _offs)
+	# em pé (tela estreita) o corredor é a tela toda: fundo um pouco mais contido
+	var gn := 1.0 if G.W >= 700 else 0.8
+	if z == 3 and not G.cany: gn *= 0.75
+	m.set_shader_parameter("gain", gn)
+	# planeta da Órbita (o disco sombreado sai no shader, alinhado com a malha de arame)
+	if _st.has(0):
+		var p: Dictionary = _st[0].pl
+		m.set_shader_parameter("pl", Vector3(float(p.x) / G.H, float(p.y) / G.H, float(p.r) / G.H))
+		var pc := Cx.col(p.col)
+		m.set_shader_parameter("pl_col", Vector3(pc.r, pc.g, pc.b))
+	if _st.has(1):
+		var su: Dictionary = _st[1].sun
+		m.set_shader_parameter("sun", Vector3(float(su.x) / G.H, float(su.y) / G.H, float(su.r) / G.H))
+	if G.cany and G.cany.rows.size() > 2:
+		var mids := []
+		for yy in [0.0, G.H * 0.5, G.H]:
+			var lr = Foes.canyonAt(yy)
+			mids.append((float(lr[0]) + float(lr[1])) * 0.5 / G.W)
+		m.set_shader_parameter("riv", Vector3(mids[0], mids[1], mids[2]))
+	else:
+		m.set_shader_parameter("riv", Vector3(0.5, 0.5, 0.5))
 	var fl := 0.0
-	if not lat and G.zone % 4 == 2 and G.nebFlash > 0 and G.nebBolt is Array and G.nebBolt.size():
+	if G.zone % 4 == 2 and G.nebFlash > 0 and G.nebBolt is Array and G.nebBolt.size():
 		fl = clampf(G.nebFlash * 4.0, 0.0, 1.0) * (0.7 + 0.3 * randf())
 		var b0: Array = G.nebBolt[int(G.nebBolt.size() / 2)]
 		m.set_shader_parameter("flash_at", Vector2(float(b0[0]) / G.W, float(b0[1]) / G.H))
@@ -201,6 +199,7 @@ static func draw_stars(dtStars: float, LTon: bool) -> void:
 	var side: bool = LTon and G.state != "menu"
 	var off := Cx.xf.origin
 	if lv == 0:
+		var hide0: bool = not side and G.zone % 4 == 0 and _st.has(0)
 		for l in 3:
 			var a: float = SL[l][0]; var sz: float = SL[l][1]; var v: float = SL[l][2]
 			var c := Cx.with_alpha(base, a)
@@ -213,11 +212,13 @@ static func draw_stars(dtStars: float, LTon: bool) -> void:
 				for s in G.stars[l]:
 					s.y += v * dtStars
 					if s.y > G.H: s.y -= G.H; s.x = randf()
+					if hide0 and _behind_planet(s.x * G.W, s.y): continue
 					G.ci.draw_rect(Rect2(off + Vector2(s.x * G.W, s.y), Vector2(sz, sz * (3 if l == 2 else 1))), c)
 		return
 	# cintilação por estrela + rastro proporcional ao deslocamento do quadro; algumas estrelas
 	# próximas ganham cruz de brilho (nível 2)
 	var tm: float = G.time
+	var hide: bool = not side and G.state != "menu" and G.zone % 4 == 0 and _st.has(0)
 	for l in 3:
 		var a: float = SL[l][0]; var sz: float = SL[l][1]; var v: float = SL[l][2]
 		var mv: float = v * (1.3 if side else 1.0) * dtStars       # px andados neste quadro
@@ -237,6 +238,7 @@ static func draw_stars(dtStars: float, LTon: bool) -> void:
 				s.y += mv
 				if s.y > G.H: s.y -= G.H; s.x = randf()
 			var c: Color = cs[i & 3]
+			if hide and _behind_planet(s.x * G.W, s.y): continue
 			var p := off + Vector2(s.x * G.W, s.y)
 			if side: G.ci.draw_rect(Rect2(p, Vector2(tail, sz)), c)
 			else: G.ci.draw_rect(Rect2(p - Vector2(0, tail - sz), Vector2(sz, tail)), c)
@@ -255,9 +257,6 @@ static func draw_zone(dt: float) -> void:
 	var t: int = G.zone % 4
 	if t == 3 and G.cany: Foes.updateCanyon(dt)
 	lv = Q.level()
-	if lv == 0:
-		_legacy(dt, t)
-		return
 	if absf(_W - G.W) > 1.0:
 		_W = G.W
 		_st.clear()
@@ -268,6 +267,10 @@ static func draw_zone(dt: float) -> void:
 		_draw_z(_pz, dt, 1.0 - _f)
 	_draw_z(t, dt, _f)
 	_tf0()
+	# naves-mãe: camadas de trás (miolo escuro, anéis, halo) — o Core desenha o casco logo depois
+	if Look.on():
+		for e in G.ens:
+			if e.get("type") == "boss" and not e.get("dead"): Look.enemy_under(e)
 
 static var _st := {}   # estado por zona
 
@@ -302,20 +305,29 @@ static func _sphere(lat_n: int, lon_n: int) -> Array:
 	return out
 
 const PCOLS := ["#29f3ff", "#ff3df2", "#4d8bff", "#a974ff", "#00ffb3"]
+## planeta gigante: metade fora da tela, numa borda (o disco sombreado vem do shader; aqui só linhas nítidas)
 static func _mk_planet(first: bool, small := false) -> Dictionary:
 	var r: float
-	if small: r = _rnd(26, 46)
-	else: r = minf(G.H * _rnd(0.27, 0.34), G.W * 0.55)
+	if small: r = _rnd(30, 52)
+	else: r = minf(G.H * _rnd(0.42, 0.52), G.W * 0.5)
 	var left := randf() < 0.5
-	var x: float = G.W * (_rnd(0.06, 0.22) if left else _rnd(0.78, 0.94))
-	var y: float = G.H * _rnd(0.22, 0.38) if first else -r * 2.2
-	return {"x": x, "y": y, "r": r, "rot": randf() * TAU, "vr": _rnd(0.04, 0.08) * (1 if randf() < 0.5 else -1),
-		"tilt": _rnd(0.35, 0.6), "ring": (not small) and randf() < 0.75, "col": PCOLS[randi() % PCOLS.size()],
-		"v": (2.5 if small else 4.0) + randf() * 2.0, "small": small}
+	var x: float
+	if small: x = G.W * (_rnd(0.06, 0.16) if left else _rnd(0.84, 0.94))
+	else: x = (_rnd(-0.12, 0.1) * r) if left else (G.W - _rnd(-0.12, 0.1) * r)
+	var y: float = G.H * _rnd(0.18, 0.32) if first else -r * 2.2
+	return {"x": x, "y": y, "r": r, "rot": randf() * TAU, "vr": _rnd(0.03, 0.06) * (1 if randf() < 0.5 else -1),
+		"tilt": _rnd(0.28, 0.42), "ring": not small, "col": PCOLS[randi() % PCOLS.size()],
+		"col2": "#ff3df2", "v": (3.0 if small else 2.2) + randf() * 1.5, "small": small, "left": left}
 
 static func _mk_sat(y: float) -> Dictionary:
 	return {"x": randf() * G.W, "y": y, "vx": _rnd(-14, 14), "vy": _rnd(10, 22), "rot": randf() * TAU, "vr": _rnd(-0.4, 0.4),
 		"s": _rnd(5, 10), "ph": randf() * 6, "col": ["#9ffcff", "#ffe14a", "#ff9ad5"][randi() % 3]}
+
+## luz do planeta: vem do alto, do lado do centro da tela (o lado aceso fica virado para o jogo)
+static func _pl_light(p: Dictionary) -> Vector3:
+	var to := Vector2(G.W * 0.5, -G.H * 0.35) - Vector2(p.x, p.y)
+	var d := to.normalized()
+	return Vector3(d.x * 0.85, d.y * 0.85, 0.5).normalized()
 
 static func _orbit(dt: float, a: float) -> void:
 	if not _st.has(0):
@@ -323,10 +335,35 @@ static func _orbit(dt: float, a: float) -> void:
 		for i in 5: sats.append(_mk_sat(randf() * G.H))
 		var pl := _mk_planet(true)
 		var mo := _mk_planet(true, true)
-		mo.x = G.W - pl.x + _rnd(-40, 40); mo.y = G.H * _rnd(0.55, 0.75)
+		mo.x = G.W * (0.86 if pl.left else 0.14); mo.y = G.H * _rnd(0.12, 0.3)
 		_st[0] = {"pl": pl, "mo": mo, "sats": sats}
 	var S: Dictionary = _st[0]
 	_tf()
+	var tm: float = G.time
+	# órbitas: elipses enormes cortando a tela pelas bordas, com pontos de luz viajando nelas
+	var pl0: Dictionary = S.pl
+	var oc := Cx.col(pl0.col); var om := Cx.col("#ff3df2")
+	for k in (2 if lv >= 1 else 1):
+		var R: float = float(pl0.r) * (2.1 + k * 0.9)
+		var tilt: float = 0.22 + k * 0.08
+		var c0 := Vector2(pl0.x, pl0.y)
+		var ok := "orb%d" % k
+		if not pl0.has(ok):    # elipse relativa ao planeta, calculada uma vez
+			var pp := PackedVector2Array()
+			for j in 73:
+				var th := TAU * j / 72.0
+				pp.append(Vector2(cos(th) * R, sin(th) * R * tilt).rotated(-0.35 if pl0.left else 0.35))
+			pl0[ok] = pp
+		var kc := oc if k == 0 else om
+		G.ci.draw_set_transform_matrix(Cx.xf * Transform2D(0.0, c0))
+		G.ci.draw_polyline(pl0[ok], Color(kc.r, kc.g, kc.b, 0.13 * a), 1.0, true)
+		if lv >= 2: G.ci.draw_polyline(pl0[ok], Color(kc.r, kc.g, kc.b, 0.035 * a), 6.0, false)
+		_tf()
+		for n in 3:
+			var th := tm * (0.05 + 0.02 * k) * (1.0 if k == 0 else -1.0) + n * TAU / 3.0
+			var q := c0 + Vector2(cos(th) * R, sin(th) * R * tilt).rotated(-0.35 if pl0.left else 0.35)
+			G.ci.draw_circle(q, 2.2, Color(1, 1, 1, 0.7 * a))
+			G.ci.draw_circle(q, 6.0, Color(kc.r, kc.g, kc.b, 0.18 * a))
 	for key in ["mo", "pl"]:
 		var p: Dictionary = S[key]
 		p.y += p.v * dt
@@ -334,7 +371,8 @@ static func _orbit(dt: float, a: float) -> void:
 		if p.y - p.r * 2.2 > G.H:
 			S[key] = _mk_planet(false, key == "mo")
 			p = S[key]
-		_planet(p, a * (0.75 if p.small else 1.0))
+			if key == "mo": p.x = G.W * (0.86 if S.pl.left else 0.14)
+		_planet(p, a * (0.8 if p.small else 1.0))
 	# satélites distantes
 	var segs := PackedVector2Array()
 	var nsat := 5 if lv >= 2 else 3
@@ -345,10 +383,8 @@ static func _orbit(dt: float, a: float) -> void:
 		var c := Vector2(s.x, s.y); var r: float = s.s
 		var ax := Vector2(cos(s.rot), sin(s.rot))
 		var ay := Vector2(-ax.y, ax.x)
-		# corpo
 		var q := [c + (ax + ay) * r * 0.35, c + (ax - ay) * r * 0.35, c + (-ax - ay) * r * 0.35, c + (-ax + ay) * r * 0.35]
 		for j in 4: segs.append(q[j]); segs.append(q[(j + 1) % 4])
-		# painéis solares
 		for sg in [-1.0, 1.0]:
 			var p0: Vector2 = c + ax * sg * r * 0.45
 			var p1: Vector2 = c + ax * sg * r * 1.6
@@ -358,49 +394,60 @@ static func _orbit(dt: float, a: float) -> void:
 			segs.append(p0 + ay * r * 0.3); segs.append(p0 - ay * r * 0.3)
 		var bl := fmod(G.time + s.ph, 1.6)
 		if bl < 0.12: G.ci.draw_circle(c + ay * r * 0.6, 1.6, _c(s.col, 0.8 * a))
-	_ml(segs, _c("#9ffcff", 0.22 * a), 1.0)
+	_ml(segs, _c("#9ffcff", 0.3 * a), 1.0)
 	_tf0()
 
-## planeta de arame: disco escuro que esconde as estrelas, malha com luz/sombra, borda com atmosfera e anéis
+## true se o ponto (coords do mundo) está atrás do planeta grande da Órbita (as estrelas não aparecem ali)
+static func _behind_planet(x: float, y: float) -> bool:
+	if not _st.has(0) or _z != 0: return false
+	var p: Dictionary = _st[0].pl
+	var dx: float = x - p.x; var dy: float = y - p.y
+	return dx * dx + dy * dy < p.r * p.r
+
+## planeta de arame sobre o disco sombreado do shader: malha só no lado aceso, borda acesa nítida,
+## atmosfera em camadas e anéis largos de duas cores (trás antes, frente depois)
 static func _planet(p: Dictionary, a: float) -> void:
 	var small: bool = p.small
-	var mesh := _sphere(4, 3) if small or lv < 2 else _sphere(7, 6)
+	var mesh := _sphere(4, 3) if small or lv < 2 else _sphere(9, 8)
 	var c := Vector2(p.x, p.y)
 	var r: float = p.r
 	var col := Cx.col(p.col)
+	var c2 := Cx.col(p.col2)
 	var ct := cos(p.tilt); var st := sin(p.tilt)
 	var cr := cos(p.rot); var sr := sin(p.rot)
-	var L := Vector3(-0.55, -0.6, 0.6).normalized()
+	var L := _pl_light(p)
+	if not small: _mat_light(L)
 	var ring: bool = p.ring
-	var rr := [1.45, 1.6, 1.95] if ring else []
-	# anéis (calculados uma vez, relativos ao centro): metade de trás antes do disco
+	var rr := ([1.32, 1.42, 1.5, 1.62, 1.9, 2.0] if lv >= 1 else [1.42, 1.62, 1.9]) if ring else []
 	var rg = p.get("rg")
-	if ring and rg == null:
-		var rb := PackedVector2Array(); var rf := PackedVector2Array()
-		for R0 in rr:
-			var R: float = R0
+	if ring and (rg == null or (rg[0] as Array).size() != rr.size()):
+		var rb := []; var rf := []
+		for ri in rr.size():
+			var R: float = rr[ri]
+			var b0 := PackedVector2Array(); var f0 := PackedVector2Array()
 			var prev := Vector2.ZERO; var pz := 0.0
-			for j in 49:
-				var th := TAU * j / 48.0
+			for j in 73:
+				var th := TAU * j / 72.0
 				var x := cos(th) * R; var z := sin(th) * R
-				var y2 := -z * st; var z2 := z * ct
-				var q := Vector2(x, y2) * r
+				var q := Vector2(x, -z * st) * r
+				var z2 := z * ct
 				if j > 0:
-					var dst := rf if (z2 + pz) * 0.5 >= 0.0 else rb
+					var dst := f0 if (z2 + pz) * 0.5 >= 0.0 else b0
 					dst.append(prev); dst.append(q)
 				prev = q; pz = z2
+			rb.append(b0); rf.append(f0)
 		rg = [rb, rf]
 		p["rg"] = rg
+	var rot_ring := Transform2D(-0.18 if p.get("left") else 0.18, c)
 	if ring:
-		G.ci.draw_set_transform_matrix(Cx.xf * Transform2D(0.0, c))
-		_ml(rg[0], Color(col.r, col.g, col.b, 0.16 * a), 1.0)
+		G.ci.draw_set_transform_matrix(Cx.xf * rot_ring)
+		for ri in rr.size():
+			var kc := col if rr[ri] < 1.8 else c2
+			_ml(rg[0][ri], Color(kc.r, kc.g, kc.b, (0.3 if rr[ri] == 1.62 else 0.16) * a), 1.0)
 		_tf()
-	# disco escuro
-	G.ci.draw_circle(c, r, Color(col.r * 0.03, col.g * 0.03, col.b * 0.05, 0.94 * a))
-	# malha (só a face visível), alfa pela luz. Recalculada só quando a rotação muda o bastante
-	# (gira devagar): no resto dos quadros só é redesenhada transladada.
+	if small: G.ci.draw_circle(c, r, Color(col.r * 0.04, col.g * 0.04, col.b * 0.07, 0.95 * a))
 	var mc = p.get("mc")
-	if mc == null or absf(float(mc[0]) - float(p.rot)) > 0.004 or absf(float(mc[1]) - a) > 0.03 or int(mc[2]) != lv:
+	if mc == null or absf(float(mc[0]) - float(p.rot)) > (0.004 if lv >= 2 else 0.015) or absf(float(mc[1]) - a) > 0.03 or int(mc[2]) != lv:
 		var pts := PackedVector2Array(); var cols := PackedColorArray()
 		for pl in mesh:
 			var prev := Vector2.ZERO; var pk := 0.0; var pv := false
@@ -412,7 +459,7 @@ static func _planet(p: Dictionary, a: float) -> void:
 				var z2 := v.y * st + z * ct
 				var vis := z2 > -0.02
 				var lit := clampf(Vector3(x, y2, z2).dot(L), 0.0, 1.0)
-				var k := (0.05 + 0.4 * lit) * clampf(z2 * 2.5 + 0.2, 0.0, 1.0)
+				var k := (0.02 + 0.3 * lit * lit) * clampf(z2 * 2.5 + 0.2, 0.0, 1.0)
 				var q := Vector2(x, y2) * r
 				if j > 0 and vis and pv:
 					pts.append(prev); pts.append(q)
@@ -424,30 +471,40 @@ static func _planet(p: Dictionary, a: float) -> void:
 		G.ci.draw_set_transform_matrix(Cx.xf * Transform2D(0.0, c))
 		G.ci.draw_multiline_colors(mc[3], mc[4], 1.0)
 		_tf()
-	# borda + atmosfera
-	G.ci.draw_arc(c, r, 0, TAU, 72, Color(col.r, col.g, col.b, 0.34 * a), 1.5, true)
-	if lv >= 2 and not small:
+	# borda acesa (crescente nítido) + atmosfera
+	var la := atan2(L.y, L.x)
+	G.ci.draw_arc(c, r, 0, TAU, 96, Color(col.r, col.g, col.b, 0.22 * a), 1.2, true)
+	G.ci.draw_arc(c, r, la - 1.25, la + 1.25, 64, Color(col.r * 0.6 + 0.4, col.g * 0.6 + 0.4, col.b * 0.6 + 0.4, 0.75 * a), 2.2, true)
+	if not small and lv >= 1:
 		for i in 3:
-			G.ci.draw_arc(c, r + 4 + i * 6, 0, TAU, 72, Color(col.r, col.g, col.b, (0.08 - i * 0.022) * a), 4.0, false)
-		# lado iluminado mais forte
-		var la := atan2(L.y, L.x)
-		G.ci.draw_arc(c, r - 1, la - 1.2, la + 1.2, 32, Color(col.r, col.g, col.b, 0.35 * a), 2.5, true)
+			G.ci.draw_arc(c, r + 3 + i * 7, la - 1.1 + i * 0.15, la + 1.1 - i * 0.15, 48, Color(col.r, col.g, col.b, (0.16 - i * 0.045) * a), 5.0, false)
 	if ring:
-		G.ci.draw_set_transform_matrix(Cx.xf * Transform2D(0.0, c))
-		_ml(rg[1], Color(col.r, col.g, col.b, 0.26 * a), 1.0)
+		G.ci.draw_set_transform_matrix(Cx.xf * rot_ring)
+		for ri in rr.size():
+			var kc := col if rr[ri] < 1.8 else c2
+			var main: bool = rr[ri] == 1.62
+			_ml(rg[1][ri], Color(kc.r, kc.g, kc.b, (0.7 if main else 0.4) * a), 2.0 if main else 1.2)
 		_tf()
 
+static func _mat_light(L: Vector3) -> void:
+	if _mat != null: _mat.set_shader_parameter("pl_l", L)
+
 # ---------------------------------------------------------------- Asteroides
+## cinturão em brasa: estrela gigante numa borda do alto, rochas recortadas em contraluz (miolo escuro,
+## borda acesa do lado da estrela em laranja-ouro, sombra fria em azul-petróleo), poeira em riscos
 static func _mk_rock(layer: int, y: float) -> Dictionary:
-	var R: Array = [[5.0, 14.0, 12.0, 24.0], [18.0, 52.0, 30.0, 55.0], [90.0, 150.0, 110.0, 150.0]][layer]
-	var n := 7 + randi() % 4
+	var R: Array = [[5.0, 14.0, 12.0, 24.0], [18.0, 52.0, 30.0, 55.0], [90.0, 160.0, 70.0, 95.0]][layer]
+	var n := 8 + randi() % 4
 	var pts := []
 	for i in n:
 		var ang := float(i) / n * TAU + _rnd(-0.2, 0.2)
-		var rr := 1.0 - 0.28 + randf() * 0.56
+		var rr := 1.0 - 0.26 + randf() * 0.5
 		pts.append(Vector2(cos(ang) * rr, sin(ang) * rr))
 	var r := _rnd(R[0], R[1])
-	return {"x": randf() * G.W, "y": y if y > -1e8 else -r * 1.5, "r": r, "rot": randf() * TAU, "vr": _rnd(-0.4, 0.4) / (1.0 + layer),
+	var x := randf() * G.W
+	if layer == 2:   # rochas enormes só nas bordas (o corredor central fica livre)
+		x = (_rnd(-0.3, 0.25) * r) if randf() < 0.5 else (G.W + _rnd(-0.25, 0.3) * r)
+	return {"x": x, "y": y if y > -1e8 else -r * 1.5, "r": r, "rot": randf() * TAU, "vr": _rnd(-0.4, 0.4) / (1.0 + layer * 2),
 		"v": _rnd(R[2], R[3]), "pts": pts, "c": Vector2(_rnd(-0.25, 0.25), _rnd(-0.25, 0.25))}
 
 static func _asteroids(dt: float, a: float) -> void:
@@ -455,18 +512,35 @@ static func _asteroids(dt: float, a: float) -> void:
 		var L := [[], [], []]
 		for i in 22: L[0].append(_mk_rock(0, randf() * G.H))
 		for i in 10: L[1].append(_mk_rock(1, randf() * G.H))
-		for i in 2: L[2].append(_mk_rock(2, randf() * G.H * 2.0 - G.H))
+		for i in 3: L[2].append(_mk_rock(2, randf() * G.H * 1.6 - G.H * 0.4))
 		var dust := []
 		for i in 60: dust.append(Vector3(randf() * G.W, randf() * G.H, _rnd(140, 260)))
-		_st[1] = {"L": L, "dust": dust}
+		var left := randf() < 0.5
+		var sun := {"x": G.W * (-0.02 if left else 1.02), "y": G.H * 0.14, "r": minf(G.H * 0.16, G.W * 0.22)}
+		_st[1] = {"L": L, "dust": dust, "sun": sun}
 	var S: Dictionary = _st[1]
+	var sun: Dictionary = S.sun
+	var sp := Vector2(sun.x, sun.y)
 	_tf()
-	var oc := Color(0.72, 0.42, 0.22)   # mais terroso que a "rocha" inimiga (#ff9a3c): fundo não se confunde com alvo
-	var nl := 3 if lv >= 2 else 2
-	var cnt := [22, 10, 2] if lv >= 2 else [14, 8, 0]
+	# estrela: borda nítida, arcos de coroa girando e protuberâncias
+	var tm: float = G.time
+	var hot := Color(1.0, 0.62, 0.2)
+	G.ci.draw_arc(sp, sun.r, 0, TAU, 72, Color(1.0, 0.92, 0.7, 0.85 * a), 2.0, true)
+	if lv >= 1:
+		for k in 4:
+			var rr: float = sun.r * (1.12 + k * 0.13)
+			var o := tm * (0.08 + k * 0.03) * (1.0 if k % 2 == 0 else -1.0) + k
+			for j in 3:
+				var a0 := o + j * TAU / 3.0
+				G.ci.draw_arc(sp, rr, a0, a0 + 0.9 - k * 0.12, 24, Color(hot.r, hot.g, hot.b, (0.32 - k * 0.06) * a), 1.4, true)
+	var oc := Color(1.0, 0.68, 0.36)    # borda acesa (mais âmbar e fina que a rocha inimiga, que é laranja com brilho)
+	var cold := Color(0.1, 0.75, 0.85)  # sombra fria (contraste)
+	var nl := 3
+	var cnt := [22, 10, 3] if lv >= 2 else ([14, 8, 2] if lv == 1 else [10, 6, 2])
 	for l in nl:
 		var arr: Array = S.L[l]
-		var segs := PackedVector2Array()
+		var lit := PackedVector2Array()
+		var shd := PackedVector2Array()
 		var fac := PackedVector2Array()
 		for i in mini(cnt[l], arr.size()):
 			var r: Dictionary = arr[i]
@@ -477,17 +551,24 @@ static func _asteroids(dt: float, a: float) -> void:
 			var poly := PackedVector2Array()
 			for v in r.pts:
 				poly.append(c + Vector2(v.x * cs - v.y * sn, v.x * sn + v.y * cs) * r.r)
-			if l >= 1:   # rocha opaca: esconde o que está atrás (profundidade)
-				G.ci.draw_colored_polygon(poly, Color(0.03, 0.015, 0.0, (0.9 if l == 1 else 0.55) * a))
+			if l >= 1:   # miolo escuro: recorta a poeira brilhante atrás (contraluz)
+				G.ci.draw_colored_polygon(poly, Color(0.02, 0.006, 0.004, 0.96 * a))
+			var ld := (sp - c).normalized()
 			var n := poly.size()
-			for j in n: segs.append(poly[j]); segs.append(poly[(j + 1) % n])
+			for j in n:
+				var p0 := poly[j]; var p1 := poly[(j + 1) % n]
+				var mid := (p0 + p1) * 0.5 - c
+				var dst := lit if mid.dot(ld) > 0.0 else shd
+				dst.append(p0); dst.append(p1)
 			if l >= 1:
 				var cc: Vector2 = c + Vector2(r.c.x * cs - r.c.y * sn, r.c.x * sn + r.c.y * cs) * r.r
 				for j in range(0, n, 2): fac.append(cc); fac.append(poly[j])
-		var al: float = [0.12, 0.22, 0.07][l] * a
-		if l == 1 and lv >= 2: _ml(segs, Color(oc.r, oc.g, oc.b, al * 0.25), 5.0)
-		_ml(segs, Color(oc.r, oc.g, oc.b, al), 1.5 if l == 1 else (1.0 if l == 0 else 3.0))
-		_ml(fac, Color(oc.r, oc.g, oc.b, al * 0.45), 1.0)
+		var al: float = [0.25, 0.5, 0.6][l] * a
+		var w: float = [1.0, 1.1, 1.6][l]
+		if l == 2 and lv >= 2: _ml(lit, Color(oc.r, oc.g, oc.b, al * 0.2), w * 4.0)
+		_ml(lit, Color(oc.r, oc.g, oc.b, al), w)
+		_ml(shd, Color(cold.r, cold.g, cold.b, al * 0.55), 1.0)
+		_ml(fac, Color(oc.r, oc.g, oc.b, al * 0.18), 1.0)
 	# poeira com rastro
 	var dsg := PackedVector2Array()
 	var nd := 60 if lv >= 2 else 30
@@ -497,7 +578,7 @@ static func _asteroids(dt: float, a: float) -> void:
 		if d.y > G.H + 20: d = Vector3(randf() * G.W, -20, _rnd(140, 260))
 		S.dust[i] = d
 		dsg.append(Vector2(d.x, d.y)); dsg.append(Vector2(d.x, d.y - d.z * 0.06))
-	_ml(dsg, Color(1.0, 0.85, 0.7, 0.16 * a), 1.0)
+	_ml(dsg, Color(1.0, 0.8, 0.55, 0.22 * a), 1.0)
 	_tf0()
 
 # ---------------------------------------------------------------- Nebulosa
@@ -623,22 +704,32 @@ static func _canyon(dt: float, a: float) -> void:
 	for k in 2:
 		var oy: float = S.y - TOPO_H * k
 		G.ci.draw_set_transform_matrix(Cx.xf * Transform2D(0.0, Vector2(0, oy)))
-		_ml(S.segs, Color(g.r * 0.6, g.g * 0.8, g.b * 0.6, 0.11 * a))
-		_ml(S.idx, Color(g.r, g.g, g.b, 0.22 * a), 1.0 if lv >= 2 else -1.0)
+		_ml(S.segs, Color(g.r * 0.6, g.g * 0.85, g.b * 0.6, 0.2 * a))
+		_ml(S.idx, Color(g.r, g.g, g.b, 0.42 * a), 1.3 if lv >= 2 else -1.0)
 	_tf()
 	if G.cany and a > 0.02:
 		var R: Array = G.cany.rows
 		# rio: preenchimento escuro (esconde as curvas de nível) e linhas de margem rasa
-		var poly := PackedVector2Array()
-		for r in R: poly.append(Vector2(r.l, r.y))
-		for i in range(R.size() - 1, -1, -1): poly.append(Vector2(R[i].r, R[i].y))
-		G.ci.draw_colored_polygon(poly, Color(0.0, 0.025, 0.05, 0.93 * a))
+		# água: faixa em tiras (margem azul elétrica clara -> meio fundo escuro), opaca: esconde o relevo
+		var tp := PackedVector2Array(); var tc := PackedColorArray()
+		var ce := Color(0.02, 0.2, 0.36, 0.95 * a); var cm := Color(0.0, 0.025, 0.07, 0.95 * a)
+		for i in R.size() - 1:
+			var r0: Dictionary = R[i]; var r1: Dictionary = R[i + 1]
+			var m0: float = (r0.l + r0.r) * 0.5; var m1: float = (r1.l + r1.r) * 0.5
+			for side in [[r0.l, r1.l], [r0.r, r1.r]]:
+				var a0 := Vector2(side[0], r0.y); var a1 := Vector2(side[1], r1.y)
+				var b0 := Vector2(m0, r0.y); var b1 := Vector2(m1, r1.y)
+				tp.append_array([a0, b0, a1, a1, b0, b1])
+				tc.append_array([ce, cm, ce, ce, cm, cm])
+		var ix := PackedInt32Array(); ix.resize(tp.size())
+		for i in tp.size(): ix[i] = i
+		RenderingServer.canvas_item_add_triangle_array(G.ci.get_canvas_item(), ix, tp, tc)
 		var b := Cx.col("#4dd0ff")
 		for dd in ([10.0, 26.0] if lv >= 2 else [12.0]):
 			var pl := PackedVector2Array(); var pr := PackedVector2Array()
 			for r in R:
 				pl.append(Vector2(r.l + dd, r.y)); pr.append(Vector2(r.r - dd, r.y))
-			var al: float = (0.16 if dd < 15 else 0.07) * a
+			var al: float = (0.3 if dd < 15 else 0.14) * a
 			G.ci.draw_polyline(pl, Color(b.r, b.g, b.b, al), 1.0, true)
 			G.ci.draw_polyline(pr, Color(b.r, b.g, b.b, al), 1.0, true)
 		# margens em degraus (relevo/profundidade para fora do rio)
@@ -657,6 +748,25 @@ static func _canyon(dt: float, a: float) -> void:
 			hs.append(Vector2(r.l - 30 - o, r.y)); hs.append(Vector2(r.l - 12, r.y))
 			hs.append(Vector2(r.r + 12, r.y)); hs.append(Vector2(r.r + 30 + o, r.y))
 		_ml(hs, Color(g.r, g.g, g.b, 0.16 * a), 1.5)
+		# ondulação da água: linhas onduladas de margem a margem descendo com a correnteza
+		var tmw: float = G.time
+		var sp := 46.0
+		var y0 := fmod(tmw * 130.0, sp)
+		var wv := PackedVector2Array()
+		var yy := -sp + y0
+		while yy < G.H + sp:
+			var lr = Foes.canyonAt(yy)
+			var l0: float = lr[0] + 14.0; var r0: float = lr[1] - 14.0
+			var n := 9
+			var prev := Vector2.ZERO
+			for j in n + 1:
+				var u := float(j) / n
+				var x := lerpf(l0, r0, u)
+				var q := Vector2(x, yy + sin(u * 9.0 + tmw * 2.0 + yy * 0.05) * 4.0 + sin(u * PI) * 10.0)
+				if j > 0: wv.append(prev); wv.append(q)
+				prev = q
+			yy += sp
+		_ml(wv, Color(b.r, b.g, b.b, 0.09 * a), 1.0)
 		# reflexos da correnteza: traços que descem mais rápido que a margem, cintilando
 		var gl := PackedVector2Array()
 		var tm: float = G.time
@@ -670,7 +780,7 @@ static func _canyon(dt: float, a: float) -> void:
 			var f := 0.5 + 0.5 * sin(tm * 3.0 + i * 1.9)
 			if f < 0.25: continue
 			gl.append(Vector2(x, y)); gl.append(Vector2(x, y + ln * f))
-		_ml(gl, Color(b.r, b.g, b.b, 0.30 * a), 1.5)
+		_ml(gl, Color(b.r, b.g, b.b, 0.5 * a), 1.5)
 	_tf0()
 	# paredes do cânion (gameplay: mesmas do original)
 	if G.cany:

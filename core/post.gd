@@ -24,7 +24,8 @@ class_name Post
 
 const MAXW := 4
 const WAVE_LIFE := 0.65
-const HALO_COM_BLOOM := 0.45
+const HALO_COM_BLOOM := 0.7
+const HALO_SHADER_BLOOM := 0.8
 static var _glow_ok := true     # o renderizador de compatibilidade (OpenGL) não aplica o glow do WorldEnvironment em 2D
 
 static var _layer: CanvasLayer
@@ -33,6 +34,9 @@ static var _over: ColorRect
 static var _dmat: ShaderMaterial
 static var _omat: ShaderMaterial
 static var _env: Environment
+static var _bmat: ShaderMaterial    # bloom por shader (sem glow 2D)
+static var _bloom: ColorRect
+static var _smat: ShaderMaterial   # material do Stage (traços neon por pixel)
 static var _lvl := -1
 static var _crt := false
 static var _teste := false
@@ -85,7 +89,9 @@ static func bloom_on() -> bool:
 ## estreito/fraco — o bloom faz o brilho suave e o traço fica nítido. Sem bloom (nível 0 ou
 ## renderizador de compatibilidade, que não tem glow 2D) devolve 1.
 static func halo_scale() -> float:
-	return HALO_COM_BLOOM if bloom_on() else 1.0
+	if bloom_on(): return HALO_COM_BLOOM
+	if _bloom != null and _bloom.visible: return HALO_SHADER_BLOOM
+	return 1.0
 
 static func refresh() -> void:
 	_lvl = -1
@@ -109,10 +115,17 @@ static func setup(main: Node) -> void:
 	main.move_child(_layer, main.get_node("UI").get_index())
 	_dmat = ShaderMaterial.new(); _dmat.shader = load("res://shaders/post_dist.gdshader")
 	_omat = ShaderMaterial.new(); _omat.shader = load("res://shaders/post_over.gdshader")
+	_bmat = ShaderMaterial.new(); _bmat.shader = load("res://shaders/post_bloom.gdshader")
+	_bloom = _rect("Bloom", _bmat)
+	_bloom.visible = false
 	_dist = _rect("Dist", _dmat)
 	_over = _rect("Over", _omat)
 	_wbuf.resize(MAXW)
 	_dist.visible = false
+	if not ("--semneongpu" in OS.get_cmdline_user_args()):
+		_smat = ShaderMaterial.new(); _smat.shader = load("res://shaders/neon_stage.gdshader")
+		(main.get_node("Stage") as CanvasItem).material = _smat
+		Neon.gpu = true
 	_apply_level()
 
 static func _rect(n: String, m: ShaderMaterial) -> ColorRect:
@@ -158,6 +171,9 @@ static func update(dt: float) -> void:
 		var u := _ab_t / _ab_dur
 		if u >= 1.0: _ab = 0.0
 		else: ab = _ab * 0.007 * (1.0 - u) * (1.0 - u)
+	if _bloom.visible:
+		var vs := _layer.get_viewport().get_visible_rect().size
+		_bmat.set_shader_parameter("px", Vector2(1.0 / maxf(vs.x, 1.0), 1.0 / maxf(vs.y, 1.0)))
 	var dist_on := lv > 0 and (_waves.size() > 0 or ab > 0.0)
 	_dist.visible = dist_on
 	if dist_on:
@@ -179,16 +195,19 @@ static func update(dt: float) -> void:
 		if crt > 0.0: _omat.set_shader_parameter("t", _time)
 
 ## bloom por nível: o glow do Godot trabalha numa cadeia de mipmaps (½, ¼, ⅛...) — bem mais barato e
-## mais largo que um bloom de poucas amostras em resolução cheia. O limiar baixo faz as cores de neon
-## (≤ 1) brilharem; o halo desenhado à mão pelo Neon continua dando o contorno fino.
+## mais largo que um bloom de poucas amostras em resolução cheia. Limiar alto (0,8): só os núcleos HDR do neon
+## (traços com hot_core > 1, faíscas, clarões) acendem; o halo do traço sai do shader do Stage.
 static func _apply_level() -> void:
 	_lvl = Q.level()
 	if _env == null: return
 	var on := _lvl > 0 and _glow_ok
 	_env.glow_enabled = on
+	_apply_shaders()
 	if _lvl == 0: _waves.clear(); _ab = 0.0
 	if not on: return
-	var thr := 0.15; var inten := 0.8; var stren := 1.0; var hscale := 1.0
+	# limiar alto: só o que passa de ~0,8 acende (núcleos brancos HDR dos traços neon, faíscas, clarões);
+	# o preto e as cores escuras do cenário não lavam
+	var thr := 0.8; var inten := 1.5 if _lvl >= 2 else 1.3; var stren := 1.0; var hscale := 1.0
 	if _bloom_ovr.size() >= 1: thr = _bloom_ovr[0]
 	if _bloom_ovr.size() >= 2: inten = _bloom_ovr[1]
 	if _bloom_ovr.size() >= 3: stren = _bloom_ovr[2]
@@ -206,6 +225,19 @@ static func _apply_level() -> void:
 		_env.set_glow_level(0, 0.0); _env.set_glow_level(1, 1.3); _env.set_glow_level(2, 0.9)
 		_env.set_glow_level(3, 0.4); _env.set_glow_level(4, 0.0); _env.set_glow_level(5, 0.0); _env.set_glow_level(6, 0.0)
 	for i in _lv_ovr.size(): _env.set_glow_level(i, _lv_ovr[i])
+
+## bloom por shader (só sem glow 2D) e parâmetros do material neon do Stage, por nível e renderizador
+static func _apply_shaders() -> void:
+	if _bloom != null:
+		_bloom.visible = _lvl > 0 and not _glow_ok
+		_bmat.set_shader_parameter("wide", 1.0 if _lvl >= 2 else 0.0)
+		_bmat.set_shader_parameter("amt", 0.95 if _lvl >= 2 else 0.8)
+	if _smat != null:
+		# HDR: no mobile o núcleo passa de 1 e acende o glow; sem HDR 2D tudo satura em 1
+		_smat.set_shader_parameter("hot_core", 2.2 if _glow_ok else 1.0)
+		_smat.set_shader_parameter("hot_line", 1.3 if _glow_ok else 1.0)
+		_smat.set_shader_parameter("flick", 0.0 if _lvl == 0 else 0.035)
+		_smat.set_shader_parameter("halo_amt", 1.0)
 
 # ======================= teste: --posteste =======================
 static func _teste_tick(dt: float) -> void:

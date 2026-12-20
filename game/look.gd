@@ -63,7 +63,12 @@ static func player(P: Dictionary, LTon: bool) -> void:
 	if P.inv > 0: a = 0.3 + 0.7 * (0.5 + 0.5 * cos(G.time * 26.0))
 	Cx.save()
 	Cx.translate(P.x, P.y); Cx.rotate(P.rot); Cx.scale(sx, 1.0)
+	Art.fill(Lat.plShape(), 0.0, 0.0, R, 0.0, Color(0.0, 0.03, 0.06, 0.82 * a))
 	Neon.neon_sh(col, 3, Lat.plShape(), 0.0, 0.0, R, 0.0, a)
+	if not LTon:
+		var pu := 0.65 + 0.35 * sin(G.time * 6.0)
+		Neon.neon_sh(Art.accent(col), 1.6, Art.DET.player, 0.0, 0.0, R, 0.0, a * 0.95)
+		Neon.neon_sh("#ffffff", 1.2, REACTOR, 0.0, 0.0, R, 0.0, a * pu * 0.8)
 	Cx.restore()
 	if P.inv > 0:   # contorno branco fino respirando = "estou protegido"
 		Cx.save(); Cx.translate(P.x, P.y); Cx.rotate(P.rot); Cx.scale(sx * 1.12, 1.12)
@@ -156,10 +161,76 @@ static func powerup(p: Dictionary, c) -> void:
 const MUZZLE := {"gunner": 20.0, "tank": 30.0, "orbitador": 0.0, "fantasma": 20.0, "helice": 20.0, "barco": -10.0, "lcaca": 0.0}
 const CHARGE := 0.4
 static var DOT: Array = [Neon.circ(8)]
+static var REACTOR: Array = [[[0.0, 0.08], [0.04, 0.2], [0.0, 0.32], [-0.04, 0.2]]]
+
+## por baixo do casco: miolo escuro (a nave continua vazada, mas recortada do fundo vivo)
+static func enemy_under(e: Dictionary) -> void:
+	var sh = e.get("sh")
+	if not (sh is Array): return
+	var vis = e.get("vis")
+	var va: float = 1.0 if vis == null else float(vis)
+	if e.get("type") == "boss":
+		boss_back(e, va)
+		return
+	Art.fill(sh, e.x, e.y, e.r, e.get("rot", 0.0), Color(0.0, 0.0, 0.0, 0.6 * va))
+
+## camada de detalhe em cor de destaque (por cima do casco)
+static func enemy_detail(e: Dictionary) -> void:
+	var d := Art.det_for(e)
+	if d.is_empty(): return
+	var vis = e.get("vis")
+	var va: float = 1.0 if vis == null else float(vis)
+	if va <= 0.05: return
+	var c = "#ffffff" if e.get("flash", 0) > 0 else Art.accent(e.col)
+	Neon.neon_sh(c, 1.5, d, e.x, e.y, e.r, e.get("rot", 0.0), 0.85 * va)
+
+# ======================= naves-mãe =======================
+## atrás do casco: disco escuro, halo pulsante na cor da nave e dois anéis de "escudo" girando em sentidos opostos
+static var HALO: Array = [Neon.circ(48)]
+static var TICKS: Array = _ticks()
+static func _ticks() -> Array:
+	var out := []
+	for i in 24:
+		var a := TAU * i / 24.0
+		var r1 := 1.0 if i % 3 else 0.9
+		out.append([[cos(a) * r1, sin(a) * r1], [cos(a) * 1.06, sin(a) * 1.06]])
+	return out
+static var ARCS: Array = _arcs()
+static func _arcs() -> Array:
+	var out := []
+	for k in 3:
+		var p := []
+		var a0 := TAU * k / 3.0
+		for j in 13:
+			var a := a0 + (TAU / 3.0 - 0.5) * j / 12.0
+			p.append([cos(a), sin(a)])
+		out.append(p)
+	return out
+static func boss_back(e: Dictionary, va: float) -> void:
+	var R: float = e.r
+	var t: float = float(e.get("t", 0.0))
+	var col = e.col
+	var c2 = e.get("col2") if e.get("col2") else "#ffffff"
+	var fu := 1.0 if e.get("fury") else 0.0
+	Art.fill(e.sh, e.x, e.y, R, e.get("rot", 0.0), Color(0.0, 0.0, 0.0, 0.7 * va))
+	if Q.level() == 0: return
+	var pul := 0.5 + 0.5 * sin(t * (2.0 + 3.0 * fu))
+	var inn = e.get("_in")
+	if inn == null:
+		inn = [e.sh[0]] if (e.sh is Array and e.sh.size()) else []
+		e["_in"] = inn
+	if (inn as Array).size():   # casco interno em cor de destaque: leitura de "blindagem em camadas"
+		Neon.neon_sh(Art.accent(col), 1.3, inn, e.x, e.y, R * 0.84, e.get("rot", 0.0), (0.3 + 0.25 * pul) * va)
+	Neon.neon_sh(col, 1.4, TICKS, e.x, e.y, R * 1.3, t * (0.25 + 0.5 * fu), 0.55 * va)
+	Neon.neon_sh(c2, 2.2, ARCS, e.x, e.y, R * 1.17, -t * (0.5 + fu), (0.4 + 0.3 * pul) * va)
+	if Q.level() >= 2:
+		Neon.neon_sh(col, 1.0, HALO, e.x, e.y, R * (1.4 + 0.04 * pul), 0.0, 0.12 * va)
+
 static var WAKE: Array = [[[-0.35, 0.0], [-0.35, -2.0]], [[0.35, 0.0], [0.35, -2.0]]]   # rastro: 2 riscos para trás (-y)
 static func enemy(e: Dictionary) -> void:
 	var ty: String = str(e.get("type", ""))
 	if ty == "boss": return
+	enemy_detail(e)
 	# aviso de tiro: carga de luz no canhão nos últimos 0,4 s antes de disparar
 	if MUZZLE.has(ty) and e.has("fire"):
 		var f: float = float(e.fire)
@@ -175,6 +246,12 @@ static func enemy(e: Dictionary) -> void:
 			Neon.neon_sh(HOT, 1.6, Neon.SH.ring, 0.0, 0.0, 12.0, 0.0, 0.25 + 0.6 * k)
 			Cx.restore()
 	match ty:
+		"rocha":
+			# crateras: eco interno girado do contorno (rocha com volume)
+			var sh = e.get("sh")
+			if sh is Array:
+				Neon.neon_sh(e.col, 1.2, sh, e.x, e.y, e.r * 0.55, float(e.get("rot", 0.0)) + 0.9, 0.35)
+				Neon.neon_sh("#29f3ff", 1.0, sh, e.x - e.r * 0.12, e.y + e.r * 0.1, e.r * 0.92, float(e.get("rot", 0.0)), 0.18)
 		"diver", "lkami":
 			# rastro: duas linhas finas saindo da cauda, no sentido contrário ao movimento
 			var v := Vector2(float(e.get("vx", 0.0)), float(e.get("vy", 0.0)))

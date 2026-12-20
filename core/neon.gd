@@ -149,6 +149,16 @@ static func neon(c, w, build: Callable, a = 1.0) -> void:
 	var k := Cx.col(c)
 	Cx.alpha = oa * af
 	var sc := Cx.xf.get_scale().x
+	if gpu:
+		# traço calculado no shader do Stage: núcleo branco + traço + brilho + halo numa malha só
+		var lp := lw * sc * (1.35 if G.LEVE else 1.0)
+		var half := maxf(lp * 0.5, 0.45)
+		var s2p := 0.0 if (G.LEVE or g <= 0.0) else (3.5 + lp * 0.9) * g
+		var ht := half + 1.0 + s2p * 2.6
+		Cx.stroke_neon(k, ht / maxf(sc, 0.0001), half / ht, s2p / ht)
+		Cx.alpha = oa
+		Cx.begin_path()
+		return
 	var pr := _profile(lw * sc * 1.35, 0.0) if G.LEVE else _profile(lw * sc, g)   # leve: só o traço, ×1,35
 	Cx.stroke_profile(k, pr[0] / maxf(sc, 0.0001), pr[1])
 	Cx.alpha = oa * 0.6 * af
@@ -214,6 +224,8 @@ static func path_shape(sh, x, y, r, rot = 0.0) -> void:
 ## e depois só redesenhada com translação/rotação/escala/alfa (Cx.play) — barato por quadro.
 static var _mc := {}
 static var cache_on := true
+## true quando o Stage usa shaders/neon_stage.gdshader (Post.setup liga): traços neon calculados por pixel
+static var gpu := false
 static func neon_sh(c, w, sh, x, y, r, rot = 0.0, a = 1.0) -> void:
 	var af: float = 1.0 if a == null else float(a)
 	if af <= 0.0 or r == null or not (float(r) > 0.0): return
@@ -225,7 +237,7 @@ static func neon_sh(c, w, sh, x, y, r, rot = 0.0, a = 1.0) -> void:
 	var R := float(r)
 	var st := maxf(0.5, R * 0.04)
 	var rq := maxf(1.0, round(R / st) * st)
-	var key := [sh.hash(), rq, c, w, G.cfg.line, G.cfg.glow, G.LEVE, Post.halo_scale()].hash()
+	var key := [sh.hash(), rq, c, w, G.cfg.line, G.cfg.glow, G.LEVE, Post.halo_scale(), gpu].hash()
 	var ops = _mc.get(key)
 	if ops == null:
 		var oxf := Cx.xf; var oa := Cx.alpha
@@ -292,6 +304,10 @@ static func shatter(sh = null, x = 0.0, y = 0.0, r = 1.0, rot = 0.0, col = "#fff
 				var d := Vector2(dx, dy).length()
 				if d == 0.0: d = 1.0
 				var sp := 80.0 + randf() * 280.0
+				if Fx.gpu_ready():   # estilhaço na GPU (mesmo movimento: arrasto 0,8/s, giro, vida 1 → 0)
+					Fx.seg(mx, my, VX * 0.3 + dx / d * sp, VY * 0.3 + dy / d * sp, atan2(by - ay, bx - ax), (randf() - 0.5) * 9.0,
+						Vector2(bx - ax, by - ay).length(), 0.6 + randf() * 0.7, 0.8, Cx.col(col), 1.25 * float(G.cfg.line))
+					continue
 				G.parts.append({"x": mx, "y": my, "vx": VX * 0.3 + dx / d * sp, "vy": VY * 0.3 + dy / d * sp,
 					"a": atan2(by - ay, bx - ax), "va": (randf() - 0.5) * 9.0, "len": Vector2(bx - ax, by - ay).length(),
 					"col": col, "life": 1.0, "dec": 0.6 + randf() * 0.7})
@@ -303,9 +319,14 @@ static func spark(x = 0.0, y = 0.0, col = "#ffffff", n = 5) -> void:
 		if G.parts.size() > 220: return
 		nn = ceili(nn / 2.0)
 	elif G.parts.size() > 700: return
+	var gp := Fx.gpu_ready()
+	var kc := Cx.col(col) if gp else Color.WHITE
 	for i in nn:
 		var a := randf() * PI * 2.0
 		var s := 100.0 + randf() * 200.0
+		if gp:   # faísca na GPU: segmento de 7 px na direção do movimento, vida 0,3 s
+			Fx.seg(float(x), float(y), cos(a) * s, sin(a) * s, a, 0.0, 7.0, 3.3, 0.8, kc, 1.25 * float(G.cfg.line))
+			continue
 		G.parts.append({"x": float(x), "y": float(y), "vx": cos(a) * s, "vy": sin(a) * s, "a": a, "va": 0.0, "len": 7.0,
 			"col": col, "life": 0.6, "dec": 2.0})
 

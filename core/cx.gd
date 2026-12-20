@@ -140,6 +140,7 @@ static func _shadow_of(p: PackedVector2Array, k: Color) -> void:
 # ---------- caminhos ----------
 static func begin_path() -> void:
 	_paths.clear(); _closed.clear(); _cur = PackedVector2Array(); _has_start = false
+	if not _circ.is_empty(): _circ.clear()
 
 static func _flush(closed: bool) -> void:
 	if _cur.size() > 0:
@@ -199,12 +200,22 @@ static func _seg_count(span: float, r: float) -> int:
 	var px := r * xf.get_scale().x
 	return clampi(int(absf(span) * sqrt(maxf(px, 1.0)) * 1.6) + 4, 6, 128)
 
+## círculos completos: além dos pontos, o subcaminho fica marcado como círculo (centro e raio no mundo)
+## para o traço neon desenhá-lo como anel calculado no shader (bem mais barato que a malha com juntas)
+static var _circ := {}    # índice do subcaminho -> [centro, raio, nº de pontos]
 static func arc(x: float, y: float, r: float, a0: float, a1: float, ccw := false) -> void:
 	var span := _span(a0, a1, ccw)
 	var n := _seg_count(span, r)
+	var full := absf(span) >= TAU - 1e-5 and _cur.size() <= 1
+	var p0 := xf * Vector2(x + cos(a0) * r, y + sin(a0) * r)
+	if full and _cur.size() == 1 and _cur[0].distance_squared_to(p0) > 0.01: full = false
 	for i in n + 1:
 		var a := a0 + span * i / n
 		_push(xf * Vector2(x + cos(a) * r, y + sin(a) * r))
+	if full:
+		var sx := xf.x.length(); var sy := xf.y.length()
+		if absf(sx - sy) < 1e-3 * sx and absf(xf.x.dot(xf.y)) < 1e-3 * sx * sy:
+			_circ[_paths.size()] = [xf * Vector2(x, y), r * sx, _cur.size()]
 
 static func ellipse(x: float, y: float, rx: float, ry: float, rot := 0.0, a0 := 0.0, a1 := TAU, ccw := false) -> void:
 	var span := _span(a0, a1, ccw)
@@ -249,6 +260,89 @@ static func stroke_profile(c, hw: float, tex: Texture2D) -> void:
 	for i in _paths.size():
 		_stroke_one(_paths[i], _closed[i], k, hw * 2.0, tex)
 	if _cur.size() > 0: _stroke_one(_cur, false, k, hw * 2.0, tex)
+
+## traço neon calculado no shader do Stage (shaders/neon_stage.gdshader): malha de meia-largura ht
+## (mundo); cf = meia-largura do traço sólido / ht; s2 = σ do halo largo / ht (0 = sem halo).
+## Os parâmetros vão codificados na UV de cada vértice (ver o shader). Todas as malhas usam a mesma
+## textura branca 1×1, então o Godot pode agrupá-las.
+static var _UZ := Vector2.ZERO
+static var _UR := Vector2.RIGHT
+static var _white: ImageTexture = null
+static func white_tex() -> ImageTexture:
+	if _white == null:
+		var img := Image.create(1, 1, false, Image.FORMAT_RGBA8); img.fill(Color.WHITE)
+		_white = ImageTexture.create_from_image(img)
+	return _white
+static func stroke_neon(c, ht: float, cf: float, s2: float) -> void:
+	var k := _paint(c, 1.0)
+	if k.a <= 0.003: return
+	var m := float(clampi(int(round(s2 * 1000.0)), 0, 999))
+	_UZ = Vector2(2.0 * m, 2.0 + clampf(cf, 0.001, 0.999)); _UR = _UZ + Vector2.RIGHT
+	var t := white_tex()
+	var cc := not _circ.is_empty() and _clip.size() <= 2
+	for i in _paths.size():
+		if cc and _ring_ok(i, _paths[i]): _ring(i, k, ht, cf, s2)
+		else: _stroke_one(_paths[i], _closed[i], k, ht * 2.0, t)
+	if _cur.size() > 0:
+		if cc and _ring_ok(_paths.size(), _cur): _ring(_paths.size(), k, ht, cf, s2)
+		else: _stroke_one(_cur, false, k, ht * 2.0, t)
+	_UZ = Vector2.ZERO; _UR = Vector2.RIGHT
+
+static func _ring_ok(i: int, p: PackedVector2Array) -> bool:
+	var c = _circ.get(i)
+	return c != null and c[2] == p.size()
+
+## anel neon: malha fixa (quadrado ou coroa de N lados) em coordenadas locais, guardada em cache por
+## parâmetros quantizados; a distância ao círculo é calculada por pixel no shader (modo círculo).
+static var _rings := {}
+static func _ring(i: int, k: Color, ht: float, cf: float, s2: float) -> void:
+	var c: Array = _circ[i]
+	var ctr: Vector2 = c[0]
+	var R: float = c[1]
+	var Ro := R + ht
+	if Ro <= 0.01: return
+	var rho := clampf(R / Ro, 0.0, 0.999)
+	var A := clampi(int(round(s2 * 1000.0)), 0, 999)
+	var cq := clampi(int(round(cf * 99.0)), 1, 99)
+	var rq := clampi(int(round(rho * 999.0)), 0, 999)
+	var N := 0 if Ro < 40.0 else clampi(int(Ro * 0.2), 16, 64)
+	if N > 0: N = (N / 8) * 8
+	var key := Vector4i(A, cq, rq, N)
+	var m = _rings.get(key)
+	if m == null:
+		m = _ring_mesh(A, cq * 1000 + rq, float(rq) / 999.0, float(cq) / 99.0, N)
+		if _rings.size() > 3000: _rings.clear()
+		_rings[key] = m
+	var verts: PackedVector2Array = m[0]
+	if _rec != null:
+		var tv := PackedVector2Array(); tv.resize(verts.size())
+		for j in verts.size(): tv[j] = ctr + verts[j] * Ro
+		_rec.append(["tri", tv, m[1].duplicate(), k, white_tex()]); return
+	var cols := PackedColorArray(); cols.resize(verts.size()); cols.fill(k)
+	G.ci.draw_set_transform_matrix(Transform2D(0.0, Vector2(Ro, Ro), 0.0, ctr))
+	RenderingServer.canvas_item_add_triangle_array(G.ci.get_canvas_item(), m[2], verts, cols, m[1],
+		PackedInt32Array(), PackedFloat32Array(), white_tex().get_rid())
+	G.ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+static func _ring_mesh(A: int, B: int, rho: float, cf: float, N: int) -> Array:
+	var v := PackedVector2Array()
+	if N == 0:
+		v = PackedVector2Array([Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)])
+	else:
+		# coroa: só a faixa onde o traço/halo existe (raio interno ri, externo 1, polígono que cobre o círculo)
+		var ri := maxf(0.0, rho - (1.0 - rho)) * cos(PI / N)
+		var ro := 1.0 / cos(PI / N)
+		for j in N:
+			var a0 := TAU * j / N; var a1 := TAU * (j + 1) / N
+			var d0 := Vector2(cos(a0), sin(a0)); var d1 := Vector2(cos(a1), sin(a1))
+			v.append(d0 * ri); v.append(d0 * ro); v.append(d1 * ro)
+			v.append(d0 * ri); v.append(d1 * ro); v.append(d1 * ri)
+	var uv := PackedVector2Array(); uv.resize(v.size())
+	for j in v.size():
+		uv[j] = Vector2(4.0 * A + v[j].x + 1.5, 16.0 + 4.0 * B + v[j].y + 1.5)
+	var idx := PackedInt32Array(); idx.resize(v.size())
+	for j in idx.size(): idx[j] = j
+	return [v, uv, idx]
 
 static func _stroke_one(p: PackedVector2Array, closed: bool, k: Color, sw: float, tex) -> void:
 	var n := p.size()
@@ -304,7 +398,7 @@ static func _thick(src: PackedVector2Array, closed: bool, h: float, k: Color, te
 		for i in st:
 			var a0 := TAU * i / st; var a1 := TAU * (i + 1) / st
 			t.append(p[0]); t.append(p[0] + Vector2(cos(a0), sin(a0)) * h); t.append(p[0] + Vector2(cos(a1), sin(a1)) * h)
-			u.append(Vector2.ZERO); u.append(Vector2.RIGHT); u.append(Vector2.RIGHT)
+			u.append(_UZ); u.append(_UR); u.append(_UR)
 		_emit_tris(t, u, k, tex)
 		return
 	if m == 2:
@@ -340,7 +434,7 @@ static func _thick(src: PackedVector2Array, closed: bool, h: float, k: Color, te
 					var ang := a0 + sg * PI * i / st
 					var cur := v + Vector2(cos(ang), sin(ang)) * h
 					t.append(v); t.append(prev); t.append(cur)
-					u.append(Vector2.ZERO); u.append(Vector2.RIGHT); u.append(Vector2.RIGHT)
+					u.append(_UZ); u.append(_UR); u.append(_UR)
 					prev = cur
 			continue
 		var di := dirs[(j - 1 + ns) % ns]; var dn := dirs[j % ns]
@@ -382,7 +476,7 @@ static func _thick(src: PackedVector2Array, closed: bool, h: float, k: Color, te
 		for i in range(1, st + 1):
 			var cur := oo if i == st else v + Vector2(cos(a0 + da * i / st), sin(a0 + da * i / st)) * h
 			t.append(v); t.append(prev); t.append(cur)
-			u.append(Vector2.ZERO); u.append(Vector2.RIGHT); u.append(Vector2.RIGHT)
+			u.append(_UZ); u.append(_UR); u.append(_UR)
 			prev = cur
 		var ii := inner if mode < 2 else v + ni * s * h
 		var io := inner if mode < 2 else v + no * s * h
@@ -399,18 +493,18 @@ static func _thick(src: PackedVector2Array, closed: bool, h: float, k: Color, te
 		# metade direita
 		t.append(ca); t.append(rin[b]); t.append(rout[a])
 		t.append(ca); t.append(cb); t.append(rin[b])
-		var la := Vector2(lu[a], 0); var lb := Vector2(lu[b], 0); var ra := Vector2(ru[a], 0); var rb := Vector2(ru[b], 0)
-		u.append(Vector2.ZERO); u.append(la); u.append(lb)
-		u.append(Vector2.ZERO); u.append(lb); u.append(Vector2.ZERO)
-		u.append(Vector2.ZERO); u.append(rb); u.append(ra)
-		u.append(Vector2.ZERO); u.append(Vector2.ZERO); u.append(rb)
+		var la := Vector2(lu[a] + _UZ.x, _UZ.y); var lb := Vector2(lu[b] + _UZ.x, _UZ.y); var ra := Vector2(ru[a] + _UZ.x, _UZ.y); var rb := Vector2(ru[b] + _UZ.x, _UZ.y)
+		u.append(_UZ); u.append(la); u.append(lb)
+		u.append(_UZ); u.append(lb); u.append(_UZ)
+		u.append(_UZ); u.append(rb); u.append(ra)
+		u.append(_UZ); u.append(_UZ); u.append(rb)
 	_emit_tris(t, u, k, tex)
 
 ## caminho de um segmento só (tiros, faíscas): retângulo + duas pontas redondas, direto
 static func _capsule(a: Vector2, b: Vector2, h: float, k: Color, tex, t: PackedVector2Array, u: PackedVector2Array) -> void:
 	var d := (b - a).normalized()
 	var nn := Vector2(-d.y, d.x) * h
-	var Z := Vector2.ZERO; var R := Vector2.RIGHT
+	var Z := _UZ; var R := _UR
 	t.append(a); t.append(a + nn); t.append(b + nn); t.append(a); t.append(b + nn); t.append(b)
 	t.append(a); t.append(b); t.append(b - nn); t.append(a); t.append(b - nn); t.append(a - nn)
 	u.append(Z); u.append(R); u.append(R); u.append(Z); u.append(R); u.append(Z)

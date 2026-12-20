@@ -507,6 +507,7 @@ static func drawEnemy(e: Dictionary) -> void:
 	var vis = e.get("vis")
 	var shp = e.get("sh")
 	if shp is Array:
+		if Look.on(): Look.enemy_under(e)   # arte: miolo escuro / halo da nave-mãe
 		Neon.neon_sh("#ffffff" if e.get("flash", 0) > 0 else e.col, 4 if is_boss else 3, shp, e.x, e.y, e.r, e.get("rot", 0.0), 1.0 if vis == null else float(vis))
 	if is_boss: Boss.drawBossDeco(e)
 	elif Look.on(): Look.enemy(e)

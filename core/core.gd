@@ -36,6 +36,8 @@ class_name Core
 ##   Neon.shatter(sh, x, y, r, rot, col, vx, vy)  Neon.spark(x, y, col, n)  Neon.updateFx(dt)  Neon.SH.*  Neon.C.*
 
 # ---------- dados (linhas 500-506) ----------
+const Grid := preload("res://game/grid.gd")   # grade que se deforma (game/grid.gd)
+
 static var POW := {
 	"T": {"col": "#29f3ff", "name": "Tiro triplo", "w": 14}, "R": {"col": "#ffe14a", "name": "Tiro rápido", "w": 12},
 	"L": {"col": "#ff3df2", "name": "Laser", "w": 10}, "M": {"col": "#ff8a2a", "name": "Mísseis", "w": 10},
@@ -247,11 +249,14 @@ static func hitEnemy(e = null, d = null, quiet = null):
 	if e.hp <= 0: kill(e)
 	else:
 		Fx.on_hit(e)
+		if not quiet: Grid.impulse(e.x, e.y, 3.0 + _jsor(e, "r", 28) * 0.05, 34.0)
 		if not quiet: Snd.sfx("hit", e.x, _jsor(e, "r", 28) / 28.0)
 
 static func kill(e = null):
 	e.dead = 1; G.score += int(e.pts)
 	Fx.on_kill(e)
+	if e.type == "boss": Grid.impulse(e.x, e.y, 80.0, 300.0)
+	else: Grid.impulse(e.x, e.y, 9.0 + e.r * 0.42, 40.0 + e.r * 2.4)
 	if e.type != "boss": Neon.shatter(e.sh, e.x, e.y, e.r, e.get("rot", 0.0), e.col, e.get("vx", 0.0), e.get("vy", 0.0))   # nave-mãe: o Fx estilhaça no fim da cadeia
 	if e.type == "boss":
 		Snd.boom(2.6); G.shake = 0.9
@@ -315,6 +320,7 @@ static func hurt():
 	var P = G.P
 	if P.inv > 0 or P.gone or P.dash > 0: return
 	Fx.on_player_hit(P)
+	if not G.V3.get("on"): Grid.impulse(P.x, P.y, 34.0, 150.0)
 	if P.shield > 0:
 		P.shield -= 1; P.inv = 1.2
 		if G.V3.get("on"):
@@ -349,6 +355,7 @@ static func bomb():
 	if P.bombs <= 0 or P.gone or G.lives <= 0: return
 	P.bombs -= 1
 	Fx.on_bomb(P.x, P.y)
+	Grid.impulse(P.x, P.y, 85.0, 420.0)
 	for b in G.ebul: Neon.spark(b.x, b.y, Neon.C.ebul, 2)
 	G.ebul = []; G.shake = 0.7; G.flash = 0.35; Snd.sfx("bomb")
 	G.rings.append({"x": P.x, "y": P.y, "r": 20, "vr": 3200, "col": "#ffffff", "life": 1.3})
@@ -638,6 +645,7 @@ static func collect(k = null):
 static func collect1(k = null):
 	var P = G.P
 	Fx.on_pickup(k, float(P.get("x", G.W / 2.0)), float(P.get("y", G.H * 0.8)))
+	Grid.pull(float(P.get("x", G.W / 2.0)), float(P.get("y", G.H * 0.8)), 16.0, 90.0)
 	if k == "T": addAmmo(P, "triple")
 	if k == "R": addAmmo(P, "rapid")
 	if k == "E": P.shield = mini(3, P.shield + 1)
@@ -722,6 +730,7 @@ static func draw(dtStars = null):
 	var ds: float = _dtStars if dtStars == null else float(dtStars)
 	_dtStars = 0.0
 	Cx.reset()
+	Grid.frame()
 	if not Bg.backdrop(): Cx.fill_rect(-60, -60, G.W + 120, G.H + 120, "#000000")   # Bg: fundo por shader atrás do Stage
 	var sx :=(randf() - 0.5) * 28 * G.shake if G.shake > 0 else 0.0
 	var sy := (randf() - 0.5) * 28 * G.shake if G.shake > 0 else 0.0

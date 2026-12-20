@@ -32,6 +32,7 @@ static var h1_size := 100.0        # tamanho do logo (o Trans desenha o PATRULHA
 static var dimmer: ColorRect       # fundo escurecido/desfocado de pausa, continuar, fim e sub-telas
 static var _dimMat: ShaderMaterial
 static var _dimTw: Tween
+static var _ctlAdv := false         # 20/12/2026: Controle simples no celular; "Configurar joystick" abre o resto
 static var _subFrom := ""          # botão que abriu a sub-tela (volta o foco para ele)
 const SUBS := ["ajustes", "ajuda"]
 const _DIM_SHADER := """
@@ -261,10 +262,13 @@ static func _restyle(b: Button) -> void:
 	match k:
 		"main":
 			var fs := 24 if w <= 600 else 30
-			_style_btn(b, YE, fs, 36 if w <= 600 else 56, 12 if w <= 600 else 14)
-			b.custom_minimum_size = Vector2(minf(340.0, w * 0.78), 72 if w <= 600 else 76)
+			_style_btn(b, YE, 22 if w <= 600 else 24, 24, 8)
+			b.custom_minimum_size = Vector2(minf(240.0, w * 0.62), 56)
+		"mainS":   # 1P / 2P: compactos, lado a lado
+			_style_btn(b, YE, 26 if w <= 600 else 28, 18, 8)
+			b.custom_minimum_size = Vector2(110 if w <= 600 else 130, 60)
 		"row":
-			_style_btn(b, CY, 16, 16, 8); b.custom_minimum_size = Vector2(minf(220.0, w * 0.38), 56)
+			_style_btn(b, CY, 15, 12, 6); b.custom_minimum_size = Vector2(minf(170.0, w * 0.36), 46)
 		"small":
 			_style_btn(b, CY, 14, 12, 6); b.custom_minimum_size = Vector2(0, 48)
 		"learn":
@@ -400,12 +404,13 @@ static func _build_menu() -> void:
 	N["subtit"] = sub
 	v.add_child(sub)
 	v.add_child(_gap(18))
-	var mains := _stack(22)
-	mains.add_child(_btn("play", "1 jogador", "main", func(): _audio(); Core.newGame(1)))
-	mains.add_child(_btn("play2", "2 jogadores", "main", func(): _audio(); Core.newGame(2)))
+	var mains := HBoxContainer.new()
+	mains.add_theme_constant_override("separation", 26)
+	mains.add_child(_btn("play", "1P", "mainS", func(): _audio(); Core.newGame(1)))
+	mains.add_child(_btn("play2", "2P", "mainS", func(): _audio(); Core.newGame(2)))
 	v.add_child(_center(mains))
-	v.add_child(_gap(22))
-	var row := _grid2(16)
+	v.add_child(_gap(16))
+	var row := _grid2(12)
 	row.add_child(_btn("ajBtn", "Ajustes", "row", func(): open_sub("ajustes")))
 	row.add_child(_btn("ctlBtn", "Controle", "row", func(): Inp.abrirCtl()))
 	row.add_child(_btn("rankBtn", "Recordes", "row", openRank))
@@ -510,6 +515,16 @@ static func _perf_click() -> void:
 	Core.resize()
 	saveCfg(); syncUI()
 
+## 20/12/2026: escolha rápida na pausa — automático → pesado (tudo) → leve
+const PERF_PAUSA := ["auto", "completo", "leve"]
+static func _perf_pause() -> void:
+	var i := PERF_PAUSA.find(str(G.cfg.perf))
+	G.cfg.perf = PERF_PAUSA[(i + 1) % PERF_PAUSA.size()]
+	G.LEVE = G.cfg.perf == "leve"
+	Q.apply()
+	Core.resize()
+	saveCfg(); syncUI()
+
 static func _vib_click() -> void:
 	G.cfg.vibrar = not bool(G.cfg.get("vibrar", true))
 	_sync_vib()
@@ -522,8 +537,20 @@ static func _sync_vib() -> void:
 	if fx and fx.get("vibrar") != null: fx.set("vibrar", bool(G.cfg.get("vibrar", true)))
 
 static func _build_ctl() -> void:
-	var v := _section("ctl", true)
-	v.add_child(_h2("Controle"))
+	var v0 := _section("ctl", true)
+	v0.add_child(_h2("Controle"))
+	var simples := _lbl("Arraste o dedo: a nave anda e atira\nDois toques rápidos: bomba\nBotão de pausa no canto: pausa\nJoystick: é só ligar e jogar", 17, TX)
+	simples.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	N["ctlSimples"] = simples
+	v0.add_child(simples)
+	var abrir := _btn("ctlAdvBtn", "Configurar joystick", "row", func():
+		_ctlAdv = not _ctlAdv; _sync_ctl_adv())
+	N["ctlAdvRow"] = _center(abrir)
+	v0.add_child(N["ctlAdvRow"])
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	N["ctlAdv"] = v
+	v0.add_child(v)
 	var nome := _lbl("Nenhum controle encontrado — ligue o joystick e aperte qualquer botão", 18, Color(SUBC, 0.85))
 	N["padNome"] = nome
 	v.add_child(nome)
@@ -559,8 +586,20 @@ static func _build_ctl() -> void:
 	v.add_child(av)
 	var row := _flow(10)
 	row.add_child(_btn("padReset", "Voltar ao padrão", "row", func(): Inp.padReset()))
-	row.add_child(_btn("ctlOk", "Pronto", "main", func(): Inp.fecharCtl()))
 	v.add_child(row)
+	v0.add_child(_gap(6))
+	v0.add_child(_center(_btn("ctlOk", "Pronto", "main", func(): Inp.fecharCtl())))
+
+## celular / tela estreita: só o resumo; o resto (joystick) abre no botão
+static func _ctl_compacto() -> bool: return _mobile() or _narrow()
+
+static func _sync_ctl_adv() -> void:
+	if not N.has("ctlAdv"): return
+	var comp := _ctl_compacto()
+	N["ctlAdv"].visible = (not comp) or _ctlAdv
+	N["ctlAdvRow"].visible = comp
+	N["ctlSimples"].visible = comp
+	N["ctlAdvBtn"].text = "Esconder joystick" if _ctlAdv else "Configurar joystick"
 
 static func _opt_row(text: String, id: String, cb: Callable) -> Control:
 	var h := HBoxContainer.new()
@@ -587,6 +626,7 @@ static func _build_pause() -> void:
 	var row := _stack(16)
 	row.add_child(_btn("fs2", "Tela cheia", "row", fullscreen))
 	row.add_child(_btn("ctlBtn2", "Controle", "row", func(): Inp.abrirCtl()))
+	row.add_child(_btn("perfP", "Gráfico: automático", "row", _perf_pause))
 	row.add_child(_btn("quit", "Voltar ao menu", "row", func():
 		Save.set_v("hi", G.hi); Core.setState("menu"); Snd.music_start()))
 	v.add_child(_center(row))
@@ -863,6 +903,7 @@ static func syncUI():
 	var nomes := ["leve", "média", "alta"]
 	N["perf"].text = "Qualidade gráfica: " + {"leve": "leve", "medio": "média", "completo": "alta"}.get(pf, "automática (" + nomes[clampi(Q.level(), 0, 2)] + ")")
 	N["perfInfo"].text = {"leve": "Para aparelhos simples: sem brilho extra nem efeitos caros", "medio": "Equilíbrio entre beleza e desempenho", "completo": "Todos os efeitos (aparelhos mais rápidos)"}.get(pf, "Ajusta sozinha conforme o desempenho do aparelho")
+	if N.has("perfP"): N["perfP"].text = "Gráfico: " + {"leve": "leve", "medio": "médio", "completo": "pesado"}.get(pf, "automático")
 	N["vib"].text = "Vibração: " + ("ligada" if G.cfg.get("vibrar", true) else "desligada")
 	N["snd"].text = "Efeitos: " + ("ligados" if G.cfg.sound else "desligados")
 	N["mus"].text = "Música: " + ("ligada" if G.cfg.music else "desligada")
@@ -1037,6 +1078,7 @@ static func show_ctl(on: bool, from := "menu") -> void:
 	sections["menu"].visible = not on and from == "menu" and G.state == "menu"
 	sections["pause"].visible = not on and from == "pause" and G.state == "pause"
 	if on:
+		_ctlAdv = false; _sync_ctl_adv()
 		sections["menu"].visible = false; sections["pause"].visible = false
 		aviso("")
 		_animate_in("ctl"); _dim_for("ctl")
@@ -1198,6 +1240,7 @@ static func relayout() -> void:
 	# a ajuda do teclado não serve no celular nem em tela estreita
 	N["keys"].visible = not _mobile() and sz.x > 600
 	N["keys"].add_theme_font_size_override("font_size", 13 if sz.x <= 600 else 14)
+	_sync_ctl_adv()
 	if Inp.cfgOpen: Inp.renderAcoes()
 	if sections["rank"].visible: rankTable(N["rankTab"]); bestTable(N["bestTab"])
 	if sections["over"].visible: rankTable(N["rankOver"], rankNew)

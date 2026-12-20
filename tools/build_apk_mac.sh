@@ -20,6 +20,21 @@ for d in "/Applications/Android Studio.app/Contents/jbr/Contents/Home" "/opt/hom
   [ -x "$d/bin/java" ] && JAVA_HOME="$d"
 done
 [ -n "$JAVA_HOME" ] || JAVA_HOME="$(/usr/libexec/java_home 2>/dev/null || true)"
+# JDKs baixados pelo Gradle/IntelliJ
+if [ -z "$JAVA_HOME" ]; then
+  for d in "$HOME"/.gradle/jdks/*17* "$HOME"/Library/Java/JavaVirtualMachines/*17*/Contents/Home "$HOME"/.godot-build/jdk/*/Contents/Home; do
+    [ -x "$d/bin/java" ] && { JAVA_HOME="$d"; break; }
+  done
+fi
+# nenhum JDK no Mac: baixa o Temurin 17 (portátil, só nesta pasta, sem instalar nada no sistema)
+if [ -z "$JAVA_HOME" ]; then
+  ARCH=$([ "$(uname -m)" = "arm64" ] && echo aarch64 || echo x64)
+  echo "Nenhum JDK encontrado: baixando o Temurin 17 ($ARCH) para ~/.godot-build/jdk ..."
+  mkdir -p "$HOME/.godot-build/jdk"
+  curl -L -o "$HOME/.godot-build/jdk.tar.gz" "https://api.adoptium.net/v3/binary/latest/17/ga/mac/$ARCH/jdk/hotspot/normal/eclipse"
+  tar -xzf "$HOME/.godot-build/jdk.tar.gz" -C "$HOME/.godot-build/jdk"
+  for d in "$HOME"/.godot-build/jdk/*/Contents/Home; do [ -x "$d/bin/java" ] && JAVA_HOME="$d"; done
+fi
 echo "Java: ${JAVA_HOME:-NÃO ENCONTRADO}"
 [ -n "$JAVA_HOME" ] || { echo "ERRO: JDK não encontrado (precisa do JDK 17)."; exit 1; }
 "$JAVA_HOME/bin/java" -version 2>&1 | head -1

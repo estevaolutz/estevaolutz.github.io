@@ -173,6 +173,7 @@ static func nextWave():
 	if novaZona: Foes.initZone(G.zone)
 	G.bannerSub = ""
 	G.waveQ = makeWave(G.wave); G.waveT = 0; G.banner = 2.4
+	Trans.on_wave(G.wave, novaZona)
 	if G.wave % 5 == 0:
 		var bi = Boss.bossInfo(G.wave)
 		G.bannerTxt = str(bi.def.nome).to_upper(); G.bannerCol = bi.def.col
@@ -242,10 +243,13 @@ static func hitEnemy(e = null, d = null, quiet = null):
 	if e.get("dead"): return
 	e.hp -= d; e.flash = 0.07
 	if e.hp <= 0: kill(e)
-	elif not quiet: Snd.sfx("hit", e.x, _jsor(e, "r", 28) / 28.0)
+	else:
+		Fx.on_hit(e)
+		if not quiet: Snd.sfx("hit", e.x, _jsor(e, "r", 28) / 28.0)
 
 static func kill(e = null):
 	e.dead = 1; G.score += int(e.pts)
+	Fx.on_kill(e)
 	Neon.shatter(e.sh, e.x, e.y, e.r, e.get("rot", 0.0), e.col, e.get("vx", 0.0), e.get("vy", 0.0))
 	if e.type == "boss":
 		Snd.boom(2.6); G.shake = 0.9
@@ -307,6 +311,7 @@ static func dropPow(x = null, y = null, k = null):
 static func hurt():
 	var P = G.P
 	if P.inv > 0 or P.gone or P.dash > 0: return
+	Fx.on_player_hit(P)
 	if P.shield > 0:
 		P.shield -= 1; P.inv = 1.2
 		if G.V3.get("on"):
@@ -340,6 +345,7 @@ static func bomb():
 	var P = G.P
 	if P.bombs <= 0 or P.gone or G.lives <= 0: return
 	P.bombs -= 1
+	Fx.on_bomb(P.x, P.y)
 	for b in G.ebul: Neon.spark(b.x, b.y, Neon.C.ebul, 2)
 	G.ebul = []; G.shake = 0.7; G.flash = 0.6; Snd.sfx("bomb")
 	G.rings.append({"x": P.x, "y": P.y, "r": 20, "vr": 3200, "col": "#ffffff", "life": 1.3})
@@ -627,6 +633,7 @@ static func collect(k = null):
 
 static func collect1(k = null):
 	var P = G.P
+	Fx.on_pickup(k, float(P.get("x", G.W / 2.0)), float(P.get("y", G.H * 0.8)))
 	if k == "T": addAmmo(P, "triple")
 	if k == "R": addAmmo(P, "rapid")
 	if k == "E": P.shield = mini(3, P.shield + 1)
@@ -716,10 +723,12 @@ static func draw(dtStars = null):
 	var sy := (randf() - 0.5) * 28 * G.shake if G.shake > 0 else 0.0
 	Cx.translate(sx, sy)
 	_draw_world(ds)
+	if not (G.V3.get("on") and G.state != "menu"): Fx.draw_front()
 	# frameBody: qps e erro (fora do jogo)
 	Cx.reset()
 	if G.state != "play": Neon.glow_text(str(roundi(fpsM)) + " qps" + (" · leve" if G.LEVE else ""), G.W - 20, G.H - 16, 12, "#9ffcff88", "right")
 	if errT > 0: Neon.glow_text("erro: " + errMsg, 20, G.H - 16, 12, "#ff5a7a", "left")
+	Trans.draw()
 
 static func _draw_world(dtStars: float) -> void:
 	if G.V3.get("on") and G.state != "menu": S3.draw3d(); return
@@ -905,7 +914,9 @@ static func frameBody(dt = null, raw = null):
 		var n := maxi(1, int(ceil(dt / 0.0334 - 0.01)))
 		for i in n: update(dt / n)
 	else: Snd.engines_off()
-	if G.state != "pause": Neon.updateFx(dt)
+	if G.state != "pause":
+		Neon.updateFx(dt); Fx.update(dt)
+	Trans.update(dt)
 	Inp.getPad()
 	if Inp.cfgOpen: Inp.pollCtl(dt)
 	else:

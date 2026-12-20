@@ -263,7 +263,7 @@ static func kill(e = null):
 		Snd.music_mode("lat" if e.get("lt") else "play")
 		if e.get("lt"): return
 		if G.wave % 15 == 0: G.portal = {"t": -3.0, "x": G.W / 2, "y": G.H * 0.35}
-		elif G.wave % 15 == 10: G.portal = {"kind": "lat", "t": -3.0, "x": G.W * 0.16, "y": G.H / 2}
+		# travessia lateral removida (20/12/2026): depois da nave-mãe da onda 10 o jogo segue direto para a 11
 		return
 	if e.type == "mine" or e.type == "lmina": Foes.mineBurst(e)
 	else: Snd.boom(1.1 if e.r > 34 else 0.6, e.x)

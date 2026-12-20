@@ -3,6 +3,8 @@ extends Node2D
 ## Desenha com o Cx apontando temporariamente para este nó.
 
 func _process(_dt: float) -> void:
+	# 20/12/2026: os traços neon dependem do shader do Stage; sem ele a abertura virava um borrão grosso
+	if material == null and Post._smat != null: material = Post._smat
 	if Trans.top_active() or _was:
 		queue_redraw()
 	_was = Trans.top_active()

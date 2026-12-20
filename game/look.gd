@@ -83,14 +83,14 @@ static func player(P: Dictionary, LTon: bool) -> void:
 		if on1: Neon.neon_sh("#ff3b4e", 2, DOT, l.x, l.y, 2.0, 0.0, a)
 		if on2: Neon.neon_sh("#6cff5a", 2, DOT, r.x, r.y, 2.0, 0.0, a)
 
-## escudo: hexágonos girando em sentidos alternados + leve pulso
+## escudo: anéis circulares com leve pulso (20/12/2026: voltou a ser redondo; hexágono fica só para o refletor)
 static func shield(P: Dictionary, n: int, col) -> void:
 	for i in n:
 		var rr: float = P.r * 1.5 + i * 9
 		var sp := (0.9 + i * 0.5) * (1.0 if i % 2 == 0 else -1.0)
 		var pul := 1.0 + 0.03 * sin(G.time * 5.0 + i)
-		Neon.neon_sh(col, 2, Neon.SH.hexa, P.x, P.y, rr * pul, G.time * sp, 0.85 - i * 0.2)
-		Neon.neon(col, 1, func(): Cx.move_to(P.x + rr * 0.9, P.y); Cx.arc(P.x, P.y, rr * 0.9, 0, TAU), 0.18)
+		var rp := rr * pul
+		Neon.neon(col, 2, func(): Cx.move_to(P.x + rp, P.y); Cx.arc(P.x, P.y, rp, 0, TAU), 0.85 - i * 0.2)
 
 # ======================= tiros =======================
 # formas unitárias (cacheadas pelo Neon.neon_sh: cada tiro vira só uma repetição de malha pronta)

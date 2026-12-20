@@ -323,6 +323,10 @@ static func killZ(e = null):
 				"vx": d * (80 + randf() * 80), "vy": e.vy * 0.8 + 40, "sh": [rockPoly(9, 0.45)]}, true)
 
 # ---------------- criação ----------------
+## mundo mais baixo (celular deitado): a altura onde o inimigo estaciona encolhe junto
+static func _ty_alt(e: Dictionary) -> void:
+	if G.H < 899.0 and e.has("ty"): e.ty = float(e.ty) * G.H / 900.0
+
 static func spawn(type = null, x = null):
 	var W: float = G.W
 	var wave: float = Core.waveEff()   # velocidades: cresce devagar depois da onda 30
@@ -332,7 +336,7 @@ static func spawn(type = null, x = null):
 		var lr = canyonAt(-60)
 		e.x = lr[0] + 60 + randf() * maxf(10.0, lr[1] - lr[0] - 120)
 	if type in ZONE_TYPES:
-		spawnZ(type, e); G.ens.append(e); return e
+		spawnZ(type, e); _ty_alt(e); G.ens.append(e); return e
 	match type:
 		"diver":
 			e.merge({"r": 26, "hp": 1, "col": col("diver"), "pts": 150, "vy": 230.0 + wave * 8, "sh": sh("diver")}, true)
@@ -360,19 +364,21 @@ static func spawn(type = null, x = null):
 				G.ens.append({"type": "seg", "lead": e, "idx": i, "r": 18, "hp": 1, "col": col("serp"), "pts": 60, "t": 0.0, "flash": 0.0,
 					"x": e.x, "y": -60.0, "vx": 0.0, "vy": 0.0, "rot": 0.0, "sh": sh("seg")})
 			return e
+	_ty_alt(e)
 	G.ens.append(e)
 	return e
 
 static func spawnFormation(rows = null, cols = null):
 	var sp := 92.0
-	var sy := 78.0
+	var kh: float = G.H / 900.0        # mundo mais baixo (celular deitado): fileiras mais juntas e mais acima
+	var sy := 78.0 * kh
 	# tela estreita (celular em pé): a fileira original (sp=92 fixo) passava da largura e despencava.
 	# Corta as colunas que não cabem (mesmas linhas, menos invasores) e ajusta o espaçamento à largura.
 	var avail: float = (G.W - 140.0) * 0.7   # 30% de folga para a fileira andar de um lado a outro
 	var maxc: int = max(2, int(floor(avail / 60.0)) + 1)
 	if int(cols) > maxc: cols = maxc
 	if int(cols) > 1: sp = minf(92.0, avail / (int(cols) - 1))
-	G.form = {"x": G.W / 2.0, "y": -rows * sy - 60, "ty": 130.0, "dir": 1, "sp": (48 + Core.waveEff() * 5) * _D(), "enter": true, "total": rows * cols, "fire": 1.5}
+	G.form = {"x": G.W / 2.0, "y": -rows * sy - 60, "ty": 130.0 * kh, "dir": 1, "sp": (48 + Core.waveEff() * 5) * _D(), "enter": true, "total": rows * cols, "fire": 1.5}
 	var zc: Array = [col("crab"), "#ff9a3c", "#ff5ab4", "#4dd0ff"]
 	for r in int(rows):
 		for c in int(cols):

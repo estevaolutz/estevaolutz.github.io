@@ -14,8 +14,16 @@ func _on_resize() -> void:
 	# é mais larga que isso, então a largura sempre se expande sozinha e a altura fica 900 — sem depender de
 	# ler o tamanho da janela na hora de girar o celular (no Android esse valor chegava velho ao voltar para
 	# em pé, e o jogo ficava deitado e espremido numa tela em pé).
-	var base := Vector2i(300, 900)
+	var r0 := get_viewport_rect().size
+	var deitado := r0.y > 0 and r0.x / r0.y > 1.25
+	# celular deitado: a tela é baixinha, então o mundo fica menos alto (680 em vez de 900) e tudo cresce ~32%.
+	# Só com tela de toque: no projetor e no computador a tela é grande e continua em 900.
+	var alt := 900.0
+	if _alt > 0.0: alt = _alt
+	elif deitado and DisplayServer.is_touchscreen_available(): alt = 680.0
+	var base := Vector2i(300, int(alt))
 	if get_window().content_scale_size != base: get_window().content_scale_size = base
+	G.H = alt
 	var r := get_viewport_rect().size
 	if r.y > 0: G.W = r.x * (G.H / r.y)
 	G.S = 1.0
@@ -38,6 +46,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 	Inp.on_event(ev)
 
 # ---------- ferramenta de teste: godot -- --shot=/tmp/a.png --frames=60 [--cmd=...] ----------
+var _alt := 0.0
 var _shot := ""
 var _shot_frames := 60
 var _nf := 0
@@ -45,6 +54,7 @@ var _tela := ""
 func _enter_tree() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shot="): _shot = a.substr(7)
+		elif a.begins_with("--alt="): _alt = float(a.substr(6))   # teste: altura do mundo
 		elif a.begins_with("--frames="): _shot_frames = int(a.substr(9))
 		elif a.begins_with("--tela="): _tela = a.substr(7)   # teste: --tela=ctl | pause
 		elif a.begins_with("--cfgglow="): G.cfg.glow = float(a.substr(10))   # teste: brilho do Neon

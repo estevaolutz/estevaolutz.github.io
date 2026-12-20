@@ -5,7 +5,7 @@ extends Node
 ## como `static var` dentro do próprio módulo.
 
 # ---------- tela ----------
-const H := 900.0
+var H := 900.0           # altura do mundo: 900; no celular deitado (toque) fica menor = tudo maior (20/12/2026)
 var W := 1600.0          # largura do mundo (altura fixa 900; muda com a tela)
 var S := 1.0             # escala (sempre 1 no Godot: o stretch keep_height já entrega 900 de altura)
 var LEVE := false        # modo leve (aparelho fraco)

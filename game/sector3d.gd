@@ -1113,10 +1113,16 @@ static func draw3d():
 		Neon.neon("#29f3ff", 1.5, func():
 			var R := 760.0; var cy := -40.0; var n := 20; var o := fmod(V.dist, 300.0)
 			var z := 300 - o + NEAR
+			# cada anel é um caminho fechado só (antes: 20 traços soltos por anel = ~280 por quadro,
+			# lento no Android). Anéis longe (pequenos na tela) usam menos lados.
 			while z < 4400:
-				for i in n:
-					var a := float(i) / n * TAU; var b := float(i + 1) / n * TAU
-					seg3(Vector3(cos(a) * R, cy + sin(a) * R, z), Vector3(cos(b) * R, cy + sin(b) * R, z))
+				var m := n if z < 2200 else 12
+				for i in m:
+					var a := float(i) / m * TAU
+					var q: Vector2 = proj(cos(a) * R, cy + sin(a) * R, z)
+					if i == 0: Cx.move_to(q.x, q.y)
+					else: Cx.line_to(q.x, q.y)
+				Cx.close_path()
 				z += 300
 			for i in 10:
 				var a := float(i) / 10 * TAU + 0.3

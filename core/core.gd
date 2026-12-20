@@ -363,8 +363,11 @@ static func update(dt = null):
 	G.time += dt
 	if G.LT.get("on"): Lat.updateLat(dt)
 	else:
-		G.waveT += dt
+		# limite de inimigos na tela (20/12/2026, teste no celular: da onda 33 em diante ficava impossível):
+		# enquanto houver inimigos demais, a fila da onda espera em vez de soltar mais.
+		if busyFoes() < foeCap(): G.waveT += dt
 		while G.waveQ.size() and G.waveQ[0].t <= G.waveT: G.waveQ.pop_front().f.call()
+		if densOn: _dens(dt)
 		if not G.waveQ.size() and not G.ens.size() and G.anyAlive() and not G.portal: nextWave()
 	if G.banner > 0: G.banner -= dt
 	var LTon: bool = bool(G.LT.get("on"))
@@ -995,3 +998,31 @@ static func boot(main: Node) -> void:
 		newGame(j); G.wave = 15 * z2 + 10; G.zone = z2; Snd.M.zone = z2; G.waveQ = []; G.ens = []; Foes.initZone(z2); Lat.startLat()
 	elif qs.has("play"):
 		newGame(j)
+
+
+# ======================= densidade da tela (versão Google Play) =======================
+# Tela estreita (celular em pé, largura ~400) tolera menos coisas ao mesmo tempo que deitada (1600).
+static func _narrow() -> float: return clampf((G.W - 450.0) / 1000.0, 0.0, 1.0)   # 0 = em pé, 1 = deitada
+static func foeCap() -> int: return int(round(lerpf(7.0, 13.0, _narrow())))
+static func ebulCap() -> int: return int(round(lerpf(32.0, 60.0, _narrow())))
+## inimigos que contam para o limite: não contam a formação (crab), gomos da serpente e naves-mãe
+static func busyFoes() -> int:
+	var n := 0
+	for e in G.ens:
+		var t = e.get("type")
+		if t != "crab" and t != "seg" and t != "boss" and not e.get("dead"): n += 1
+	return n
+## onda usada nas fórmulas de velocidade/cadência: cresce normal até 30 e depois bem devagar
+static func waveEff(n = null) -> float:
+	var w: float = float(G.wave if n == null else n)
+	return w if w <= 30.0 else 30.0 + (w - 30.0) * 0.3
+
+static var densOn := "--densidade" in OS.get_cmdline_user_args()
+static var _dt := 0.0
+static var _mx := [0, 0]
+static func _dens(dt: float) -> void:
+	_mx[0] = max(_mx[0], busyFoes()); _mx[1] = max(_mx[1], G.ebul.size())
+	_dt += dt
+	if _dt >= 5.0:
+		print("DENS onda=%d W=%d inimigos_max=%d tiros_max=%d (limites %d/%d)" % [G.wave, int(G.W), _mx[0], _mx[1], foeCap(), ebulCap()])
+		_dt = 0.0; _mx = [0, 0]

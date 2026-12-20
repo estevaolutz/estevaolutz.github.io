@@ -179,7 +179,7 @@ static func drawZoneBg(dt = null):
 # ---------------- inimigos das zonas ----------------
 static func spawnZ(type = null, e = null):
 	var W: float = G.W
-	var wave: int = G.wave
+	var wave: float = Core.waveEff()   # velocidades: cresce devagar depois da onda 30
 	match type:
 		"rocha":
 			e.merge({"r": 50, "hp": 4, "col": col("rocha"), "pts": 100, "size": 2, "vx": (randf() - 0.5) * 80, "vy": 70 + randf() * 60 + wave,
@@ -388,7 +388,7 @@ static func killZ(e = null):
 # ---------------- criação ----------------
 static func spawn(type = null, x = null):
 	var W: float = G.W
-	var wave: int = G.wave
+	var wave: float = Core.waveEff()   # velocidades: cresce devagar depois da onda 30
 	if type == "ponte" and not G.cany: type = "helice"
 	var e := {"type": type, "t": 0.0, "flash": 0.0, "x": float(x) if x != null else 80 + randf() * (W - 160), "y": -60.0, "vx": 0.0, "vy": 0.0, "rot": 0.0}
 	if G.cany and x == null:
@@ -400,7 +400,7 @@ static func spawn(type = null, x = null):
 		"diver":
 			e.merge({"r": 26, "hp": 1, "col": col("diver"), "pts": 150, "vy": 230.0 + wave * 8, "sh": sh("diver")}, true)
 		"zig":
-			e.merge({"r": 26, "hp": 2, "col": col("zig"), "pts": 120, "vy": 130.0 + wave * 5, "amp": 80 + randf() * 130, "ph": randf() * 6, "sh": sh("zig")}, true)
+			e.merge({"r": 26, "hp": 2, "col": col("zig"), "pts": 120, "vy": 130.0 + Core.waveEff(wave) * 5, "amp": 80 + randf() * 130, "ph": randf() * 6, "sh": sh("zig")}, true)
 			e.x0 = minf(maxf(e.x, e.amp + 40), W - e.amp - 40)
 		"gunner":
 			e.merge({"r": 32, "hp": 4, "col": col("gun"), "pts": 250, "ty": 110 + randf() * 230, "fire": 1.2, "sh": sh("gunner")}, true)
@@ -435,7 +435,7 @@ static func spawnFormation(rows = null, cols = null):
 	var maxc: int = max(2, int(floor(avail / 60.0)) + 1)
 	if int(cols) > maxc: cols = maxc
 	if int(cols) > 1: sp = minf(92.0, avail / (int(cols) - 1))
-	G.form = {"x": G.W / 2.0, "y": -rows * sy - 60, "ty": 130.0, "dir": 1, "sp": (48 + G.wave * 5) * _D(), "enter": true, "total": rows * cols, "fire": 1.5}
+	G.form = {"x": G.W / 2.0, "y": -rows * sy - 60, "ty": 130.0, "dir": 1, "sp": (48 + Core.waveEff() * 5) * _D(), "enter": true, "total": rows * cols, "fire": 1.5}
 	var zc: Array = [col("crab"), "#ff9a3c", "#ff5ab4", "#4dd0ff"]
 	for r in int(rows):
 		for c in int(cols):
@@ -445,6 +445,10 @@ static func spawnFormation(rows = null, cols = null):
 
 # ---------------- tiros inimigos ----------------
 static func eshoot(x = null, y = null, ang = null, sp = null):
+	# limite de tiros inimigos na tela (naves-mãe ganham folga de 25%, para os padrões delas não sumirem)
+	var cap: int = Core.ebulCap()
+	if G.ens.any(func(e): return e.get("type") == "boss"): cap = int(cap * 1.25)
+	if G.ebul.size() >= cap: return
 	sp *= _D()
 	G.ebul.append({"x": x, "y": y, "vx": cos(ang) * sp, "vy": sin(ang) * sp})
 

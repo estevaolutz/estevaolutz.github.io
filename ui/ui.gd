@@ -410,11 +410,12 @@ static func _build_menu() -> void:
 	mains.add_child(_btn("play2", "2P", "mainS", func(): _audio(); Core.newGame(2)))
 	v.add_child(_center(mains))
 	v.add_child(_gap(16))
-	var row := _grid2(12)
+	var row := _grid2(10)
+	row.columns = 1      # 20/12/2026: sem o "Como jogar": empilhados em pé, lado a lado deitado (relayout)
+	N["menuRow"] = row
 	row.add_child(_btn("ajBtn", "Ajustes", "row", func(): open_sub("ajustes")))
 	row.add_child(_btn("ctlBtn", "Controle", "row", func(): Inp.abrirCtl()))
 	row.add_child(_btn("rankBtn", "Recordes", "row", openRank))
-	row.add_child(_btn("hlpBtn", "Como jogar", "row", func(): open_sub("ajuda")))
 	v.add_child(_center(row))
 	v.add_child(_gap(16))
 	var hi := _lbl("Recorde: 0", 16, YE, 0.5)
@@ -1029,6 +1030,12 @@ static func show_cont() -> void:
 
 ## botão Voltar do Android / controle remoto / Esc nos menus (window.voltarApp do original)
 static func voltarApp(pode_sair := true) -> bool:
+	var antes := G.state
+	var r := _voltar(pode_sair)
+	if r and antes != "play": Snd.ui("back")
+	return r
+
+static func _voltar(pode_sair := true) -> bool:
 	if Inp.cfgOpen:
 		if Inp.learn != null:
 			Inp.learn = null; set_learn_btn(null); aviso("")
@@ -1212,6 +1219,7 @@ static func _narrow() -> bool: return _vsize().x <= 600
 static func _mobile() -> bool: return OS.has_feature("mobile")
 
 static func relayout() -> void:
+	if N.has("menuRow"): N["menuRow"].columns = 3 if G.W > 700.0 else 1
 	if root == null: return
 	var sz := _vsize()
 	var vw := sz.x / 100.0

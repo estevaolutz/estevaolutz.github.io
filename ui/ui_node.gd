@@ -5,6 +5,19 @@ extends Control
 
 func _ready() -> void:
 	get_viewport().size_changed.connect(Ui.relayout)
+	# sons dos menus: trocar de opção (foco) e escolher (qualquer botão, inclusive os criados depois)
+	get_viewport().gui_focus_changed.connect(func(_c): if G.state != "play": Snd.ui("move"))
+	get_tree().node_added.connect(_som_botao)
+	_som_arvore.call_deferred(get_tree().root)
+
+func _som_arvore(n: Node) -> void:
+	_som_botao(n)
+	for c in n.get_children(): _som_arvore(c)
+
+func _som_botao(n: Node) -> void:
+	if n is BaseButton and not n.has_meta("som"):
+		n.set_meta("som", true)
+		n.pressed.connect(func(): Snd.ui("ok"))
 
 func _notification(what: int) -> void:
 	match what:
@@ -19,9 +32,9 @@ func _input(ev: InputEvent) -> void:
 		if Inp.cfgOpen and Inp.learn != null:
 			get_viewport().set_input_as_handled()
 			return
-		# B / Círculo do joystick nos menus = Voltar (na TV às vezes é o único "voltar")
-		if ev is InputEventJoypadButton and ev.pressed and ev.button_index == JOY_BUTTON_B and G.state != "play":
-			Ui.voltarApp(false)    # B nunca fecha o app (só o Voltar do sistema)
+		# 20/12/2026: Triângulo do joystick nos menus = Voltar (o X é o "enter")
+		if ev is InputEventJoypadButton and ev.pressed and ev.button_index == JOY_BUTTON_Y and G.state != "play":
+			Ui.voltarApp(false)    # o Triângulo nunca fecha o app (só o Voltar do sistema)
 			get_viewport().set_input_as_handled()
 			return
 		# menus sem nada em foco: direcional/alavanca acordam o botão padrão

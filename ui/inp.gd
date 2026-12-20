@@ -163,6 +163,8 @@ static func on_event(ev: InputEvent) -> void:
 		if not ptr.get("touch", false): _pmove(ev.position)
 	elif ev is InputEventJoypadButton and ev.pressed:
 		_audio()
+		if ev.button_index == JOY_BUTTON_A and G.state != "play" and Ui.focused() == null:
+			Ui.focus_default()
 
 static func _keydown(code: String, rep: bool) -> void:
 	if Ui.typing(): return    # digitando um nome: as teclas do jogo não valem

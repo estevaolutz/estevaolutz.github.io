@@ -174,6 +174,23 @@ func _play(st: AudioStream, pan := 0.0, gain := 1.0) -> void:
 	best.p.play()
 	best.t = _now()
 
+# ======================= sons dos menus (20/12/2026) =======================
+var _ui_p: AudioStreamPlayer
+var _ui_st := {}
+var _ui_t := 0.0
+## n: "move" (trocar de opção) | "ok" (escolher) | "back" (voltar)
+func ui(n: String) -> void:
+	if not G.cfg.get("sound", true): return
+	var agora := Time.get_ticks_msec() / 1000.0
+	# o foco muda sozinho logo depois de escolher/voltar: não toca o "move" por cima
+	if n == "move" and agora - _ui_t < 0.22: return
+	if n != "move": _ui_t = agora
+	if _ui_p == null:
+		_ui_p = AudioStreamPlayer.new(); _ui_p.volume_db = -9.0; add_child(_ui_p)
+		for k in ["move", "ok", "back"]: _ui_st[k] = load("res://assets/ui/ui_" + k + ".wav")
+	if not _ui_st.has(n): return
+	_ui_p.stream = _ui_st[n]; _ui_p.play()
+
 # ======================= efeitos =======================
 func sfx(n: String, a = null, b = 1.0) -> void:
 	if not G.cfg.get("sound", true): return

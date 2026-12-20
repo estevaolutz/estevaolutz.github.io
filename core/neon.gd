@@ -137,7 +137,9 @@ static var C: Dictionary = {
 ## 0,16·brilho), traço com shadowBlur 14·brilho e núcleo branco fino (0,35×, alfa 0,6). Aqui halo + sombra +
 ## traço saem numa malha só, com o perfil de alfa através do traço numa textura 1D calculada a partir da
 ## mesma conta do canvas (sombra = gaussiana com σ = blur/2); o núcleo é uma linha fina com antialias.
-## Modo leve (G.LEVE): sem halo nem sombra, traço ×1,35 (como no original).
+## Modo leve (G.LEVE): com o traço na GPU (shader do Stage) o halo continua — é calculado por pixel no mesmo
+## draw, custo baixo — só um pouco mais estreito (menos área preenchida) e o traço ×1,15. Sem o shader
+## (fallback de CPU) segue o original: sem halo nem sombra, traço ×1,35.
 static func neon(c, w, build: Callable, a = 1.0) -> void:
 	var af: float = 1.0 if a == null else float(a)
 	if af <= 0.0: return
@@ -151,9 +153,9 @@ static func neon(c, w, build: Callable, a = 1.0) -> void:
 	var sc := Cx.xf.get_scale().x
 	if gpu:
 		# traço calculado no shader do Stage: núcleo branco + traço + brilho + halo numa malha só
-		var lp := lw * sc * (1.35 if G.LEVE else 1.0)
+		var lp := lw * sc * (1.15 if G.LEVE else 1.0)
 		var half := maxf(lp * 0.5, 0.45)
-		var s2p := 0.0 if (G.LEVE or g <= 0.0) else (3.5 + lp * 0.9) * g
+		var s2p := 0.0 if g <= 0.0 else (3.5 + lp * 0.9) * g * (0.8 if G.LEVE else 1.0)
 		var ht := half + 1.0 + s2p * 2.6
 		Cx.stroke_neon(k, ht / maxf(sc, 0.0001), half / ht, s2p / ht)
 		Cx.alpha = oa
@@ -263,6 +265,8 @@ static func sh_rad(sh) -> float:
 
 ## glowText(t, x, y, size, col, align, outline): texto com meio vertical em y (textBaseline 'middle').
 ## O shadowBlur 12·brilho do canvas vira 3 contornos largos e translúcidos por baixo do texto.
+const GT_FULL := [[24.0, 0.07], [12.0, 0.13], [5.0, 0.22]]
+const GT_LEVE := [[10.0, 0.2]]   # leve: um contorno só (1 draw a mais em vez de 3), mesmo tom
 static func glow_text(t, x, y, size, c, align = "left", outline = false) -> void:
 	if t == null: return
 	var s := str(t)
@@ -271,10 +275,10 @@ static func glow_text(t, x, y, size, c, align = "left", outline = false) -> void
 	var g: float = float(G.cfg.glow) * Post.halo_scale()
 	var X := float(x); var Y := float(y); var Z := float(size)
 	var ol: float = 2.0 * float(G.cfg.line) if outline else 0.0
-	if not G.LEVE and g > 0.0:
+	if g > 0.0:
 		var oa := Cx.alpha
 		var k := Cx.col(c)
-		for L in [[24.0, 0.07], [12.0, 0.13], [5.0, 0.22]]:   # [largura do contorno por brilho, alfa]
+		for L in (GT_LEVE if G.LEVE else GT_FULL):   # [largura do contorno por brilho, alfa]
 			# como o shadowBlur: brilho maior espalha mais (largura) e por isso fica mais fraco em cada ponto
 			Cx.alpha = oa * L[1] * clampf(1.0 / g, 0.35, 1.0)
 			Cx.text(s, X, Y, Z, k, al, 1.0, ol + L[0] * g)
@@ -315,11 +319,11 @@ static func shatter(sh = null, x = 0.0, y = 0.0, r = 1.0, rot = 0.0, col = "#fff
 
 static func spark(x = 0.0, y = 0.0, col = "#ffffff", n = 5) -> void:
 	var nn: int = 5 if n == null else int(n)
-	if G.LEVE:
+	var gp := Fx.gpu_ready()
+	if G.LEVE and not gp:   # leve sem partículas na GPU: metade (na GPU a faísca é barata)
 		if G.parts.size() > 220: return
 		nn = ceili(nn / 2.0)
 	elif G.parts.size() > 700: return
-	var gp := Fx.gpu_ready()
 	var kc := Cx.col(col) if gp else Color.WHITE
 	for i in nn:
 		var a := randf() * PI * 2.0

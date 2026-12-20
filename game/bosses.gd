@@ -10,6 +10,8 @@ class_name Boss
 ## A barra de vida/nome da nave-mãe continua no HUD do Core.
 
 const PI2 := TAU
+## arte nova das naves-mãe (redesenho de 20/12/2026) — preload: sem class_name (não depende do cache do editor)
+const BA = preload("res://game/boss_art.gd")
 
 # ---------------------------------------------------------------- utilidades locais
 ## circ(n, r, o) do original (const da linha 462) — cópia local para não depender da ordem de carga.
@@ -323,6 +325,12 @@ static func spawnBoss(n = null) -> void:
 		e.r *= sc; e.ry *= sc; e.ty = 230.0
 	if def.get("orbN"):
 		e.orbN = def.orbN + tier; e.orbR = e.r * 1.18; e.orbS = 1.1
+	# arte nova: o casco do projeto vira e.sh (miolo escuro, contorno agonizando e estilhaço do Fx)
+	e["_osh"] = shp
+	var dz: Dictionary = BA.design_for(def, k)
+	e["_ba"] = dz; e.sh = dz.hull_sh
+	_dbg_spawn(e)
+	_live.append(e)
 	G.ens.append(e)
 
 ## bossT(e): função (x,y) → [x,y] no mundo (coordenadas unitárias da nave, girada e escalada).
@@ -466,7 +474,10 @@ static func drawBossDeco(e = null) -> void:
 ## Desenho completo de uma nave-mãe 2D (parte do draw() do original, linhas 1861–1863):
 ## casco, deco/rachaduras, escudo orbital e raios (carregando/disparando).
 static func drawBoss(e) -> void:
-	Neon.neon_sh("#ffffff" if e.get("flash", 0) > 0 else e.col, 4, e.sh, e.x, e.y, e.r, e.get("rot", 0.0), float(e.get("vis", 1)))
+	if e.get("_ba") != null and not e.get("lt") and not _dbg.has("antigo"):
+		_drawNew(e); return
+	var t0 := Time.get_ticks_usec() if _prof else 0
+	Neon.neon_sh("#ffffff" if e.get("flash", 0) > 0 else e.col, 4, e.get("_osh", e.sh), e.x, e.y, e.r, e.get("rot", 0.0), float(e.get("vis", 1)))
 	drawBossDeco(e)
 	if e.get("orbN"):
 		Neon.neon(e.col, 3, func():
@@ -482,6 +493,10 @@ static func drawBoss(e) -> void:
 				Neon.neon(Neon.C.beam, 1.5, func(): Cx.move_to(b.x, e.y + 40); Cx.line_to(b.x, G.H), 0.3 + 0.5 * absf(sin(G.time * 30)))
 			else:
 				Neon.neon(Neon.C.beam, 13 + sin(G.time * 60) * 3, func(): Cx.move_to(b.x, e.y + 40); Cx.line_to(b.x, G.H + 20))
+	if _prof:
+		_pt += Time.get_ticks_usec() - t0; _pn += 1
+		if _pn % 60 == 0:
+			print("CHEFEPROF ANTIGO q=%d %.3f ms/quadro" % [Q.level(), _pt / 60000.0]); _pt = 0
 
 static func bossPat(e = null, name = null) -> void:
 	var h: float = e.h
@@ -528,7 +543,8 @@ static func bossPat(e = null, name = null) -> void:
 		"orbes":
 			for i in 3 + tier:
 				var a := PI / 2 + (i - (2 + tier) / 2.0) * 0.5
-				G.ebul.append({"x": e.x, "y": e.y + 50, "vx": cos(a) * 160, "vy": sin(a) * 160, "homing": true, "life": 5.0})
+				# 20/12/2026 (pedido do Estevão): sem teleguiado — tiro reto, mesmo leque e mesma velocidade (160)
+				Foes.eshoot(e.x, e.y + 50, a, 160.0 / Foes._D())
 			_tone(300, 90, 0.4, "sine", 0.08)
 		"raio":
 			var n: int = 1 + tier + (1 if e.fury else 0)
@@ -631,3 +647,98 @@ static func updateBoss(e = null, dt = null, alive = null) -> void:
 				Core.hurtWhere(func(p): return absf(p.x - b.x) < 22 + p.r * 0.45 and p.y > e.y)
 			if b.t <= 0: b.dead = 1
 	e.beams = e.beams.filter(func(b): return not b.get("dead"))
+
+
+# =====================================================================================
+#   arte nova (20/12/2026): ganchos de desenho e ferramentas de teste
+# =====================================================================================
+static var _live := []   # naves-mãe vivas (para perceber a morte e começar a desmontagem)
+
+## camada de trás (chamada no fim do Bg.draw_zone): miolo escuro, placas tingidas, naves desmontando, destroços
+static func drawBack() -> void:
+	var t0 := Time.get_ticks_usec() if _prof else 0
+	var alive := []
+	var k := _live.size() - 1
+	while k >= 0:
+		var e: Dictionary = _live[k]
+		if e.get("dead"):
+			BA.on_death(e); _live.remove_at(k)
+		elif not G.ens.any(func(x): return is_same(x, e)):
+			_live.remove_at(k)
+		elif not e.get("lt"):
+			if _dbg.size() > 1: _dbg_fix(e)
+			alive.append(e)
+		k -= 1
+	if _dbg.has("antigo"):
+		for e in alive:
+			var sh = e.sh; e.sh = e._osh
+			if Look.on(): Look.enemy_under(e)
+			e.sh = sh
+		alive = []
+	BA.draw_layer_back(alive)
+	if _prof: _pt += Time.get_ticks_usec() - t0; _pb += Time.get_ticks_usec() - t0
+
+static func _drawNew(e: Dictionary) -> void:
+	var t0 := Time.get_ticks_usec() if _prof else 0
+	BA.draw_front(e)
+	var t1 := Time.get_ticks_usec() if _prof else 0
+	if _prof: _pa += t1 - t0
+	if e.get("orbN"): _shields(e)
+	if e.get("beams"):
+		for b in e.beams:
+			if b.ph == "charge":
+				Neon.neon(Neon.C.beam, 1.5, func(): Cx.move_to(b.x, e.y + 40); Cx.line_to(b.x, G.H), 0.3 + 0.5 * absf(sin(G.time * 30)))
+			else:
+				Neon.neon(Neon.C.beam, 13 + sin(G.time * 60) * 3, func(): Cx.move_to(b.x, e.y + 40); Cx.line_to(b.x, G.H + 20))
+	BA.draw_debris()
+	if _prof:
+		_pt += Time.get_ticks_usec() - t0
+		_pn += 1
+		if _pn % 60 == 0:
+			print("CHEFEPROF q=%d desenho da nave-mãe %.3f ms/quadro (média de 60) front=%.3f back=%.3f" % [Q.level(), _pt / 60000.0, _pa / 60000.0, _pb / 60000.0])
+			_pa = 0; _pb = 0
+			_pt = 0
+
+## escudos orbitais (orbN): placas curvas com emissor no meio, girando (mesmo ângulo/largura do bloqueio)
+static var _SHD := {}
+static func _shields(e: Dictionary) -> void:
+	var n: int = int(e.orbN)
+	var w := minf(0.35, 2.2 / n)
+	var key := int(w * 1000)
+	if not _SHD.has(key):
+		var c := []
+		for i in 9: c.append([cos(-w + 2 * w * i / 8.0), sin(-w + 2 * w * i / 8.0)])
+		for i in 9: c.append([cos(w - 2 * w * i / 8.0) * 0.9, sin(w - 2 * w * i / 8.0) * 0.9])
+		_SHD[key] = [[c, [[0.88, -0.05], [0.95, 0.0], [0.88, 0.05], [0.81, 0.0]]], [[[1.0, 0.0], [1.08, 0.0]]]]
+	var sd: Array = _SHD[key]
+	var c2 = e.get("col2", "#ffffff")
+	for i in n:
+		var a: float = e.t * e.orbS + i * PI2 / n
+		Neon.neon_sh(e.col, 2.2, sd[0], e.x, e.y, e.orbR * 1.03, a)
+		Neon.neon_sh(c2, 1.4, sd[1], e.x, e.y, e.orbR, a, 0.7)
+
+## testes: --chefe_hp=F (vida inicial em fração), --chefe_fixo (parada no centro), --chefe_morte=S (morre aos S s),
+## --chefeprof (mede o custo do desenho)
+static var _prof := "--chefeprof" in OS.get_cmdline_user_args()
+static var _pt := 0
+static var _pa := 0
+static var _pb := 0
+static var _pn := 0
+static var _dbg := {}
+static func _dbg_spawn(e: Dictionary) -> void:
+	if _dbg.is_empty():
+		_dbg["ok"] = 1
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--chefe_hp="): _dbg["hp"] = float(a.substr(11))
+			elif a == "--chefe_fixo": _dbg["fixo"] = 1
+			elif a == "--chefe_antigo": _dbg["antigo"] = 1   # compara com a arte antiga (só teste)
+			elif a.begins_with("--chefe_morte="): _dbg["morte"] = float(a.substr(14))
+	if _dbg.has("hp"): e.hp = maxf(1.0, round(e.maxhp * _dbg.hp))
+
+static func _dbg_fix(e: Dictionary) -> void:
+	if e.y >= e.ty - 1 or e.t > 4.5: e["_dbgin"] = 1
+	if _dbg.has("fixo") and e.get("_dbgin") and not e.get("dive"):
+		e.x = G.W / 2.0; e.y = e.ty; e.rot = 0.0
+	if _dbg.has("morte") and e.t >= _dbg.morte and not e.get("dead"):
+		Core.kill(e)
+

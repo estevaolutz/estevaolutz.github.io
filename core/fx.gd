@@ -10,7 +10,9 @@ class_name Fx
 ##     só então estilhaça com onda de choque gigante; micro-pausa + câmera lenta curta (Engine.time_scale,
 ##     controlada em tempo REAL para nunca ficar presa);
 ##   - jogador atingido: bordas vermelhas, tremor, vibração. Bomba: onda de choque enorme. Bônus: implosão.
-## Qualidade (Q.level()): 0 = leve (poucas partículas, sem brilho extra, sem câmera lenta), 1 = médio, 2 = alto.
+## Qualidade (Q.level()), 20/12/2026 — mesma cor e mesmo brilho, muda a quantidade:
+##   0 = leve (partículas ×0,6 com brasas/poeira e halo suave, sem corpo texturizado nas ondas de choque —
+##       é o que enche a tela —, sem câmera lenta); 1 = médio (×1,2); 2 = alto (×1,8, poeira um pouco menor).
 ## Com a tela cheia de inimigos/tiros a quantidade de partículas cai sozinha (não poluir a tela).
 
 static var vibrar := true          # ajuste do jogador (o menu pode expor)
@@ -21,7 +23,7 @@ static var off := "--semfx" in OS.get_cmdline_user_args()   # teste: desliga tod
 ## shaders/fx_parts.gdshader. A CPU escreve cada partícula UMA vez, quando nasce (anel circular de
 ## instâncias); movimento, rastro, cor e vida são calculados no shader a partir do relógio _clk.
 const _GMAX := 8192
-const _GCAP := [384, 2560, 8192]      # instâncias por nível de qualidade
+const _GCAP := [1024, 2560, 6144]     # instâncias por nível de qualidade
 const _GSTRIDE := 16
 static var _gmm := RID()
 static var _gci := RID()
@@ -87,7 +89,7 @@ static func on_hit(e) -> void:
 		var a := base + (randf() - 0.5) * 1.8
 		var s := 160.0 + randf() * 260.0
 		_spark(x, y, cos(a) * s, sin(a) * s, 3.2 + randf() * 2.0, 4.0, 0.035, col.lerp(WHITE, 0.5 * randf()))
-	if Q.level() > 0: _blob(x, y, minf(46.0, r * 0.9), 0.0, 9.0, col.lerp(WHITE, 0.6), 0.55)
+	_blob(x, y, minf(46.0, r * 0.9), 0.0, 9.0, col.lerp(WHITE, 0.6), 0.55)
 
 ## inimigo destruído (inclui naves-mãe: e.type == "boss")
 static func on_kill(e) -> void:
@@ -108,7 +110,7 @@ static func on_kill(e) -> void:
 		_vibrate(40)
 		G.shake = maxf(G.shake, 0.22)
 		_post_shock(x, y, 0.45 * s)
-		if Q.level() > 0: _debris_from(e.get("sh"), x, y, r, float(e.get("rot", 0.0)), col, 0.35)
+		_debris_from(e.get("sh"), x, y, r, float(e.get("rot", 0.0)), col, 0.35)
 
 ## jogador atingido (inclui quando o escudo segura)
 static func on_player_hit(p) -> void:
@@ -153,14 +155,14 @@ static func on_bomb(x: float, y: float) -> void:
 	_blob(x, y, 160.0, 380.0, 3.0, Color(0.8, 0.95, 1.0), 0.8)
 	_ring(x, y, 30.0, 3600.0, WHITE, 0.6, 1.7, 6.0, 1.0)
 	_ring(x, y, 20.0, 2600.0, cy, 0.6, 1.8, 5.0, 1.0)
-	if Q.level() > 0: _ring(x, y, 10.0, 1700.0, Color(1, 0.24, 0.95), 0.6, 2.0, 4.0, 1.0, false)
+	_ring(x, y, 10.0, 1700.0, Color(1, 0.24, 0.95), 0.6, 2.0, 4.0, 1.0, false)
 	for i in _count(70):
 		var a := randf() * TAU; var sp := 500.0 + randf() * 1100.0
 		_spark(x, y, cos(a) * sp, sin(a) * sp, 1.1 + randf() * 0.7, 1.6, 0.03, cy.lerp(WHITE, randf() * 0.7))
-	if Q.level() > 0:
-		for i in _count(120):
-			var a := randf() * TAU; var sp := 200.0 + randf() * 900.0
-			ember(x, y, cos(a) * sp, sin(a) * sp, 0.5 + randf() * 0.6, 2.5, 0.8 + randf() * 1.2, cy.lerp(WHITE, randf() * 0.5))
+	# poeira da bomba (em todos os níveis; a quantidade já cai com _count)
+	for i in _count(120):
+		var a := randf() * TAU; var sp := 200.0 + randf() * 900.0
+		ember(x, y, cos(a) * sp, sin(a) * sp, 0.5 + randf() * 0.6, 2.5, 0.8 + randf() * 1.2, cy.lerp(WHITE, randf() * 0.5))
 
 static func on_pickup(k, x: float, y: float) -> void:
 	if off: return
@@ -290,7 +292,7 @@ static func _draw_front() -> void:
 			ci.draw_texture_rect(_tex_ring, Rect2(r.x - rr, r.y - rr, rr * 2.0, rr * 2.0), false, Color(c.r, c.g, c.b, a * a * 0.4 * minf(1.0, 320.0 / maxf(rr, 1.0))))
 		var seg := clampi(int(rr * 0.25), 16, 72) if lvl > 0 else clampi(int(rr * 0.12), 12, 40)
 		var w: float = r.w * (0.4 + 0.6 * a)
-		if lvl > 0: ci.draw_arc(Vector2(r.x, r.y), rr, 0.0, TAU, seg, Color(c.r, c.g, c.b, a * 0.16), w * 3.5, false)
+		ci.draw_arc(Vector2(r.x, r.y), rr, 0.0, TAU, seg, Color(c.r, c.g, c.b, a * 0.16), w * 3.5, false)
 		ci.draw_arc(Vector2(r.x, r.y), rr, 0.0, TAU, seg, Color(minf(1.6, c.r * 1.3 + 0.25), minf(1.6, c.g * 1.3 + 0.25), minf(1.6, c.b * 1.3 + 0.25), a), w, false)
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 	# bordas vermelhas (sem tremor)
@@ -410,11 +412,10 @@ static func _boss_final(d) -> void:
 		_spark(x + cos(a) * r * 0.3, y + sin(a) * r * 0.3, cos(a) * sp, sin(a) * sp, 0.6 + randf() * 0.7, 1.4, 0.03,
 			[col, c2, WHITE][i % 3])
 	# poeira luminosa: nuvem grande e lenta
-	if lvl > 0:
-		for i in _count(160):
-			var a := randf() * TAU; var sp := 30.0 + randf() * randf() * 520.0
-			ember(x + cos(a) * r * 0.4 * randf(), y + sin(a) * r * 0.3 * randf(), cos(a) * sp, sin(a) * sp, 0.35 + randf() * 0.5, 1.6,
-				0.8 + randf() * 1.6, [col, c2, WHITE][i % 3].lerp(WHITE, randf() * 0.3))
+	for i in _count(160):
+		var a := randf() * TAU; var sp := 30.0 + randf() * randf() * 520.0
+		ember(x + cos(a) * r * 0.4 * randf(), y + sin(a) * r * 0.3 * randf(), cos(a) * sp, sin(a) * sp, 0.35 + randf() * 0.5, 1.6,
+			0.8 + randf() * 1.6, [col, c2, WHITE][i % 3].lerp(WHITE, randf() * 0.3))
 	# brasas lentas
 	for i in _count(30):
 		var a := randf() * TAU; var sp := 40.0 + randf() * 160.0
@@ -429,22 +430,21 @@ static func _explosion(x: float, y: float, s: float, col: Color, vx: float, vy: 
 	var lvl := Q.level()
 	_blob(x, y, 30.0 * s + 16.0, 160.0 * s, 5.0, col.lerp(WHITE, 0.65), 1.0)
 	_ring(x, y, 10.0 * s, 520.0 * s + 160.0, col.lerp(WHITE, 0.25), 1.2, 3.6, 1.5 + s, 1.0, s > 1.3)
-	if s > 1.3 and lvl > 0: _ring(x, y, 4.0 * s, 300.0 * s, WHITE, 1.5, 4.0, 1.5 + s * 0.5)
+	if s > 1.3: _ring(x, y, 4.0 * s, 300.0 * s, WHITE, 1.5, 4.0, 1.5 + s * 0.5)
 	var n := _count(int(7.0 + 7.0 * s))
 	for i in n:
 		var a := randf() * TAU
 		var sp := (140.0 + randf() * 380.0) * (0.8 + s * 0.25)
 		var c := col if i % 3 else col.lerp(WHITE, 0.6)
 		_spark(x, y, vx + cos(a) * sp, vy + sin(a) * sp, 1.5 + randf() * 1.6, 2.0 + randf() * 0.8, 0.03, c)
-	# brasas lentas e poeira luminosa (só com qualidade ≥ 1)
-	if lvl > 0:
-		for i in _count(int(2.0 + 2.0 * s)):
-			var a := randf() * TAU; var sp := 30.0 + randf() * 90.0
-			_spark(x, y, vx + cos(a) * sp, vy + sin(a) * sp, 1.0 + randf() * 0.6, 0.0, 0.01, col.lerp(WHITE, 0.3))
-		for i in _count(int(5.0 + 6.0 * s)):
-			var a := randf() * TAU; var sp := 20.0 + randf() * 150.0 * s
-			ember(x + cos(a) * 6.0 * s, y + sin(a) * 6.0 * s, vx * 0.5 + cos(a) * sp, vy * 0.5 + sin(a) * sp, 0.7 + randf() * 0.9, 2.2,
-				0.8 + randf() * 1.1, col.lerp(WHITE, randf() * 0.4))
+	# brasas lentas e poeira luminosa (todos os níveis; quantidade por _count)
+	for i in _count(int(2.0 + 2.0 * s)):
+		var a := randf() * TAU; var sp := 30.0 + randf() * 90.0
+		_spark(x, y, vx + cos(a) * sp, vy + sin(a) * sp, 1.0 + randf() * 0.6, 0.0, 0.01, col.lerp(WHITE, 0.3))
+	for i in _count(int(5.0 + 6.0 * s)):
+		var a := randf() * TAU; var sp := 20.0 + randf() * 150.0 * s
+		ember(x + cos(a) * 6.0 * s, y + sin(a) * 6.0 * s, vx * 0.5 + cos(a) * sp, vy * 0.5 + sin(a) * sp, 0.7 + randf() * 0.9, 2.2,
+			0.8 + randf() * 1.1, col.lerp(WHITE, randf() * 0.4))
 
 ## destroços longos a partir do contorno (sh, como Neon.shatter); frac = fração dos segmentos usados
 static func _debris_from(sh, x: float, y: float, r: float, rot: float, col: Color, frac: float) -> void:
@@ -474,8 +474,9 @@ static func _spark(x: float, y: float, vx: float, vy: float, dec: float, streak:
 	_emit(0.0, x, y, vx, vy, maxf(0.2, dec), k, streak * 0.01, 1.0 if Q.level() > 0 else 1.3, randf(), col)
 
 ## brasa / poeira: ponto suave que deriva devagar e cintila
+const EMBER_SZ := [0.9, 0.9, 0.78]   # poeira um pouco menor no nível 2 (é onde há mais dela)
 static func ember(x: float, y: float, vx: float, vy: float, dec: float, drag_k: float, size: float, col: Color) -> void:
-	_emit(1.0, x, y, vx, vy, dec, drag_k, 0.0, size, randf(), col)
+	_emit(1.0, x, y, vx, vy, dec, drag_k, 0.0, size * EMBER_SZ[Q.level()], randf(), col)
 
 ## segmento girando (destroço / estilhaço do Neon.shatter): a = ângulo inicial, va = giro (rad/s), l = comprimento
 static func seg(x: float, y: float, vx: float, vy: float, a: float, va: float, l: float, dec: float, drag_k: float, col: Color, hw := 1.25) -> void:
@@ -545,8 +546,8 @@ static func _gp_frame(lvl: int) -> void:
 		if _gi >= _gcap: _gi = 0
 		rs.multimesh_set_visible_instances(_gmm, _gcap)
 		var comp := RenderingServer.get_current_rendering_method() == "gl_compatibility"
-		_gmat.set_shader_parameter("hot", (1.15 if comp else 2.2) if lvl > 0 else (1.0 if comp else 1.6))
-		_gmat.set_shader_parameter("glow", 1.0 if lvl > 0 else 0.0)
+		_gmat.set_shader_parameter("hot", (1.1 if comp else [1.8, 1.9, 2.0][lvl]))
+		_gmat.set_shader_parameter("glow", [0.75, 1.0, 0.9][lvl])
 	if _gall:
 		rs.multimesh_set_buffer(_gmm, _gbuf)
 	else:
@@ -576,12 +577,12 @@ static func _ring(x: float, y: float, r: float, vr: float, col: Color, dmp: floa
 
 static func _blob(x: float, y: float, r: float, gr: float, dec: float, col: Color, a: float) -> void:
 	if _blobs.size() >= 24: _blobs.pop_front()
-	if Q.level() == 0: r *= 0.7
+	if Q.level() == 0: r *= 0.85
 	_blobs.append({"x": x, "y": y, "r": r, "gr": gr, "life": 1.0, "dec": dec, "col": col, "a": a})
 
 ## quantas partículas soltar: qualidade × lotação da tela (tela cheia de tiros → menos efeito)
 static func _count(n: int) -> int:
-	var q: float = [0.45, 1.3, 2.6][Q.level()]
+	var q: float = [0.6, 1.2, 1.8][Q.level()]
 	var load := float(G.ens.size()) + float(G.ebul.size()) * 0.5
 	var b := clampf(1.0 - (load - 25.0) / 110.0, 0.35, 1.0)
 	return maxi(1, int(round(n * q * b)))

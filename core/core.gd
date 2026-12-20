@@ -800,19 +800,7 @@ static func _draw_world(dtStars: float) -> void:
 	for e in G.ens:
 		if e.type != "boss": Foes.drawEnemy(e); continue
 		Foes.drawZExtras(e)
-		var vis = e.get("vis"); if vis == null: vis = 1.0
-		Neon.neon_sh("#ffffff" if e.flash > 0 else e.col, 4, e.sh, e.x, e.y, e.r, e.get("rot", 0.0), vis)
-		Boss.drawBossDeco(e)
-		if e.get("orbN"):
-			Neon.neon(e.col, 3, func():
-				var R: float = e.orbR; var w := minf(0.35, 2.2 / e.orbN)
-				for i in int(e.orbN):
-					var a: float = e.t * e.orbS + i * TAU / e.orbN
-					Cx.move_to(e.x + cos(a - w) * R, e.y + sin(a - w) * R); Cx.arc(e.x, e.y, R, a - w, a + w))
-		if e.get("beams"):
-			for b in e.beams:
-				if b.ph == "charge": Neon.neon(C.beam, 1.5, func(): Cx.move_to(b.x, e.y + 40); Cx.line_to(b.x, G.H), 0.3 + 0.5 * absf(sin(G.time * 30)))
-				else: Neon.neon(C.beam, 13 + sin(G.time * 60) * 3, func(): Cx.move_to(b.x, e.y + 40); Cx.line_to(b.x, G.H + 20))
+		Boss.drawBoss(e)   # casco, detalhes, escudos orbitais e raios da nave-mãe (game/bosses.gd + game/boss_art.gd)
 	S3.drawPortal2d()
 	# jogador
 	for g in G.ghosts: Neon.neon_sh(_jsor(g, "col", C.player), 2, Lat.plShape(), g.x, g.y, 30, g.rot, g.life * 1.6)
@@ -850,8 +838,7 @@ static func _draw_world(dtStars: float) -> void:
 	for p in G.parts:
 		var c: float = cos(p.a) * p.len / 2; var s: float = sin(p.a) * p.len / 2
 		Cx.begin_path(); Cx.move_to(p.x - c, p.y - s); Cx.line_to(p.x + c, p.y + s)
-		if not G.LEVE:
-			Cx.alpha = maxf(0, p.life) * 0.25 * minf(1, glow); Cx.stroke(p.col, 9 * line)
+		Cx.alpha = maxf(0, p.life) * 0.25 * minf(1, glow); Cx.stroke(p.col, 9 * line)   # brilho também no leve (é só um traço)
 		Cx.alpha = maxf(0, p.life); Cx.stroke(p.col, 2.5 * line)
 	Cx.alpha = 1; Cx.begin_path()
 	for r in G.rings: Neon.neon(r.col, 2, func(): Cx.arc(r.x, r.y, r.r, 0, TAU), maxf(0, minf(1, r.life)))

@@ -214,7 +214,7 @@ static func updateZ(e = null, dt = null, alive = null):
 			e.fire -= dt
 			if e.fire <= 0 and alive:
 				e.fire = 2.6 / _D()
-				G.ebul.append({"x": e.x, "y": e.y + e.r, "vx": 0.0, "vy": 170.0, "homing": true, "life": 4.5})
+				G.ebul.append({"x": e.x, "y": e.y + e.r, "vx": 0.0, "vy": 170.0})  # 20/12/2026: sem teleguiado (Nebulosa difícil demais)
 				_tone(300, 120, 0.3, "sine", 0.05)
 			return true
 		"espelho":

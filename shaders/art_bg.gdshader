@@ -38,14 +38,17 @@ float noise(vec2 p) {
 }
 float fbm(vec2 p) {
 	if (octaves <= 0) return 0.5;
-	float s = 0.0, a = 0.5;
+	float s = 0.0, a = 0.5, t = 0.0;
 	for (int i = 0; i < 6; i++) {
 		if (i >= octaves) break;
 		s += a * noise(p);
+		t += a;
 		p = p * 2.03 + vec2(1.7, 9.2);
 		a *= 0.5;
 	}
-	return s;
+	// normalizado para a faixa do fbm de 5 oitavas (0..0,97): com menos oitavas (níveis mais leves)
+	// as nuvens têm a mesma densidade e o mesmo brilho, só menos detalhe fino
+	return (s - 0.5 * t) * (0.97 / t) + 0.485;
 }
 
 // máscara do corredor: 0,3 no centro/baixo, 1 nas bordas e no alto

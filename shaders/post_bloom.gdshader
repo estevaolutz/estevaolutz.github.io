@@ -8,6 +8,7 @@ uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
 uniform float thr = 0.55;       // corte de brilho (luminância máxima do canal)
 uniform float amt = 0.9;        // intensidade
 uniform float wide = 1.0;       // 0..1: liga os níveis mais largos (qualidade)
+uniform float lite = 0.0;       // 1 = nível leve: um nível de mipmap só (4 amostras por pixel)
 uniform vec2 px = vec2(0.000625, 0.00111);
 
 vec3 bright(vec3 c) {
@@ -28,7 +29,12 @@ vec3 tap(vec2 uv, float lod, float r) {
 
 void fragment() {
 	vec2 uv = SCREEN_UV;
-	vec3 b = tap(uv, 1.0, 0.7) * 0.55 + tap(uv, 2.5, 0.7) * 0.6;
-	if (wide > 0.0) b += (tap(uv, 4.0, 0.8) * 0.55 + textureLod(screen_tex, uv, 5.5).rgb * 0.0) * wide;
+	vec3 b;
+	if (lite > 0.5) {
+		b = tap(uv, 2.0, 0.8) * 1.05;
+	} else {
+		b = tap(uv, 1.0, 0.7) * 0.55 + tap(uv, 2.5, 0.7) * 0.6;
+		if (wide > 0.0) b += tap(uv, 4.0, 0.8) * 0.55 * wide;
+	}
 	COLOR = vec4(b * amt, 1.0);
 }

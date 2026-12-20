@@ -18,8 +18,11 @@ class_name Post
 ##   Post.bloom_on() -> bool           true quando o bloom de tela está ligado (nível ≥ 1). Quem desenha halo à mão
 ##                                     (Neon) pode reduzi-lo quando isto for true.
 ##   Post.refresh()                    reaplica o nível de qualidade (Q.apply() já chama).
-## Qualidade (Q.level()): 0 = sem bloom, sem vinheta, sem distorção (só o flash, que é momentâneo e barato);
-##                        1 = bloom de 3 níveis, vinheta, até 2 ondas, aberração; 2 = tudo.
+## Qualidade (Q.level()) — 20/12/2026: a diferença entre os níveis é CUSTO, não cor:
+##   0 = bloom barato (glow só nos níveis de ¼ e ⅛ da tela; no compatibilidade 1 nível de mipmap com 4 amostras),
+##       sem vinheta, sem distorção, sem cintilação (o flash fica: é momentâneo);
+##   1 = bloom de 3 níveis, vinheta, até 2 ondas, aberração;
+##   2 = tudo (brilho um pouco mais contido que antes: intensidade 1,3, núcleo 2,0).
 ## Testes: --posteste (dispara os efeitos periodicamente), --crt, --bloom=limiar,intensidade,força,escala_hdr
 
 const MAXW := 4
@@ -200,14 +203,14 @@ static func update(dt: float) -> void:
 static func _apply_level() -> void:
 	_lvl = Q.level()
 	if _env == null: return
-	var on := _lvl > 0 and _glow_ok
+	var on := _glow_ok          # o leve também tem bloom (barato: só os níveis pequenos)
 	_env.glow_enabled = on
 	_apply_shaders()
 	if _lvl == 0: _waves.clear(); _ab = 0.0
 	if not on: return
 	# limiar alto: só o que passa de ~0,8 acende (núcleos brancos HDR dos traços neon, faíscas, clarões);
 	# o preto e as cores escuras do cenário não lavam
-	var thr := 0.8; var inten := 1.5 if _lvl >= 2 else 1.3; var stren := 1.0; var hscale := 1.0
+	var thr := 0.8; var inten: float = [1.15, 1.2, 1.3][_lvl]; var stren := 1.0; var hscale := 1.0
 	if _bloom_ovr.size() >= 1: thr = _bloom_ovr[0]
 	if _bloom_ovr.size() >= 2: inten = _bloom_ovr[1]
 	if _bloom_ovr.size() >= 3: stren = _bloom_ovr[2]
@@ -219,8 +222,11 @@ static func _apply_level() -> void:
 	_env.glow_bloom = 0.0
 	_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 	if _lvl >= 2:
-		_env.set_glow_level(0, 1.0); _env.set_glow_level(1, 1.0); _env.set_glow_level(2, 0.8)
+		_env.set_glow_level(0, 0.9); _env.set_glow_level(1, 1.0); _env.set_glow_level(2, 0.8)
 		_env.set_glow_level(3, 0.4); _env.set_glow_level(4, 0.0); _env.set_glow_level(5, 0.0); _env.set_glow_level(6, 0.0)
+	elif _lvl == 0:   # leve: só ¼ e ⅛ da tela (poucos pixels) — brilho largo e suave, quase de graça
+		_env.set_glow_level(0, 0.0); _env.set_glow_level(1, 0.0); _env.set_glow_level(2, 1.6)
+		_env.set_glow_level(3, 0.7); _env.set_glow_level(4, 0.0); _env.set_glow_level(5, 0.0); _env.set_glow_level(6, 0.0)
 	else:   # médio: sem o nível de meia resolução (o mais caro) — brilho um pouco mais largo e suave
 		_env.set_glow_level(0, 0.0); _env.set_glow_level(1, 1.3); _env.set_glow_level(2, 0.9)
 		_env.set_glow_level(3, 0.4); _env.set_glow_level(4, 0.0); _env.set_glow_level(5, 0.0); _env.set_glow_level(6, 0.0)
@@ -229,13 +235,14 @@ static func _apply_level() -> void:
 ## bloom por shader (só sem glow 2D) e parâmetros do material neon do Stage, por nível e renderizador
 static func _apply_shaders() -> void:
 	if _bloom != null:
-		_bloom.visible = _lvl > 0 and not _glow_ok
+		_bloom.visible = not _glow_ok          # sem glow 2D (compatibilidade): bloom por shader em todos os níveis
 		_bmat.set_shader_parameter("wide", 1.0 if _lvl >= 2 else 0.0)
-		_bmat.set_shader_parameter("amt", 0.95 if _lvl >= 2 else 0.8)
+		_bmat.set_shader_parameter("lite", 1.0 if _lvl == 0 else 0.0)   # leve: 1 nível de mipmap, 4 amostras
+		_bmat.set_shader_parameter("amt", [1.0, 0.8, 0.85][_lvl])
 	if _smat != null:
 		# HDR: no mobile o núcleo passa de 1 e acende o glow; sem HDR 2D tudo satura em 1
-		_smat.set_shader_parameter("hot_core", 2.2 if _glow_ok else 1.0)
-		_smat.set_shader_parameter("hot_line", 1.3 if _glow_ok else 1.0)
+		_smat.set_shader_parameter("hot_core", ([1.9, 1.9, 2.0][_lvl]) if _glow_ok else 1.0)
+		_smat.set_shader_parameter("hot_line", ([1.25, 1.25, 1.2][_lvl]) if _glow_ok else 1.0)
 		_smat.set_shader_parameter("flick", 0.0 if _lvl == 0 else 0.035)
 		_smat.set_shader_parameter("halo_amt", 1.0)
 

@@ -8,7 +8,10 @@ class_name Bg
 ##   Foes.drawZoneBg(dt)  -> Bg.draw_zone(dt)        (inclui Foes.updateCanyon, como antes)
 ##   Lat.drawLatFar()     -> Bg.draw_lat_far()
 ##
-## Qualidade (Q.level()): 0 = exatamente o cenário antigo (barato), 1 = médio, 2 = completo.
+## Qualidade (Q.level()), 20/12/2026: as mesmas cores e a mesma arte em todos os níveis; muda o custo —
+##   0 = fundo por shader em 72 linhas com 2 oitavas de ruído, menos rochas/satélites, sem cintilação nem cruzes;
+##   1 = 104 linhas, 3 oitavas; 2 = 144 linhas, 4 oitavas + distorção (um pouco mais leve que antes: 160/5).
+## A travessia lateral usa a paisagem nova também no 0 (o cenário antigo ficou só em _legacy_lat, sem uso).
 ## Estilo: só linhas e brilho, fundo escuro e de alfa baixo — tiros e inimigos sempre mandam.
 
 const NEB_SHADER := "res://shaders/art_bg.gdshader"
@@ -140,12 +143,12 @@ static func backdrop() -> bool:
 	# resolução da SubViewport por nível
 	if _vlv != lv or absf(_vw - G.W) > 1.0:
 		_vlv = lv; _vw = G.W
-		var hh: int = [64, 110, 160][lv]
+		var hh: int = [72, 104, 144][lv]
 		var ww := maxi(16, int(round(hh * G.W / G.H)))
 		_vp.size = Vector2i(ww, hh)
 		_cr.size = Vector2(ww, hh)
 		_spr.scale = Vector2(G.W / ww, G.H / hh)
-		_mat.set_shader_parameter("octaves", [0, 3, 5][lv])
+		_mat.set_shader_parameter("octaves", [2, 3, 4][lv])
 		_mat.set_shader_parameter("warp", 1.0 if lv >= 2 else 0.0)
 		_mat.set_shader_parameter("aspect", G.W / G.H)
 	var m := _mat
@@ -156,6 +159,8 @@ static func backdrop() -> bool:
 	# em pé (tela estreita) o corredor é a tela toda: fundo um pouco mais contido
 	var gn := 1.0 if G.W >= 700 else 0.8
 	if z == 3 and not G.cany: gn *= 0.75
+	# 0: 2 oitavas viram manchas largas que parecem mais claras; 2: completo um pouco mais contido
+	gn *= [0.92, 1.0, 0.93][lv]
 	m.set_shader_parameter("gain", gn)
 	# planeta da Órbita (o disco sombreado sai no shader, alinhado com a malha de arame)
 	if _st.has(0):
@@ -267,10 +272,8 @@ static func draw_zone(dt: float) -> void:
 		_draw_z(_pz, dt, 1.0 - _f)
 	_draw_z(t, dt, _f)
 	_tf0()
-	# naves-mãe: camadas de trás (miolo escuro, anéis, halo) — o Core desenha o casco logo depois
-	if Look.on():
-		for e in G.ens:
-			if e.get("type") == "boss" and not e.get("dead"): Look.enemy_under(e)
+	# naves-mãe: camada de trás (miolo escuro, placas tingidas, desmontagem e destroços) — o Core desenha o casco depois
+	Boss.drawBack()
 
 static var _st := {}   # estado por zona
 
@@ -868,9 +871,6 @@ static func draw_lat_far() -> void:
 	var L = G.LT
 	var Z = Lat.LZON[L.zt]
 	lv = Q.level()
-	if lv == 0:
-		_legacy_lat(L, Z)
-		return
 	if _latT < 0.0 or G.time - _latT > 0.5: _latF = 0.0
 	var dt := clampf(G.time - _latT, 0.0, 0.1) if _latT >= 0.0 else 0.0
 	_latT = G.time

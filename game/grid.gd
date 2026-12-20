@@ -19,7 +19,8 @@ extends RefCounted
 ##   Grid.frame()                     chamado pelo Core.draw todo quadro (cria o nó, atualiza, liga/desliga)
 ##   Grid.clear()                     apaga todas as deformações
 ## Os jogadores, os inimigos grandes e os tiros do jogador já deformam a grade sozinhos (lidos de G.PL/G.ens/G.bul).
-## Qualidade: Q.level() 0 = desligada; 1 = média (malha mais aberta, 16 eventos, 10 corpos); 2 = completa.
+## Qualidade (20/12/2026): 0 = leve (malha bem aberta, 44, sem subdivisão, 6 pulsos, 4 corpos, rastro a cada 0,2 s);
+## 1 = média (36, 14 pulsos, 10 corpos); 2 = completa (30, um pouco mais aberta que antes, 26 pulsos, 24 corpos).
 ## Desligada também no menu (o menu tem a grade em perspectiva do Trans), no portal e no setor 3D.
 ## Teste: --semgrade desliga (A/B de custo).
 
@@ -100,7 +101,7 @@ static func clear() -> void:
 # ======================= interno =======================
 static func _cap() -> int:
 	var lv := Q.level()
-	if lv <= 0: return 0
+	if lv <= 0: return 6
 	return 14 if lv == 1 else MAXE - WAKE_SLOTS
 
 static func _ensure_arrays() -> void:
@@ -151,8 +152,8 @@ static func _order() -> void:
 		main.move_child(_node, si if _node.get_index() > si else si - 1)
 
 static func _build(lv: int) -> void:
-	_sp = 26.0 if lv >= 2 else 36.0                  # espaçamento (mundo; altura 900)
-	var sub := 2                                     # subdivisões por célula (curvas suaves)
+	_sp = [44.0, 36.0, 30.0][lv]                     # espaçamento (mundo; altura 900)
+	var sub := 2 if lv >= 1 else 1                   # subdivisões por célula (curvas suaves)
 	var W := G.W
 	var cols := int(ceil(W / _sp)) + 1
 	var rows := int(ceil(900.0 / _sp)) + 2
@@ -181,7 +182,7 @@ static func _build(lv: int) -> void:
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	m.custom_aabb = AABB(Vector3(-400, -400, -1), Vector3(W + 800, 1700, 2))
 	_node.mesh = m
-	_mat.set_shader_parameter("half_w", 1.1 if lv >= 2 else 1.3)
+	_mat.set_shader_parameter("half_w", [1.4, 1.3, 1.15][lv])
 	verts = vtx.size()
 
 static var verts := 0
@@ -202,7 +203,7 @@ static func frame() -> void:
 	var t0 := Time.get_ticks_usec()
 	if not _ok_args: _args()
 	var lv := Q.level()
-	var want: bool = lv > 0 and not _off and G.state != "menu" and G.state != "rank" and not G.V3.get("on") \
+	var want: bool = not _off and G.state != "menu" and G.state != "rank" and not G.V3.get("on") \
 		and not G.LT.get("on")
 	if G.portal and float(G.portal.get("t", -1.0)) >= 0.0: want = false   # túnel do setor 3D
 	if _node == null or not is_instance_valid(_node):
@@ -233,7 +234,7 @@ static func frame() -> void:
 	_scroll = fmod(_scroll + SCROLL_V * dt, _sp * 4.0)
 	_wake_t -= dt
 	var auto_wake := _wake_t <= 0.0
-	if auto_wake: _wake_t = 0.07 if lv >= 2 else 0.12
+	if auto_wake: _wake_t = [0.2, 0.12, 0.08][lv]
 	var n := 0
 	for i in MAXE:
 		if _ef[i] == 0.0: continue
@@ -242,7 +243,7 @@ static func frame() -> void:
 		_bufa[n] = Vector4(_ex[i], _ey[i], _ef[i], _er[i])
 		_bufb[n] = Vector4(_eage[i], _ekind[i], _edx[i], _edy[i])
 		n += 1
-	var mcap := MAXM if lv >= 2 else 10
+	var mcap: int = [4, 10, MAXM][lv]
 	var m := 0
 	for a in _att:
 		if m >= mcap: break
@@ -258,12 +259,12 @@ static func frame() -> void:
 				wake(float(p.x), float(p.y) + 26.0, float(p.get("vx", 0.0)), float(p.get("vy", 0.0)))
 		var nb := 0
 		for e in G.ens:
-			if m >= mcap or nb >= 6: break
+			if m >= mcap or nb >= (2 if lv == 0 else 6): break
 			var r := float(e.get("r", 20))
 			if r < 34.0 or e.get("dead"): continue
 			var big: bool = e.get("type") == "boss"
 			_bufm[m] = Vector4(float(e.x), float(e.y), r * (1.7 if big else 1.4), 16.0 if big else 6.0); m += 1; nb += 1
-		var bmax := 12 if lv >= 2 else 4
+		var bmax: int = [0, 4, 12][lv]
 		var nbul := 0
 		var i := G.bul.size() - 1
 		while i >= 0 and m < mcap and nbul < bmax:
@@ -282,6 +283,6 @@ static func frame() -> void:
 	var fade := _vis * _vis
 	mt.set_shader_parameter("col", Vector3(_c.r, _c.g, _c.b) * fade)
 	mt.set_shader_parameter("col2", Vector3(_c2.r, _c2.g, _c2.b) * fade)
-	mt.set_shader_parameter("base_a", 0.085 if lv >= 2 else 0.075)
-	mt.set_shader_parameter("major_a", 0.2 if lv >= 2 else 0.17)
+	mt.set_shader_parameter("base_a", [0.08, 0.078, 0.08][lv])
+	mt.set_shader_parameter("major_a", [0.19, 0.18, 0.19][lv])
 	last_us = Time.get_ticks_usec() - t0

@@ -1,6 +1,7 @@
 class_name Look
 ## Acabamento visual das entidades (nave do jogador, tiros, bônus, inimigos) — estilo vetorial neon,
-## só contornos. Tudo respeita Q.level(): 0 = desenho original; >= 1 = acabamento novo.
+## só contornos. Vale em todos os níveis (20/12/2026: o leve também tem a nave nova, os tiros e a camada de
+## detalhe colorida — é só traço); o que é caro fica atrás de Q.level() dentro de cada função.
 ## Chamado do Core._draw_world (jogador, tiros, bônus) e do Foes.drawEnemy (inimigos).
 ## Custo: poucos Neon.neon por quadro, sempre em lote (todos os tiros numa chamada só).
 
@@ -15,7 +16,7 @@ static var _trail := {}         # idx do jogador -> Array de Vector2 (rastro do 
 static var _lastT := {}       # idx -> G.time do último desenho
 
 static var _off := OS.has_environment("LOOK_OFF")   # só para medir o custo (desliga o acabamento)
-static func on() -> bool: return not _off and Q.level() > 0
+static func on() -> bool: return not _off
 
 # ======================= jogador =======================
 ## Desenha chama + nave (+ rastro, luzes de navegação). Substitui o bloco "if not (P.inv ...)" do Core.

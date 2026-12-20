@@ -253,14 +253,37 @@ static func enemy(e: Dictionary) -> void:
 			if sh is Array:
 				Neon.neon_sh(e.col, 1.2, sh, e.x, e.y, e.r * 0.55, float(e.get("rot", 0.0)) + 0.9, 0.35)
 				Neon.neon_sh("#29f3ff", 1.0, sh, e.x - e.r * 0.12, e.y + e.r * 0.1, e.r * 0.92, float(e.get("rot", 0.0)), 0.18)
-		"diver", "lkami":
-			# rastro: duas linhas finas saindo da cauda, no sentido contrário ao movimento
-			var v := Vector2(float(e.get("vx", 0.0)), float(e.get("vy", 0.0)))
-			var L := v.length()
-			if L > 40.0:
-				var r: float = e.r
-				var d := v / L
-				Neon.neon_sh(e.col, 1.4, WAKE, e.x - d.x * r * 0.7, e.y - d.y * r * 0.7, r, atan2(v.y, v.x) - PI / 2, 0.45 * minf(1.0, L / 300.0))
+		"diver", "lkami", "zig":
+			# 20/12/2026: jato curvo — guarda por onde a cauda passou (como o rastro do jogador),
+			# então o rastro acompanha o movimento lateral em vez de sair reto
+			var r: float = e.r
+			var rot: float = float(e.get("rot", 0.0))
+			var fw := Vector2(-sin(rot), cos(rot))            # para onde o bico aponta (rot 0 = para baixo)
+			if ty == "lkami":
+				var v := Vector2(float(e.get("vx", 0.0)), float(e.get("vy", 0.0)))
+				if v.length() > 1.0: fw = v.normalized()
+			var tail := Vector2(e.x, e.y) - fw * r * 0.75
+			var tr: Array = e.get("_tr", [])
+			var et: float = float(e.get("t", 0.0))
+			if tr.is_empty() or et - float(e.get("_trt", -1.0)) >= 0.035:
+				tr.push_front(tail); e["_trt"] = et
+				if tr.size() > 7: tr.resize(7)
+				e["_tr"] = tr
+			if tr.size() > 2:
+				var sd := Vector2(-fw.y, fw.x) * r * 0.16
+				var n := tr.size()
+				var h := mini(4, n - 1)
+				# perto da cauda: dois filetes fortes; mais longe: um filete fraco que afina
+				Neon.neon(Neon.C.flame, 1.8, func():
+					for sg in [-1.0, 1.0]:
+						Cx.move_to(tail.x + sd.x * sg, tail.y + sd.y * sg)
+						for i in range(1, h + 1):
+							var k := 1.0 - float(i) / float(h)
+							Cx.line_to(tr[i].x + sd.x * sg * k, tr[i].y + sd.y * sg * k), 0.7)
+				if n - 1 > h:
+					Neon.neon(e.col, 1.2, func():
+						Cx.move_to(tr[h].x, tr[h].y)
+						for i in range(h + 1, n): Cx.line_to(tr[i].x, tr[i].y), 0.3)
 		"mine":
 			# núcleo pulsando (mais rápido perto de explodir)
 			var k := 0.5 + 0.5 * sin(float(e.t) * 9.0)

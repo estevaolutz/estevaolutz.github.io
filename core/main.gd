@@ -32,6 +32,8 @@ func _enter_tree() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shot="): _shot = a.substr(7)
 		elif a.begins_with("--frames="): _shot_frames = int(a.substr(9))
+		elif a == "--bot" or a.begins_with("--bot="):
+			var b := Node.new(); b.name = "Bot"; b.set_script(load("res://tools/bot.gd")); add_child.call_deferred(b)
 func _physics_process(_dt: float) -> void:
 	if _shot == "": return
 	_nf += 1

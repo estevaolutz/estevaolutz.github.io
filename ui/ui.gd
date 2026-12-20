@@ -171,19 +171,28 @@ static func _lbl(text: String, fs := 16, col := TX, glow := 0.0) -> Label:
 		l.add_theme_constant_override("outline_size", 3 if fs < 30 else 6)
 	return l
 
-## título vazado (color:transparent; -webkit-text-stroke + text-shadow)
-static func _stroke_lbl(text: String, col: Color, stroke: int) -> Label:
+## título vazado (color:transparent; -webkit-text-stroke + text-shadow borrado).
+## O brilho do WorldEnvironment não chega na camada da UI, então o halo é feito com várias cópias
+## do texto atrás, com contorno largo e pouca opacidade (imita o blur do text-shadow).
+static func _stroke_lbl(text: String, col: Color, stroke: int, h := "") -> Control:
+	var box := MarginContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var layers := [[stroke * 14, 0.07], [stroke * 9, 0.11], [stroke * 6, 0.17], [stroke * 4, 0.28]]
+	for ly in layers:
+		box.add_child(_title_layer(text, Color(0, 0, 0, 0), Color(col, ly[1]), ly[0], h))
+	box.add_child(_title_layer(text, Color(col, 0.10), col.lerp(Color.WHITE, 0.2), stroke * 2 + 1, h))
+	return box
+
+static func _title_layer(text: String, fill: Color, line: Color, size: int, h: String) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_color_override("font_color", Color(col, 0.06))
-	l.add_theme_color_override("font_outline_color", col)
-	l.add_theme_constant_override("outline_size", stroke)
-	l.add_theme_color_override("font_shadow_color", Color(col, 0.22))
-	l.add_theme_constant_override("shadow_outline_size", stroke * 7)
-	l.add_theme_constant_override("shadow_offset_x", 0)
-	l.add_theme_constant_override("shadow_offset_y", 0)
-	l.add_theme_constant_override("line_spacing", -6)
+	l.add_theme_color_override("font_color", fill)
+	l.add_theme_color_override("font_outline_color", line)
+	l.add_theme_constant_override("outline_size", size)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if h != "":
+		l.set_meta("h", h); _widgets.append(l)
 	return l
 
 static func _btn(id: String, text: String, kind := "", cb = null) -> Button:
@@ -260,11 +269,8 @@ static func _section(id: String, dim: bool) -> VBoxContainer:
 	panels[id] = pc
 	return vb
 
-static func _h2(text: String) -> Label:
-	var l := _stroke_lbl(text, MG, 3)
-	l.set_meta("h", "h2")
-	_widgets.append(l)
-	return l
+static func _h2(text: String) -> Control:
+	return _stroke_lbl(text, MG, 2, "h2")
 
 # ===================================================================== construção
 static func build(lyr = null) -> void:
@@ -298,9 +304,10 @@ static func build(lyr = null) -> void:
 
 static func _build_menu() -> void:
 	var v := _section("menu", false)
-	var t1 := _stroke_lbl("PATRULHA", CY, 3); t1.set_meta("h", "h1"); _widgets.append(t1)
-	var t2 := _stroke_lbl("NEON", MG, 3); t2.set_meta("h", "h1"); _widgets.append(t2)
-	var tb := VBoxContainer.new(); tb.add_theme_constant_override("separation", -8)
+	var t1 := _stroke_lbl("PATRULHA", CY, 3, "h1")
+	var t2 := _stroke_lbl("NEON", MG, 3, "h1")
+	var tb := VBoxContainer.new(); tb.add_theme_constant_override("separation", -18)
+	N["titulo"] = tb
 	tb.add_child(t1); tb.add_child(t2)
 	v.add_child(tb)
 	var sub := _lbl("Defenda o setor. Destrua as naves inimigas.", 18, Color(SUBC, 0.85))
@@ -959,6 +966,7 @@ static func relayout() -> void:
 			"h1": w.add_theme_font_size_override("font_size", int(clampf(10 * vw, 48, minf(120, sz.y * 0.13))))
 			"h2": w.add_theme_font_size_override("font_size", int(clampf(6 * vw, 36, 64)))
 			"big": w.add_theme_font_size_override("font_size", int(clampf(7 * vw, 40, 72)))
+	N["titulo"].add_theme_constant_override("separation", -int(clampf(10 * vw, 48, minf(120, sz.y * 0.13)) * 0.18))
 	# a ajuda do teclado não serve no celular nem em tela estreita
 	N["keys"].visible = not _mobile() and sz.x > 600
 	N["keys"].add_theme_font_size_override("font_size", 13 if sz.x <= 600 else 14)

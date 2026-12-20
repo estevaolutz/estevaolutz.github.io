@@ -79,8 +79,10 @@ static func getPads():
 	return ps
 
 # ---------------------------------------------------------------- inputFor (linha 1266)
+static var botFn = null   # piloto automático de teste (tools/bot.gd, só com --bot)
 static func inputFor(i = null):
 	i = int(i)
+	if botFn != null: return botFn.call(i)
 	var ks = keySet(i)
 	var pads: Array = getPads()
 	var g = pads[i] if i < pads.size() else null

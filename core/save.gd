@@ -4,6 +4,7 @@ class_name Save
 
 const PATH := "user://patrulha.cfg"
 static var _cf: ConfigFile = null
+static var no_disk := false   # testes (tools/bot.gd): não grava recordes/ajustes no disco
 
 static func _f() -> ConfigFile:
 	if _cf == null:
@@ -16,7 +17,7 @@ static func get_v(k: String, d = null):
 
 static func set_v(k: String, v) -> void:
 	_f().set_value("pn", k, v)
-	_f().save(PATH)
+	if not no_disk: _f().save(PATH)
 
 static func load_all() -> void:
 	var c = get_v("cfg", {})

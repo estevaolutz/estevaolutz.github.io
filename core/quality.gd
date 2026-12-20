@@ -14,9 +14,9 @@ class_name Q
 ## Q.apply(): chame depois de mudar G.cfg.perf (zera o automático e reaplica o pós-processamento).
 ## Teste: argumento --q=0|1|2 força o nível.
 
-const AUTO_MS := 19.0        # média de quadro (ms) acima da qual o automático cai um nível
-const JANELA := 150          # quadros por janela de medição
-const CARENCIA := 2.0        # segundos ignorados depois de entrar em "play" (carregamentos, troca de fase)
+const AUTO_MS := 30.0        # média de quadro (ms) acima da qual o automático cai um nível
+const JANELA := 300          # quadros por janela de medição
+const CARENCIA := 20.0       # segundos ignorados depois de entrar em "play" (carregamentos, troca de fase)
 
 static var _auto := 2
 static var _forcado := -1
@@ -56,7 +56,7 @@ static func tick(dt: float) -> void:
 	if _n >= JANELA:
 		if _acc / _n * 1000.0 > AUTO_MS:
 			_auto -= 1
-			_carencia = 1.0                    # dá tempo do novo nível fazer efeito antes de medir de novo
+			_carencia = 10.0                   # dá tempo do novo nível fazer efeito antes de medir de novo
 		_acc = 0.0; _n = 0
 
 static func _ler_args() -> void:

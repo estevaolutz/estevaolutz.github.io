@@ -49,6 +49,8 @@ static var AMMO := {"laser": {"ganho": 8, "max": 24}, "missil": {"ganho": 30, "m
 # ---------- estado só do Core ----------
 static var perfAcc := 0.0
 static var perfN := 0
+static var perfPlay := 0.0   # segundos de partida medidos (carência do modo leve)
+static var perfRuim := 0    # janelas lentas seguidas
 static var fpsM := 60.0
 static var errMsg := ""
 static var errT := 0.0
@@ -894,12 +896,17 @@ static func frameBody(dt = null, raw = null):
 	if raw > 0 and raw < 0.5:
 		fpsM += (1.0 / raw - fpsM) * 0.05
 		if G.state == "play" and G.cfg.perf == "auto" and not G.LEVE:
-			perfAcc += raw; perfN += 1
-			if perfN >= 150:
-				if perfAcc / perfN > 0.024:
-					G.LEVE = true; resize()
-					G.texts.append({"x": G.W / 2, "y": G.H * 0.4, "txt": "MODO LEVE", "col": "#9ffcff", "life": 1.6})
-				perfAcc = 0; perfN = 0
+			# 20/12/2026: bem mais paciente antes do MODO LEVE — 25 s de carência na partida,
+			# janelas de 300 quadros, só se ficar abaixo de ~25 qps (40 ms) em 3 janelas seguidas
+			perfPlay += raw
+			if perfPlay > 25.0:
+				perfAcc += raw; perfN += 1
+				if perfN >= 300:
+					perfRuim = perfRuim + 1 if perfAcc / perfN > 0.040 else 0
+					if perfRuim >= 3:
+						G.LEVE = true; resize()
+						G.texts.append({"x": G.W / 2, "y": G.H * 0.4, "txt": "MODO LEVE", "col": "#9ffcff", "life": 1.6})
+					perfAcc = 0; perfN = 0
 	if G.state == "play":
 		var n := maxi(1, int(ceil(dt / 0.0334 - 0.01)))
 		for i in n: update(dt / n)

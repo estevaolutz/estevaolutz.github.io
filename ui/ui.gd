@@ -262,9 +262,9 @@ static func _restyle(b: Button) -> void:
 		"main":
 			var fs := 24 if w <= 600 else 30
 			_style_btn(b, YE, fs, 36 if w <= 600 else 56, 12 if w <= 600 else 14)
-			b.custom_minimum_size = Vector2(0, 60)
+			b.custom_minimum_size = Vector2(minf(340.0, w * 0.78), 72 if w <= 600 else 76)
 		"row":
-			_style_btn(b, CY, 16, 16, 8); b.custom_minimum_size = Vector2(0, 50)
+			_style_btn(b, CY, 16, 16, 8); b.custom_minimum_size = Vector2(minf(220.0, w * 0.38), 56)
 		"small":
 			_style_btn(b, CY, 14, 12, 6); b.custom_minimum_size = Vector2(0, 48)
 		"learn":
@@ -278,6 +278,26 @@ static func _flow(sep := 12) -> HFlowContainer:
 	f.add_theme_constant_override("h_separation", sep)
 	f.add_theme_constant_override("v_separation", sep)
 	return f
+
+## 20/12/2026: botões espalhados — principais empilhados (um embaixo do outro), secundários em grade de 2 colunas
+static func _stack(sep := 22) -> VBoxContainer:
+	var v := VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", sep)
+	return v
+
+static func _grid2(sep := 16) -> GridContainer:
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", sep)
+	g.add_theme_constant_override("v_separation", sep)
+	return g
+
+static func _center(c: Control) -> CenterContainer:
+	var cc := CenterContainer.new()
+	cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cc.add_child(c)
+	return cc
 
 static func _gap(h: float) -> Control:
 	var c := Control.new(); c.custom_minimum_size = Vector2(0, h)
@@ -309,7 +329,7 @@ static func _section(id: String, dim: bool) -> VBoxContainer:
 	pc.add_theme_stylebox_override("panel", st)
 	cc.add_child(pc)
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 10)
+	vb.add_theme_constant_override("separation", 16)
 	vb.alignment = BoxContainer.ALIGNMENT_CENTER
 	pc.add_child(vb)
 	sections[id] = sc
@@ -379,19 +399,19 @@ static func _build_menu() -> void:
 	var sub := _lbl("Defenda o setor. Destrua as naves inimigas.", 18, Color(SUBC, 0.85))
 	N["subtit"] = sub
 	v.add_child(sub)
-	v.add_child(_gap(10))
-	var mains := _flow(16)
+	v.add_child(_gap(18))
+	var mains := _stack(22)
 	mains.add_child(_btn("play", "1 jogador", "main", func(): _audio(); Core.newGame(1)))
 	mains.add_child(_btn("play2", "2 jogadores", "main", func(): _audio(); Core.newGame(2)))
-	v.add_child(mains)
-	v.add_child(_gap(4))
-	var row := _flow(12)
+	v.add_child(_center(mains))
+	v.add_child(_gap(22))
+	var row := _grid2(16)
 	row.add_child(_btn("ajBtn", "Ajustes", "row", func(): open_sub("ajustes")))
 	row.add_child(_btn("ctlBtn", "Controle", "row", func(): Inp.abrirCtl()))
 	row.add_child(_btn("rankBtn", "Recordes", "row", openRank))
 	row.add_child(_btn("hlpBtn", "Como jogar", "row", func(): open_sub("ajuda")))
-	v.add_child(row)
-	v.add_child(_gap(6))
+	v.add_child(_center(row))
+	v.add_child(_gap(16))
 	var hi := _lbl("Recorde: 0", 16, YE, 0.5)
 	N["hi1"] = hi
 	v.add_child(hi)
@@ -559,15 +579,17 @@ static func _opt_row(text: String, id: String, cb: Callable) -> Control:
 static func _build_pause() -> void:
 	var v := _section("pause", true)
 	v.add_child(_h2("Pausa"))
-	var m := _flow()
+	v.add_child(_gap(10))
+	var m := _stack()
 	m.add_child(_btn("resume", "Continuar", "main", func(): Core.setState("play")))
-	v.add_child(m)
-	var row := _flow(10)
+	v.add_child(_center(m))
+	v.add_child(_gap(18))
+	var row := _stack(16)
 	row.add_child(_btn("fs2", "Tela cheia", "row", fullscreen))
 	row.add_child(_btn("ctlBtn2", "Controle", "row", func(): Inp.abrirCtl()))
 	row.add_child(_btn("quit", "Voltar ao menu", "row", func():
 		Save.set_v("hi", G.hi); Core.setState("menu"); Snd.music_start()))
-	v.add_child(row)
+	v.add_child(_center(row))
 
 static func _build_over() -> void:
 	var v := _section("over", true)
@@ -599,12 +621,14 @@ static func _build_over() -> void:
 	nomes.add_child(nf)
 	v.add_child(nomes)
 	var rt := _table(); N["rankOver"] = rt; v.add_child(rt)
-	var m := _flow()
+	v.add_child(_gap(10))
+	var m := _stack()
 	m.add_child(_btn("again", "Jogar de novo", "main", func(): _audio(); Core.newGame(G.NP)))
-	v.add_child(m)
-	var row := _flow(10)
+	v.add_child(_center(m))
+	v.add_child(_gap(14))
+	var row := _stack(16)
 	row.add_child(_btn("menu2", "Voltar ao menu", "row", func(): Core.setState("menu")))
-	v.add_child(row)
+	v.add_child(_center(row))
 
 static func _name_enter(k: int) -> void:
 	if k == 1 and G.NP == 2: N["nm2"].grab_focus()
@@ -616,12 +640,14 @@ static func _build_cont() -> void:
 	var p := _lbl("0", 72, YE, 0.5); p.set_meta("h", "big"); _widgets.append(p)
 	N["contPts"] = p; v.add_child(p)
 	var t := _lbl("", 18, Color(SUBC, 0.85)); N["contTxt"] = t; v.add_child(t)
-	var m := _flow()
+	v.add_child(_gap(10))
+	var m := _stack()
 	m.add_child(_btn("contSim", "Continuar", "main", func(): _audio(); Core.doContinue()))
-	v.add_child(m)
-	var row := _flow(10)
+	v.add_child(_center(m))
+	v.add_child(_gap(14))
+	var row := _stack(16)
 	row.add_child(_btn("contNao", "Encerrar o jogo", "row", func(): G.conts = 0; finalOver()))
-	v.add_child(row)
+	v.add_child(_center(row))
 
 static func _build_rank() -> void:
 	var v := _section("rank", true)
@@ -868,7 +894,7 @@ static func on_state(s = null) -> void:
 	Trans.on_state(s)
 	var playing: bool = s == "play"
 	N["pb"].visible = playing
-	N["tbomb"].visible = playing and touch
+	N["tbomb"].visible = false   # 20/12/2026: sem botão Bomba — bomba = dois toques rápidos
 	if not _mobile():
 		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if playing else Input.MOUSE_MODE_VISIBLE
 	if s == "menu": N["hi1"].text = "Recorde: " + str(G.hi); syncUI(); syncFs()
@@ -986,7 +1012,7 @@ static func pausarApp() -> void:
 
 static func set_touch(v: bool) -> void:
 	touch = v
-	if N.has("tbomb"): N["tbomb"].visible = G.state == "play" and touch
+	if N.has("tbomb"): N["tbomb"].visible = false
 
 static func focused() -> Control:
 	if root == null or not root.is_inside_tree(): return null

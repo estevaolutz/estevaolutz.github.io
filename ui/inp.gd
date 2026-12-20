@@ -207,8 +207,12 @@ static func _pdown(pos: Vector2, touch: bool, idx: int) -> void:
 	if touch:
 		Ui.set_touch(true)
 		var now := _now()
-		if now - lastTap < 280: G.want[0].bomb = true
-		lastTap = now
+		# 20/12/2026: dois toques rápidos = bomba (único jeito no toque; o botão Bomba saiu)
+		if now - lastTap < 320:
+			G.want[0].bomb = true
+			lastTap = -100000.0   # um 3º toque não dispara outra bomba
+		else:
+			lastTap = now
 	_ptr_idx = idx
 	ptr = {"active": true, "x": p.x, "y": p.y - (90.0 if touch else 0.0), "touch": touch, "ox": p.x, "oy": p.y, "rx": p.x, "ry": p.y}
 

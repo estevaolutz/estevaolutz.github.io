@@ -110,71 +110,8 @@ static func canyonAt(y = null):
 	return [R[R.size() - 1].l, R[R.size() - 1].r]
 
 static func drawZoneBg(dt = null):
-	if dt == null: dt = 0.0
-	var t: int = G.zone % 4
-	if t == 1:
-		for r in G.bgRocks:
-			r.y += r.v * dt
-			r.rot += r.vr * dt
-			if r.y > G.H + 100: r.merge(mkBgRock(-100), true)
-			Cx.begin_path()
-			Neon.path_shape(r.sh, r.x * G.W, r.y, r.r, r.rot)
-			Cx.stroke(Color(1.0, 154 / 255.0, 60 / 255.0, 0.12 + r.r / 700.0), 1.5 + r.r / 40.0)
-			Cx.begin_path()
-	if t == 2:
-		for k in 6:
-			var c := Color(196 / 255.0, 125 / 255.0, 1.0) if k % 2 else Color(0.0, 1.0, 179 / 255.0)
-			c.a = 0.07 + 0.04 * sin(G.time * 0.5 + k)
-			Cx.begin_path()
-			var base: float = fmod(G.H * 0.19 * k + G.time * 28, G.H * 1.2) - 80
-			var x := -40.0
-			while x <= G.W + 40:
-				var y: float = base + sin(x * 0.004 + G.time * 0.3 + k) * 60 + sin(x * 0.011 - G.time * 0.2 + k * 2) * 25
-				if x == -40.0: Cx.move_to(x, y)
-				else: Cx.line_to(x, y)
-				x += 40
-			Cx.stroke(c, 22 - k * 2.5)
-			Cx.begin_path()
-		G.nebFlash = maxf(0.0, G.nebFlash - dt)
-		if not G.nebFlash and randf() < 0.004:
-			G.nebFlash = 0.25
-			var x: float = randf() * G.W
-			var y := 0.0
-			G.nebBolt = [[x, y]]
-			while y < G.H * 0.7:
-				x += (randf() - 0.5) * 90
-				y += 40 + randf() * 50
-				G.nebBolt.append([x, y])
-		if G.nebFlash > 0 and G.nebBolt:
-			var bolt: Array = G.nebBolt
-			Neon.neon("#e0c8ff", 2, func():
-				for i in bolt.size():
-					if i: Cx.line_to(bolt[i][0], bolt[i][1])
-					else: Cx.move_to(bolt[i][0], bolt[i][1]), G.nebFlash * 3)
-	if t == 3 and G.cany:
-		updateCanyon(dt)
-		var R: Array = G.cany.rows
-		Neon.neon("#6cff5a", 3, func():
-			for i in R.size():
-				if i: Cx.line_to(R[i].l, R[i].y)
-				else: Cx.move_to(R[i].l, R[i].y)
-			for i in R.size():
-				if i: Cx.line_to(R[i].r, R[i].y)
-				else: Cx.move_to(R[i].r, R[i].y), 0.85)
-		Cx.begin_path()
-		for r in R:
-			var o: float = (int(r.n) % 3) * 18
-			Cx.move_to(r.l - 30 - o, r.y); Cx.line_to(r.l - 12, r.y)
-			Cx.move_to(r.r + 12, r.y); Cx.line_to(r.r + 30 + o, r.y)
-		Cx.stroke(Color(108 / 255.0, 1.0, 90 / 255.0, 0.25), 2)
-		Cx.begin_path()
-		for r in R:
-			if int(r.n) % 2: continue
-			var w: float = r.r - r.l
-			Cx.move_to(r.l + w * 0.3, r.y); Cx.line_to(r.l + w * 0.42, r.y)
-			Cx.move_to(r.l + w * 0.6, r.y + 20); Cx.line_to(r.l + w * 0.7, r.y + 20)
-		Cx.stroke(Color(77 / 255.0, 208 / 255.0, 1.0, 0.12), 1.5)
-		Cx.begin_path()
+	# cenário da zona (estrelas à parte): game/bg.gd (nível 0 = desenho original; inclui updateCanyon)
+	Bg.draw_zone(0.0 if dt == null else float(dt))
 
 # ---------------- inimigos das zonas ----------------
 static func spawnZ(type = null, e = null):
@@ -572,6 +509,7 @@ static func drawEnemy(e: Dictionary) -> void:
 	if shp is Array:
 		Neon.neon_sh("#ffffff" if e.get("flash", 0) > 0 else e.col, 4 if is_boss else 3, shp, e.x, e.y, e.r, e.get("rot", 0.0), 1.0 if vis == null else float(vis))
 	if is_boss: Boss.drawBossDeco(e)
+	elif Look.on(): Look.enemy(e)
 	if e.get("orbN"):
 		Neon.neon(e.col, 3, func():
 			var R: float = e.orbR

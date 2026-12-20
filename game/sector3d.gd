@@ -8,6 +8,14 @@ class_name S3
 const NEAR := 40.0
 const STICK_R := 110.0
 const CAMX := 950.0
+## mundo do setor renderizado em 3D de verdade (SubViewport) — game/s3d/r3d.gd; o caminho 2D antigo fica como reserva
+const R3 = preload("res://game/s3d/r3d.gd")
+static var _modo := -1   # 1 = GPU 3D, 0 = desenho 2D antigo (argumento --s3d2d)
+
+static func _gpu() -> bool:
+	if _modo < 0:
+		_modo = 0 if OS.get_cmdline_user_args().has("--s3d2d") else 1
+	return _modo == 1 and G.ci != null
 
 # ---------- modelos em arame ----------
 static var cubeV: Array = _mk_cubeV()
@@ -160,6 +168,8 @@ static func drawModel(e = null, col = null, w = null):
 
 static func shatter3d(e = null):
 	var m: Dictionary = M3[e.m]; var v: Array = xform(m, e)
+	if R3.active() and G.V3.get("on"):
+		R3.shatter(e, v, m.e); return
 	var c: Vector2 = proj(e.x, e.y, maxf(e.z, NEAR))
 	for ij in m.e:
 		var vi: Vector3 = v[ij[0]]; var vj: Vector3 = v[ij[1]]
@@ -285,6 +295,7 @@ static func spawnRock3d():
 		"vr": (randf() - 0.5) * 2, "flash": 0.0})
 
 static func start3d():
+	R3.free_all()
 	var cyc := maxi(1, roundi(G.wave / 15.0))
 	var sector := (cyc - 1) % 3; Snd.M.sector = sector
 	var stars := []
@@ -301,6 +312,7 @@ static func start3d():
 
 static func end3d():
 	G.V3.on = false; G.flash = 1.2
+	R3.free_all()
 	for q in G.PL:
 		q.x = G.slotX(q.idx); q.y = G.H - 110; q.vx = 0; q.vy = 0; q.inv = 2.5; q.gone = 0
 	if G.SPLIT():
@@ -1088,7 +1100,164 @@ static func drawCockpit(all = null):
 static func bgSprite(nome = null, cx = null, cy = null, rad = null, fn = null):
 	fn.call()
 
+# ---------- mundo do setor na GPU (R3): mesma cena do draw3d 2D, com profundidade real ----------
+static func _world3d_gpu() -> Array:
+	var W: float = G.W; var H: float = G.H; var P: Dictionary = G.P
+	var V: Dictionary = G.V3; var c: Dictionary = V.cam; var time: float = G.time; var f: float = FOCAL()
+	R3.ensure(V); R3.begin(V, G.cfg.glow, G.cfg.line)
+	var all: Array = V.en.duplicate()
+	if V.boss:
+		all.append(V.boss); all.append_array(parts3d())
+	for e in all:
+		if e.z > NEAR: R3.inst(e.m, e, e.col, 3.5 if _is_boss(e) else 2.5, 1.0, 1.0 if e.get("flash", 0) > 0 else 0.0)
+	if V.boss: _boss3d_gpu(V.boss)
+	if V.boss and _sats_alive(V.boss) and V.boss.z > NEAR:
+		var B: Dictionary = V.boss
+		R3.style(B.col, 1.5, 0.35 + 0.2 * sin(time * 6)); R3.circle(B.x, B.y, B.z, B.s * 1.15, 0.0, TAU, 28)
+	# portal de saída
+	if V.phase == "saida" and V.exitZ < 4300:
+		var z := maxf(V.exitZ, NEAR)
+		for i in 3:
+			var r := 320.0 - i * 60; R3.style(["#29f3ff", "#ff3df2", "#ffffff"][i], 3)
+			var n := 12
+			for j in n:
+				var a := time * (1.5 + i) * (-1 if i % 2 else 1) + float(j) / n * TAU
+				R3.circle(0, -30, z, r, a, a + TAU / n * 0.7, 3)
+	for pw in V.pows:
+		if pw.z < NEAR: continue
+		R3.inst("pow", {"x": pw.x, "y": pw.y, "z": pw.z, "rz": time * 2}, Core.POW[pw.k].col, 2.5, 1.0, 0.0, 48.0)
+	for w in V.waves:
+		if w.z < NEAR: continue
+		R3.style(Core.POW.O.col, 3.5)
+		var n := 16
+		for k in 2:
+			for i in n:
+				var u0 := -1 + 2.0 * i / n; var u1 := -1 + 2.0 * (i + 1) / n; var zz: float = w.z - k * 45
+				R3.seg(Vector3(w.x + u0 * w.r, w.y + k * 10, zz + (1 - u0 * u0) * 90), Vector3(w.x + u1 * w.r, w.y + k * 10, zz + (1 - u1 * u1) * 90))
+	R3.style(Neon.C.flame, 3)
+	for b in V.bolts:
+		if not b.get("mis"): continue
+		var n := _h3(b.vx, b.vy, b.vz)
+		if n == 0: n = 1.0
+		R3.seg(Vector3(b.x, b.y, b.z), Vector3(b.x - b.vx / n * 90, b.y - b.vy / n * 90, b.z - b.vz / n * 90))
+	if P.lasering and not P.gone:
+		var tg = V.get("laserTg")
+		var tp := Vector3(tg.x, tg.y, tg.z) if (tg and tg.z > NEAR) else Vector3(c.x, c.y, 3000.0)
+		R3.style(Neon.C.laserP, 6 + sin(time * 50) * 2)
+		for gx in [-130, 130]: R3.seg(Vector3(c.x + gx, c.y + 90, 70), tp)
+	if P.drones > 0:
+		R3.style(Core.POW.D.col, 2.5, 0.4 if (P.drones < 2 and int(floor(time * 10)) % 2) else 1.0)
+		var r := 16.0 * 420.0 / f
+		for sd in [-1, 1]:
+			var x: float = c.x + sd * 220; var y: float = c.y + 60
+			var q := [Vector3(x, y - r, 420), Vector3(x + r, y, 420), Vector3(x, y + r, 420), Vector3(x - r, y, 420)]
+			for i in 4: R3.seg(q[i], q[(i + 1) % 4])
+	for o in V.orbs:
+		if o.z >= NEAR: R3.inst("orb", o, Neon.C.ebul, 2.5, 1.0, 0.0, 26.0)
+	for b in V.bolts:
+		if b.get("mis"): continue
+		R3.style("#ffc2ef" if b.get("p2") else Neon.C.pbul, 3)
+		R3.seg(Vector3(b.x, b.y, b.z), Vector3(b.x - b.vx * 0.03, b.y - b.vy * 0.03, b.z - b.vz * 0.03))
+	R3.finish()
+	# a textura do mundo 3D vai para o Stage (com o tremor de tela do Core.draw)
+	G.ci.draw_texture_rect(R3.texture(), Rect2(Cx.xf * Vector2.ZERO, Vector2(W, H)), false)
+	# letreiros que continuam 2D: letra dos bônus e aviso do portal
+	for pw in V.pows:
+		if pw.z < NEAR: continue
+		var q: Vector2 = proj(pw.x, pw.y, pw.z); var r := clampf(48 * f / pw.z, 6, 120); var a := clampf(1.4 - pw.z / 4600.0, 0.3, 1)
+		var oa := Cx.alpha
+		Cx.alpha = oa * a; Neon.glow_text(pw.k, q.x, q.y + 1, maxf(8, r * 0.95), Core.POW[pw.k].col, "center"); Cx.alpha = oa
+	if V.phase == "saida" and V.exitZ < 4300 and V.exitZ > 2500: Neon.glow_text("PORTAL DE VOLTA", W / 2, H * 0.2, 30, "#29f3ff", "center")
+	_glass()
+	if OS.get_cmdline_user_args().has("--s3dcmp"):   # DEBUG: arame 2D por cima para conferir a câmera
+		for e in all:
+			if e.z > NEAR: drawModel(e, "#ffffff", 1.0)
+	return all
+
+## reflexo sutil no vidro da cabine (duas faixas diagonais quase transparentes)
+static func _glass() -> void:
+	var W: float = G.W; var H: float = G.H; var o: Vector2 = Cx.xf * Vector2.ZERO
+	var a := 0.025 if Q.level() > 0 else 0.0
+	if a <= 0: return
+	var cl := Color(0.62, 0.95, 1.0, a); var c0 := Color(0.62, 0.95, 1.0, 0.0)
+	for k in [[0.18, 0.1], [0.27, 0.035]]:
+		var x0: float = W * k[0]; var w: float = W * k[1]
+		var pts := PackedVector2Array([o + Vector2(x0, 0), o + Vector2(x0 + w, 0), o + Vector2(x0 + w - H * 0.45, H * 0.8), o + Vector2(x0 - H * 0.45, H * 0.8)])
+		G.ci.draw_polygon(pts, PackedColorArray([c0, cl, cl, c0]))
+
+## extras dos chefes (como drawBoss3dX) em 3D: anéis girando, núcleo, raios, coluna, barbatanas, olhos, íris, pupila, amarras e coroa
+static func _boss3d_gpu(B: Dictionary) -> void:
+	if B.z < NEAR + 20: return
+	var c2 = B.col2 if B.get("col2") else "#ffffff"
+	var fu := 1 if B.fury else 0; var v: int = B.v if B.get("v") else 0; var t: float = B.t
+	if B.kind == 0:
+		for i in 1 + mini(2, v):
+			var gg := {"x": B.x, "y": B.y, "z": B.z, "s": B.s * (0.74 - i * 0.16), "rx": B.rx + t * (0.9 + i * 0.4) * (-1 if i % 2 else 1), "ry": B.ry + t * (0.6 + i * 0.3), "rz": -B.rz * 1.3}
+			var vv: Array = xform(M3.ring, gg)
+			R3.style(B.col if i % 2 else c2, 2, 0.8)
+			for k in 16: R3.seg(vv[k], vv[(k + 1) % 16])
+		var core := {"x": B.x, "y": B.y, "z": B.z, "rx": t * 1.3, "ry": t * 1.7, "rz": 0.0}
+		R3.inst(B.coreM if B.get("coreM") else "octa", core, "#ff3b4e" if fu else c2, 3, 1.0, 1.0 if B.flash > 0 else 0.0, B.s * 0.2 * (0.85 + 0.15 * sin(t * (5 + 6 * fu))))
+		var rv: Array = xform(M3.ring, B); var c0 := Vector3(B.x, B.y, B.z)
+		R3.style(c2, 1.4, 0.35 + 0.25 * sin(t * 8))
+		for i in range(0, 16, 2): R3.seg(c0, rv[i])
+	elif B.kind == 1:
+		var prev := Vector3(B.x, B.y, B.z)
+		R3.style(c2, 2, 0.7)
+		for s in B.segs:
+			if not s.alive: continue
+			var p := Vector3(s.x, s.y, s.z); R3.seg(prev, p); prev = p
+		R3.style(B.col, 1.6, 0.8)
+		for s in B.segs:
+			if not s.alive: continue
+			var w := sin(t * 4 + s.i * 0.6) * 0.6
+			R3.seg(Vector3(s.x - s.s * 0.9, s.y, s.z), Vector3(s.x - s.s * 2.1, s.y - s.s * (0.6 + w), s.z + s.s))
+			R3.seg(Vector3(s.x + s.s * 0.9, s.y, s.z), Vector3(s.x + s.s * 2.1, s.y - s.s * (0.6 - w), s.z + s.s))
+		var on := int(floor(t * 3)) % 4 != 0
+		R3.style("#ff3b4e" if fu else "#ffffff", 3, 1.0 if on else 0.3)
+		for sx in [-0.42, 0.42]:
+			var p: Vector3 = pt3(B, sx, -0.15, -1.05)
+			R3.circle(p.x, p.y, p.z, maxf(3.0 * p.z / FOCAL(), 0.09 * B.s), 0.0, TAU, 10)
+		R3.style(c2, 2)
+		var p0: Vector3 = pt3(B, 0, 0.35, -1.4)
+		R3.seg(p0, pt3(B, -0.3, 0.55, -0.95)); R3.seg(p0, pt3(B, 0.3, 0.55, -0.95))
+	else:
+		var zz := maxf(B.z - B.s, NEAR); var R: float = B.s; var c: Dictionary = G.V3.cam
+		var lx := clampf((c.x - B.x) / 2000.0, -0.3, 0.3) * R; var ly := clampf((c.y - B.y) / 1500.0, -0.3, 0.3) * R
+		var pul := 0.8 + 0.2 * sin(t * (3 + 6 * fu))
+		var bx: float = B.x; var by: float = B.y
+		R3.style(c2, 2)
+		R3.circle(bx, by, zz, R * 0.55, 0.0, TAU, 24)
+		for i in 12:
+			var b := float(i) / 12 * TAU + t * 0.4
+			R3.seg(Vector3(bx + lx * 0.5 + cos(b) * R * 0.22, by + ly * 0.5 + sin(b) * R * 0.22, zz), Vector3(bx + cos(b) * R * 0.52, by + sin(b) * R * 0.52, zz))
+		R3.style("#ff3b4e" if fu else "#ffffff", 3)
+		R3.circle(bx + lx, by + ly, zz, R * 0.18 * pul, 0.0, TAU, 14)
+		if B.get("sats"):
+			R3.style(B.col, 1.4, 0.45)
+			for s in B.sats:
+				if s.alive and randf() < 0.85: R3.seg(Vector3(B.x, B.y, B.z), Vector3(s.x, s.y, s.z))
+		if v > 0:
+			R3.style(B.col, 1.6, 0.6)
+			var n := 8 + v * 2
+			for i in n:
+				var b := float(i) / n * TAU - t * 0.7
+				R3.circle(bx, by, zz, R * 1.25, b, b + PI / n, 3)
+
+static var _pf := {"n": 0, "gpu": 0, "2d": 0}
 static func draw3d():
+	if _gpu():
+		var t0 := Time.get_ticks_usec()
+		var all := _world3d_gpu()
+		if OS.get_cmdline_user_args().has("--s3dperf"):   # DEBUG: custo de CPU do mundo nos dois caminhos
+			var t1 := Time.get_ticks_usec(); _world2d(); var t2 := Time.get_ticks_usec()
+			_pf.n += 1; _pf.gpu += t1 - t0; _pf["2d"] += t2 - t1
+			if _pf.n % 300 == 0: print("S3PERF setor %d fase %s: mundo GPU %.2f ms | mundo 2D %.2f ms" % [G.V3.sector, G.V3.phase, _pf.gpu / 300000.0, _pf["2d"] / 300000.0]); _pf.gpu = 0; _pf["2d"] = 0
+		_overlay3d(all); return
+	_overlay3d(_world2d())
+
+## mundo do setor desenhado à mão no canvas 2D (caminho antigo, reserva com --s3d2d)
+static func _world2d() -> Array:
 	var W: float = G.W; var H: float = G.H; var P: Dictionary = G.P
 	var V: Dictionary = G.V3; var c: Dictionary = V.cam
 	if V.sector == 0: # sol synthwave + chão de grade
@@ -1229,6 +1398,12 @@ static func draw3d():
 			for b in V.bolts:
 				if not b.get("p2") and not b.get("mis"): seg3(Vector3(b.x, b.y, b.z), Vector3(b.x - b.vx * 0.03, b.y - b.vy * 0.03, b.z - b.vz * 0.03))
 		)
+	return all
+
+## efeitos em tela, cabine, mira e HUD (2D por cima do mundo — igual nos dois caminhos)
+static func _overlay3d(all: Array) -> void:
+	var W: float = G.W; var H: float = G.H; var P: Dictionary = G.P
+	var V: Dictionary = G.V3; var time: float = G.time
 	# efeitos em tela
 	var ln: float = G.cfg.line
 	var oa0 := Cx.alpha

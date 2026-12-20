@@ -34,3 +34,9 @@ func _process(dt: float) -> void:
 	if Inp.cfgOpen and Engine.get_process_frames() - Ui.lastPoll > 1:
 		Inp.pollCtl(dt)
 		Ui.lastPoll = Engine.get_process_frames() - 1
+	# brilho pulsante no botão em foco (navegação por joystick / controle remoto)
+	if G.state != "play":
+		var f := Ui.focused()
+		if f is Button:
+			var k := 1.0 + 0.16 * (0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.006))
+			f.modulate = Color(k, k, k, f.modulate.a)

@@ -250,9 +250,10 @@ static func hitEnemy(e = null, d = null, quiet = null):
 static func kill(e = null):
 	e.dead = 1; G.score += int(e.pts)
 	Fx.on_kill(e)
-	Neon.shatter(e.sh, e.x, e.y, e.r, e.get("rot", 0.0), e.col, e.get("vx", 0.0), e.get("vy", 0.0))
+	if e.type != "boss": Neon.shatter(e.sh, e.x, e.y, e.r, e.get("rot", 0.0), e.col, e.get("vx", 0.0), e.get("vy", 0.0))   # nave-mãe: o Fx estilhaça no fim da cadeia
 	if e.type == "boss":
 		Snd.boom(2.6); G.shake = 0.9
+		postBoss = 1.6   # espera o espetáculo da explosão antes da próxima onda
 		for i in 5:
 			G.rings.append({"x": e.x + (randf() - 0.5) * 200, "y": e.y + (randf() - 0.5) * 100, "r": 10, "vr": 300 + i * 120, "col": ["#ffffff", e.col, Neon.C.zig][i % 3], "life": 1.0})
 		dropPow(e.x, e.y, "V"); dropPow(e.x - 100, e.y, ["L", "M", "O"][randi() % 3]); dropPow(e.x + 100, e.y, "B")
@@ -347,7 +348,7 @@ static func bomb():
 	P.bombs -= 1
 	Fx.on_bomb(P.x, P.y)
 	for b in G.ebul: Neon.spark(b.x, b.y, Neon.C.ebul, 2)
-	G.ebul = []; G.shake = 0.7; G.flash = 0.6; Snd.sfx("bomb")
+	G.ebul = []; G.shake = 0.7; G.flash = 0.35; Snd.sfx("bomb")
 	G.rings.append({"x": P.x, "y": P.y, "r": 20, "vr": 3200, "col": "#ffffff", "life": 1.3})
 	G.rings.append({"x": P.x, "y": P.y, "r": 10, "vr": 2200, "col": "#29f3ff", "life": 1.3})
 	for e in G.ens.duplicate(): hitEnemy(e, 12 if e.type == "boss" else 8, true)
@@ -374,7 +375,8 @@ static func update(dt = null):
 		if busyFoes() < foeCap(): G.waveT += dt
 		while G.waveQ.size() and G.waveQ[0].t <= G.waveT: G.waveQ.pop_front().f.call()
 		if densOn: _dens(dt)
-		if not G.waveQ.size() and not G.ens.size() and G.anyAlive() and not G.portal: nextWave()
+		if postBoss > 0: postBoss -= dt
+		elif not G.waveQ.size() and not G.ens.size() and G.anyAlive() and not G.portal: nextWave()
 	if G.banner > 0: G.banner -= dt
 	var LTon: bool = bool(G.LT.get("on"))
 
@@ -718,8 +720,8 @@ static func draw(dtStars = null):
 	var ds: float = _dtStars if dtStars == null else float(dtStars)
 	_dtStars = 0.0
 	Cx.reset()
-	Cx.fill_rect(-60, -60, G.W + 120, G.H + 120, "#000000")
-	var sx := (randf() - 0.5) * 28 * G.shake if G.shake > 0 else 0.0
+	if not Bg.backdrop(): Cx.fill_rect(-60, -60, G.W + 120, G.H + 120, "#000000")   # Bg: fundo por shader atrás do Stage
+	var sx :=(randf() - 0.5) * 28 * G.shake if G.shake > 0 else 0.0
 	var sy := (randf() - 0.5) * 28 * G.shake if G.shake > 0 else 0.0
 	Cx.translate(sx, sy)
 	_draw_world(ds)
@@ -733,22 +735,7 @@ static func draw(dtStars = null):
 static func _draw_world(dtStars: float) -> void:
 	if G.V3.get("on") and G.state != "menu": S3.draw3d(); return
 	var LTon: bool = bool(G.LT.get("on"))
-	var starCol: String = "200,240,255" if G.state == "menu" else str(Foes.ZONES[G.zone % 4].star) if Foes.ZONES else "200,240,255"
-	var L := [[0.22, 1.2, 40], [0.42, 1.8, 95], [0.75, 2.4, 190]]
-	for l in 3:
-		var a: float = L[l][0]; var sz: float = L[l][1]; var v: float = L[l][2]
-		var c := Cx.with_alpha(Color(starCol.replace(" ", "").split(",")[0].to_float() / 255.0, starCol.split(",")[1].to_float() / 255.0, starCol.split(",")[2].to_float() / 255.0), a)
-		var off := Cx.xf.origin
-		if LTon and G.state != "menu":
-			for s in G.stars[l]:
-				s.x -= v * 1.3 * dtStars / G.W
-				if s.x < 0: s.x += 1; s.y = randf() * G.H
-				G.ci.draw_rect(Rect2(off + Vector2(s.x * G.W, s.y), Vector2(sz * (3 if l == 2 else 1), sz)), c)
-		else:
-			for s in G.stars[l]:
-				s.y += v * dtStars
-				if s.y > G.H: s.y -= G.H; s.x = randf()
-				G.ci.draw_rect(Rect2(off + Vector2(s.x * G.W, s.y), Vector2(sz, sz * (3 if l == 2 else 1))), c)
+	Bg.draw_stars(dtStars, LTon)   # estrelas (nível 0 = idêntico ao antigo) — game/bg.gd
 	if G.state == "menu": return
 	if LTon: Lat.drawLat()
 	else: Foes.drawZoneBg(dtStars / 1.6)
@@ -756,12 +743,14 @@ static func _draw_world(dtStars: float) -> void:
 
 	for p in G.pows:
 		var c = POW[p.k].col
+		if Look.on(): Look.powerup(p, c); continue
 		var pul := 1 + sin(p.t * 6) * 0.08
 		Neon.neon_sh(c, 2.5, SH.ring, p.x, p.y, 22 * pul, p.t)
 		Neon.glow_text(p.k, p.x, p.y + 1, 22, c, "center")
 	# raios dos laseristas
 	Foes.drawLaserRays()
-	if G.ebul.size():
+	if G.ebul.size() and Look.on(): Look.enemy_bullets(G.ebul)
+	elif G.ebul.size():
 		Neon.neon(C.ebul, 2.5, func():
 			for b in G.ebul:
 				if not b.get("homing"): Cx.move_to(b.x + 7, b.y); Cx.arc(b.x, b.y, 7, 0, TAU))
@@ -773,7 +762,8 @@ static func _draw_world(dtStars: float) -> void:
 				Cx.move_to(b.x + r, b.y); Cx.arc(b.x, b.y, r, 0, TAU)
 				Cx.move_to(b.x + 4, b.y); Cx.arc(b.x, b.y, 4, 0, TAU))
 	var pb: Array = G.bul.filter(func(b): return b.t == "b" or b.t == "d")
-	if pb.size():
+	if pb.size() and Look.on(): Look.player_bullets(pb, C.pbul, C.player)
+	elif pb.size():
 		Neon.neon(C.pbul, 3, func():
 			for b in pb:
 				var l: float = (14.0 if b.t == "d" else 22.0) / Vector2(b.vx, b.vy).length()
@@ -782,6 +772,7 @@ static func _draw_world(dtStars: float) -> void:
 	if rb.size():
 		Neon.neon(POW.Z.col, 3, func():
 			for b in rb: Cx.move_to(b.x + 6, b.y); Cx.arc(b.x, b.y, 6, 0, TAU))
+	if Look.on(): Look.missile_flames(G.bul)
 	for b in G.bul:
 		if b.t == "m": Neon.neon_sh(C.flame, 2, SH.missile, b.x, b.y, 11, atan2(b.vy, b.vx) + PI / 2)
 		elif b.t == "w":
@@ -821,7 +812,10 @@ static func _draw_world(dtStars: float) -> void:
 			Neon.neon(C.laserP, w, func():
 				if LTon: Cx.move_to(P.x + 30, P.y); Cx.line_to(G.W + 20, P.y)
 				else: Cx.move_to(P.x, P.y - 30); Cx.line_to(P.x, -20))
-		if not (P.inv > 0 and int(floor(G.time * 14)) % 2):
+		if Look.on():
+			Look.player(P, LTon)
+			if G.NP == 2: Neon.glow_text(str(P.idx + 1), P.x, P.y + P.r + 26, 15, P.col, "center")
+		elif not (P.inv > 0 and int(floor(G.time * 14)) % 2):
 			var fl := 1.2 + randf() * 0.35
 			Neon.neon(C.flame, 2.5, func():
 				var c := cos(P.rot); var s := sin(P.rot)
@@ -831,8 +825,10 @@ static func _draw_world(dtStars: float) -> void:
 				q = pt.call(0.17, 0.85); Cx.line_to(q.x, q.y))
 			Neon.neon_sh(P.col, 3, Lat.plShape(), P.x, P.y, P.r, P.rot)
 			if G.NP == 2: Neon.glow_text(str(P.idx + 1), P.x, P.y + P.r + 26, 15, P.col, "center")
-		for i in int(P.shield):
-			Neon.neon(POW.E.col, 2, func(): Cx.arc(P.x, P.y, P.r * 1.45 + i * 9, 0, TAU), 0.85 - i * 0.2)
+		if Look.on(): Look.shield(P, int(P.shield), POW.E.col)
+		else:
+			for i in int(P.shield):
+				Neon.neon(POW.E.col, 2, func(): Cx.arc(P.x, P.y, P.r * 1.45 + i * 9, 0, TAU), 0.85 - i * 0.2)
 		if P.reflect > 0:
 			Neon.neon_sh(POW.Z.col, 2, SH.hexa, P.x, P.y, P.r * 1.9, G.time * 1.5, ((0.4 if int(floor(G.time * 10)) % 2 else 1.0) if P.reflect < 2 else 0.9))
 		if P.drones > 0:
@@ -884,13 +880,7 @@ static func _draw_world(dtStars: float) -> void:
 		Neon.glow_text(str(boss.get("nome", "")) + (" — FÚRIA" if boss.get("fury") else ""), bx + bw, by + 34, 15, boss.col, "right")
 		Neon.neon(boss.col, 2, func(): Cx.rect(bx, by, bw, 14))
 		Cx.alpha = 0.8; Cx.fill_rect(bx + 3, by + 3, (bw - 6) * maxf(0, float(boss.hp) / boss.maxhp), 8, boss.col); Cx.alpha = 1
-	var bb: bool = (G.LT.get("phase") == "chefe") if LTon else (G.wave % 5 == 0 and not (G.portal and G.portal.get("kind") == "lat"))
-	if G.banner > 0:
-		Cx.alpha = minf(1, G.banner * 1.5)
-		if bb: Neon.glow_text("NAVE-MÃE", G.W / 2, G.H * 0.42 - 90, Neon.fit_size("NAVE-MÃE", 34, G.W * 0.9), G.bannerCol, "center")
-		Neon.glow_text(G.bannerTxt, G.W / 2, G.H * 0.42, Neon.fit_size(G.bannerTxt, 104 if bb else 96, G.W * 0.88), G.bannerCol, "center", true)
-		if G.bannerSub: Neon.glow_text(G.bannerSub, G.W / 2, G.H * 0.42 + 80, Neon.fit_size(G.bannerSub, 36, G.W * 0.9), G.bannerCol, "center")
-		Cx.alpha = 1
+	# banner de onda/zona/nave-mãe (G.banner*): desenhado pelo Trans.draw (cartões animados)
 	if G.flash > 0:
 		Cx.set_transform_identity()
 		Cx.fill_rect(0, 0, G.W, G.H, Color(1, 1, 1, minf(0.45, G.flash * 0.5)))
@@ -1037,3 +1027,5 @@ static func _dens(dt: float) -> void:
 	if _dt >= 5.0:
 		print("DENS onda=%d W=%d inimigos_max=%d tiros_max=%d (limites %d/%d)" % [G.wave, int(G.W), _mx[0], _mx[1], foeCap(), ebulCap()])
 		_dt = 0.0; _mx = [0, 0]
+
+static var postBoss := 0.0

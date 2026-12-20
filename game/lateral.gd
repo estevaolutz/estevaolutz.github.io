@@ -167,24 +167,7 @@ static func genLBoss(k = null):
 
 # paisagem ao fundo (paralaxe) para dar profundidade na visão lateral
 static func drawLatFar():
-	var L = G.LT
-	var Z = LZON[L.zt]
-	var o: float = float(L.get("dist", 0.0)) * 0.3
-	var st := 70.0
-	var i0 := int(floor(o / st))
-	var W: float = G.W
-	var H: float = G.H
-	Neon.neon(Z.col2, 1.5, func():
-		for i in int(ceil(W / st)) + 2:
-			var n := i0 + i
-			var x := (n * st) - o
-			var hsh := fmod(absf(sin(n * 12.9898) * 43758.5453), 1.0)
-			var y: float
-			if Z.estilo == "bloco": y = H * 0.5 + hsh * H * 0.3
-			else: y = H * 0.62 + sin(n * 0.45) * 60 + hsh * 40
-			_line(i, x, y)
-			if Z.estilo == "bloco": Cx.line_to(x + st, y)
-	, 0.16)
+	Bg.draw_lat_far()   # paisagem em camadas por cenário (nível 0 = desenho original) — game/bg.gd
 
 static func latGap():
 	return maxf(340.0, 480.0 - G.LT.c * 25)

@@ -27,6 +27,30 @@ static var _vivoA := []            # [Panel, ColorRect] por eixo
 static var _dots := {}             # ação -> Panel (bolinha verde)
 static var _bindLbl := {}          # ação -> Label
 static var _widgets := []          # [Control, tipo] para refazer tamanhos no relayout
+static var sub := ""               # sub-tela do menu aberta ("ajustes", "ajuda") — G.state continua "menu"
+static var h1_size := 100.0        # tamanho do logo (o Trans desenha o PATRULHA NEON nesse tamanho)
+static var dimmer: ColorRect       # fundo escurecido/desfocado de pausa, continuar, fim e sub-telas
+static var _dimMat: ShaderMaterial
+static var _dimTw: Tween
+static var _subFrom := ""          # botão que abriu a sub-tela (volta o foco para ele)
+const SUBS := ["ajustes", "ajuda"]
+const _DIM_SHADER := """
+shader_type canvas_item;
+uniform sampler2D scr : hint_screen_texture, filter_linear_mipmap;
+uniform float amt = 1.0;
+uniform float dim = 0.5;
+void fragment() {
+	vec2 px = SCREEN_PIXEL_SIZE * 6.0;
+	vec3 c = textureLod(scr, SCREEN_UV, 2.5 * amt).rgb * 0.36;
+	c += textureLod(scr, SCREEN_UV + vec2(px.x, px.y), 3.0 * amt).rgb * 0.16;
+	c += textureLod(scr, SCREEN_UV + vec2(-px.x, px.y), 3.0 * amt).rgb * 0.16;
+	c += textureLod(scr, SCREEN_UV + vec2(px.x, -px.y), 3.0 * amt).rgb * 0.16;
+	c += textureLod(scr, SCREEN_UV + vec2(-px.x, -px.y), 3.0 * amt).rgb * 0.16;
+	float v = distance(SCREEN_UV, vec2(0.5)) * 1.1;
+	c *= (1.0 - dim * amt) * (1.0 - 0.5 * v * amt);
+	COLOR = vec4(c, 1.0);
+}
+"""
 
 # ===================================================================== estado do placar (linha 1950)
 static var rank = _load_rank()
@@ -205,7 +229,30 @@ static func _btn(id: String, text: String, kind := "", cb = null) -> Button:
 	if id != "": N[id] = b
 	_widgets.append(b)
 	_restyle(b)
+	_anim_btn(b)
 	return b
+
+## animação de foco/aperto: cresce um pouco em foco, encolhe ao apertar (o brilho pulsante fica no ui_node)
+static func _anim_btn(b: Control) -> void:
+	b.resized.connect(func(): b.pivot_offset = b.size / 2.0)
+	var to := func(sc: float, d: float):
+		if not b.is_inside_tree():
+			b.scale = Vector2(sc, sc)
+			return
+		var tw: Tween = b.get_meta("tw") if b.has_meta("tw") else null
+		if tw and tw.is_valid(): tw.kill()
+		tw = b.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(b, "scale", Vector2(sc, sc), d)
+		b.set_meta("tw", tw)
+	b.focus_entered.connect(func(): to.call(1.07, 0.18))
+	b.focus_exited.connect(func(): to.call(1.0, 0.15); b.modulate = Color.WHITE)
+	b.mouse_entered.connect(func():
+		if not b.has_focus(): to.call(1.04, 0.15))
+	b.mouse_exited.connect(func():
+		if not b.has_focus(): to.call(1.0, 0.15))
+	if b is BaseButton:
+		b.button_down.connect(func(): to.call(0.93, 0.07))
+		b.button_up.connect(func(): to.call(1.07 if b.has_focus() else 1.0, 0.16))
 
 ## tamanhos dos botões conforme a largura (os @media do CSS)
 static func _restyle(b: Button) -> void:
@@ -291,6 +338,25 @@ static func build(lyr = null) -> void:
 	helper.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	helper.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(helper)
+	# fundo de pausa: escurece e desfoca o jogo (no nível leve só escurece)
+	dimmer = ColorRect.new()
+	dimmer.name = "Dim"
+	dimmer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dimmer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dimmer.color = Color(0, 0, 0, 0.7)
+	dimmer.visible = false
+	var sh := Shader.new(); sh.code = _DIM_SHADER
+	_dimMat = ShaderMaterial.new(); _dimMat.shader = sh
+	root.add_child(dimmer)
+	# camada de cima de tudo: abertura e cortinas (Trans.draw_top)
+	if layer.get_parent() and not layer.get_parent().has_node("TransTop"):
+		var top := CanvasLayer.new()
+		top.name = "TransTop"
+		top.layer = maxi(layer.layer + 10, 50)
+		var ov := Node2D.new()
+		ov.set_script(load("res://ui/overlay.gd"))
+		top.add_child(ov)
+		layer.get_parent().add_child(top)
 	_build_menu()
 	_build_ctl()
 	_build_pause()
@@ -299,52 +365,90 @@ static func build(lyr = null) -> void:
 	_build_rank()
 	_build_play_buttons()
 	relayout()
-	syncUI(); syncFs()
+	syncUI(); syncFs(); _sync_vib()
 	on_state(G.state)
 
 static func _build_menu() -> void:
 	var v := _section("menu", false)
-	var t1 := _stroke_lbl("PATRULHA", CY, 3, "h1")
-	var t2 := _stroke_lbl("NEON", MG, 3, "h1")
-	var tb := VBoxContainer.new(); tb.add_theme_constant_override("separation", -18)
+	# espaço do logo: PATRULHA / NEON é desenhado pelo Trans (traçado letra a letra, brilho pulsando)
+	var tb := Control.new()
+	tb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tb.custom_minimum_size = Vector2(10, 220)
 	N["titulo"] = tb
-	tb.add_child(t1); tb.add_child(t2)
 	v.add_child(tb)
 	var sub := _lbl("Defenda o setor. Destrua as naves inimigas.", 18, Color(SUBC, 0.85))
+	N["subtit"] = sub
 	v.add_child(sub)
-	v.add_child(_gap(6))
-	var mains := _flow(12)
+	v.add_child(_gap(10))
+	var mains := _flow(16)
 	mains.add_child(_btn("play", "1 jogador", "main", func(): _audio(); Core.newGame(1)))
 	mains.add_child(_btn("play2", "2 jogadores", "main", func(): _audio(); Core.newGame(2)))
 	v.add_child(mains)
-	var row := _flow(10)
-	row.add_child(_btn("fs", "Tela cheia", "row", fullscreen))
-	row.add_child(_btn("mus", "Música: ligada", "row", func(): _audio(); toggleMusic()))
-	row.add_child(_btn("snd", "Efeitos: ligados", "row", func(): _audio(); toggleSound()))
-	row.add_child(_btn("dif", "Dificuldade: normal", "row", func(): G.cfg.easy = not G.cfg.easy; saveCfg(); syncUI()))
+	v.add_child(_gap(4))
+	var row := _flow(12)
+	row.add_child(_btn("ajBtn", "Ajustes", "row", func(): open_sub("ajustes")))
 	row.add_child(_btn("ctlBtn", "Controle", "row", func(): Inp.abrirCtl()))
 	row.add_child(_btn("rankBtn", "Recordes", "row", openRank))
+	row.add_child(_btn("hlpBtn", "Como jogar", "row", func(): open_sub("ajuda")))
+	v.add_child(row)
+	v.add_child(_gap(6))
+	var hi := _lbl("Recorde: 0", 16, YE, 0.5)
+	N["hi1"] = hi
+	v.add_child(hi)
+	_build_ajustes()
+	_build_ajuda()
+
+## tela Ajustes (sub-tela do menu: G.state continua "menu")
+static func _build_ajustes() -> void:
+	var v := _section("ajustes", true)
+	v.add_child(_h2("Ajustes"))
+	var row := _flow(10)
+	row.add_child(_btn("mus", "Música: ligada", "row", func(): _audio(); toggleMusic()))
+	row.add_child(_btn("snd", "Efeitos: ligados", "row", func(): _audio(); toggleSound()))
+	row.add_child(_btn("vib", "Vibração: ligada", "row", _vib_click))
+	row.add_child(_btn("dif", "Dificuldade: normal", "row", func(): G.cfg.easy = not G.cfg.easy; saveCfg(); syncUI()))
 	v.add_child(row)
 	var di := _lbl("Fácil: 5 vidas cada · 2 jogadores dividem os poderes · 3 continues", 13, LI)
 	N["difInfo"] = di
 	v.add_child(di)
+	var row2 := _flow(10)
+	row2.add_child(_btn("perf", "Qualidade gráfica: automática", "row", _perf_click))
+	row2.add_child(_btn("fs", "Tela cheia", "row", fullscreen))
+	v.add_child(row2)
+	var qi := _lbl("", 13, Color(SUBC, 0.6))
+	N["perfInfo"] = qi
+	v.add_child(qi)
 	var sl := _flow(24)
 	sl.add_child(_slider_row("Brilho", "gl", 0.0, 2.0, 0.1, func(x): G.cfg.glow = x; saveCfg()))
 	sl.add_child(_slider_row("Espessura do traço", "lw", 0.6, 2.6, 0.1, func(x): G.cfg.line = x; saveCfg()))
-	sl.add_child(_btn("perf", "Desempenho: automático", "row", _perf_click))
 	v.add_child(sl)
+	v.add_child(_gap(6))
+	var m := _flow()
+	m.add_child(_btn("ajOk", "Voltar", "main", close_sub))
+	v.add_child(m)
+
+## tela Como jogar (sub-tela do menu): comandos e bônus
+static func _build_ajuda() -> void:
+	var v := _section("ajuda", true)
+	v.add_child(_h2("Como jogar"))
+	var tq := _lbl("Toque e arraste para mover a nave — enquanto o dedo está na tela, ela atira · dois toques rápidos = bomba", 16, Color(SUBC, 0.85))
+	N["toqueInfo"] = tq
+	v.add_child(tq)
 	var keys := _lbl("Setas ou WASD movem · Espaço atira · B bomba · P pausa · F tela cheia · N música · M efeitos\n2 jogadores: J1 WASD · Espaço · Q (bomba) — J2 setas · Enter · ponto (bomba) — cada joystick é um jogador\nJoystick: esquiva para a esquerda (LB) e para a direita (RB), sem limite · as armas só gastam quando você atira · configure os botões em \"Controle\" — ou arraste o dedo/mouse", 14, Color(SUBC, 0.73))
 	N["keys"] = keys
 	v.add_child(keys)
+	v.add_child(_gap(6))
+	v.add_child(_lbl("Bônus", 20, MG, 0.5))
 	var pw := _flow(16)
-	pw.add_theme_constant_override("v_separation", 6)
+	pw.add_theme_constant_override("v_separation", 8)
 	for it in [["T", "Tiro triplo", "#29f3ff"], ["R", "Tiro rápido", "#ffe14a"], ["L", "Laser", "#ff3df2"], ["M", "Mísseis", "#ff8a2a"], ["O", "Onda", "#00ffb3"], ["E", "Escudo", "#6cff5a"], ["D", "Drones", "#4d8bff"], ["Z", "Refletor", "#fff0a8"], ["B", "Bomba", "#ffffff"], ["V", "Vida", "#ff6b6b"]]:
 		pw.add_child(_pw_item(it[0], it[1], Color(it[2])))
 	N["pw"] = pw
 	v.add_child(pw)
-	var hi := _lbl("Recorde: 0", 16, YE, 0.5)
-	N["hi1"] = hi
-	v.add_child(hi)
+	v.add_child(_gap(6))
+	var m := _flow()
+	m.add_child(_btn("hlpOk", "Voltar", "main", close_sub))
+	v.add_child(m)
 
 static func _pw_item(letter: String, name: String, col: Color) -> Control:
 	var h := HBoxContainer.new()
@@ -377,11 +481,25 @@ static func _slider_row(text: String, id: String, mn: float, mx: float, step: fl
 	h.add_child(s)
 	return h
 
+const PERF_ORDEM := ["auto", "leve", "medio", "completo"]
 static func _perf_click() -> void:
-	G.cfg.perf = {"auto": "leve", "leve": "completo", "completo": "auto"}.get(G.cfg.perf, "auto")
+	var i := PERF_ORDEM.find(str(G.cfg.perf))
+	G.cfg.perf = PERF_ORDEM[(i + 1) % PERF_ORDEM.size()]
 	G.LEVE = G.cfg.perf == "leve"
+	Q.apply()
 	Core.resize()
 	saveCfg(); syncUI()
+
+static func _vib_click() -> void:
+	G.cfg.vibrar = not bool(G.cfg.get("vibrar", true))
+	_sync_vib()
+	if G.cfg.vibrar and OS.has_feature("mobile"): Input.vibrate_handheld(40)
+	saveCfg(); syncUI()
+
+## repassa a escolha ao agente de FX (Fx.vibrar), se a variável existir
+static func _sync_vib() -> void:
+	var fx: Script = load("res://core/fx.gd")
+	if fx and fx.get("vibrar") != null: fx.set("vibrar", bool(G.cfg.get("vibrar", true)))
 
 static func _build_ctl() -> void:
 	var v := _section("ctl", true)
@@ -716,7 +834,10 @@ static func fullscreen():
 static func syncUI():
 	if N.is_empty(): return
 	var pf: String = G.cfg.perf
-	N["perf"].text = "Desempenho: " + ("leve" if pf == "leve" else ("completo" if pf == "completo" else "automático" + (" (leve)" if G.LEVE else "")))
+	var nomes := ["leve", "média", "alta"]
+	N["perf"].text = "Qualidade gráfica: " + {"leve": "leve", "medio": "média", "completo": "alta"}.get(pf, "automática (" + nomes[clampi(Q.level(), 0, 2)] + ")")
+	N["perfInfo"].text = {"leve": "Para aparelhos simples: sem brilho extra nem efeitos caros", "medio": "Equilíbrio entre beleza e desempenho", "completo": "Todos os efeitos (aparelhos mais rápidos)"}.get(pf, "Ajusta sozinha conforme o desempenho do aparelho")
+	N["vib"].text = "Vibração: " + ("ligada" if G.cfg.get("vibrar", true) else "desligada")
 	N["snd"].text = "Efeitos: " + ("ligados" if G.cfg.sound else "desligados")
 	N["mus"].text = "Música: " + ("ligada" if G.cfg.music else "desligada")
 	N["dif"].text = "Dificuldade: " + ("fácil" if G.cfg.easy else "normal")
@@ -731,7 +852,7 @@ static func syncFs():
 	N["fs"].text = t; N["fs2"].text = t
 
 # ===================================================================== telas e estado
-const _DEFAULT := {"menu": "play", "pause": "resume", "over": "again", "cont": "contSim", "rank": "rankOk", "ctl": "ctlOk"}
+const _DEFAULT := {"menu": "play", "pause": "resume", "over": "again", "cont": "contSim", "rank": "rankOk", "ctl": "ctlOk", "ajustes": "ajOk", "ajuda": "hlpOk"}
 
 ## chamado pelo Core.setState(s) — mostra a tela certa (o que o setState do original fazia no DOM)
 static func on_state(s = null) -> void:
@@ -739,7 +860,12 @@ static func on_state(s = null) -> void:
 	s = str(s)
 	if Inp.cfgOpen:
 		Inp.learn = null; Inp.cfgOpen = false; set_learn_btn(null)
-	for id in sections: sections[id].visible = id == s
+	if s != "menu": sub = ""
+	var shown: String = sub if (s == "menu" and sub != "") else s
+	for id in sections: sections[id].visible = id == shown
+	_animate_in(shown)
+	_dim_for(shown)
+	Trans.on_state(s)
 	var playing: bool = s == "play"
 	N["pb"].visible = playing
 	N["tbomb"].visible = playing and touch
@@ -751,9 +877,75 @@ static func on_state(s = null) -> void:
 		Inp.up()
 		var f := focused()
 		if f: f.release_focus()
-	elif _DEFAULT.has(s) and s != "over":
-		_focus_later(_DEFAULT[s])
-	if sections.has(s): sections[s].scroll_vertical = 0
+	elif _DEFAULT.has(shown) and s != "over":
+		_focus_later(_DEFAULT[shown])
+	if sections.has(shown): sections[shown].scroll_vertical = 0
+
+# ===================================================================== animações das telas
+## a tela que aparece entra com um leve deslize/zoom e esmaece de 0 a 1
+static func _animate_in(id: String) -> void:
+	var pc: Control = panels.get(id)
+	if pc == null or not pc.is_inside_tree(): return
+	if Trans.splash >= 0.0 and Trans._splash_ok and id == "menu":
+		pc.modulate.a = 0.0      # o menu espera a abertura terminar (Ui.intro)
+		return
+	var tw: Tween = pc.get_meta("tw") if pc.has_meta("tw") else null
+	if tw and tw.is_valid(): tw.kill()
+	pc.pivot_offset = pc.size / 2.0
+	var dim: bool = id != "menu"
+	pc.modulate.a = 0.0
+	pc.scale = Vector2(0.94, 0.94) if dim else Vector2.ONE
+	pc.position.y += 0.0 if dim else 0.0
+	tw = pc.create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(pc, "modulate:a", 1.0, 0.22 if dim else 0.45)
+	if dim: tw.tween_property(pc, "scale", Vector2.ONE, 0.26).set_trans(Tween.TRANS_BACK)
+	pc.set_meta("tw", tw)
+
+## chamado pelo Trans quando a abertura termina: o menu aparece subindo
+static func intro() -> void:
+	var pc: Control = panels.get("menu")
+	if pc == null or not pc.is_inside_tree(): return
+	var tw := pc.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(pc, "modulate:a", 1.0, 0.6).set_delay(0.25)
+	pc.set_meta("tw", tw)
+
+## escurecido/desfocado atrás das telas por cima do jogo
+static func _dim_for(id: String) -> void:
+	if dimmer == null: return
+	var want := 0.0
+	if id in ["pause", "cont", "over"]: want = 1.0
+	elif id in SUBS or id == "rank" or id == "ctl": want = 0.75
+	if _dimTw and _dimTw.is_valid(): _dimTw.kill()
+	if want <= 0.0:
+		dimmer.visible = false
+		return
+	var blur := Q.level() > 0 and id in ["pause", "cont", "over"]
+	dimmer.material = _dimMat if blur else null
+	dimmer.color = Color(0, 0, 0, 0.72 if want >= 1.0 else 0.55)
+	dimmer.visible = true
+	if not dimmer.is_inside_tree(): return
+	dimmer.modulate.a = 0.0
+	_dimTw = dimmer.create_tween().set_parallel(true)
+	_dimTw.tween_property(dimmer, "modulate:a", 1.0, 0.2)
+	if blur:
+		_dimMat.set_shader_parameter("amt", 0.0)
+		_dimTw.tween_method(func(x): _dimMat.set_shader_parameter("amt", x), 0.0, 1.0, 0.3)
+
+## sub-telas do menu (Ajustes, Como jogar)
+static func open_sub(id: String) -> void:
+	if G.state != "menu": return
+	var f := focused()
+	_subFrom = ""
+	for k in N:
+		if N[k] == f: _subFrom = k
+	sub = id
+	on_state("menu")
+
+static func close_sub() -> void:
+	if sub == "": return
+	sub = ""
+	on_state("menu")
+	if _subFrom != "": _focus_later(_subFrom)
 
 static func _focus_later(id: String) -> void:
 	var n: Control = N.get(id)
@@ -775,6 +967,8 @@ static func voltarApp(pode_sair := true) -> bool:
 			Inp.learn = null; set_learn_btn(null); aviso("")
 		else: Inp.fecharCtl()
 		return true
+	if G.state == "menu" and sub != "":
+		close_sub(); return true
 	match G.state:
 		"play": Core.setState("pause"); return true
 		"cont": G.conts = 0; finalOver(); return true
@@ -802,7 +996,7 @@ static func typing() -> bool:
 	return focused() is LineEdit
 
 static func focus_default() -> void:
-	var s: String = "ctl" if Inp.cfgOpen else G.state
+	var s: String = "ctl" if Inp.cfgOpen else (sub if G.state == "menu" and sub != "" else G.state)
 	if _DEFAULT.has(s): _focus_later(_DEFAULT[s])
 
 static func focus_node(id: String) -> void:
@@ -819,8 +1013,10 @@ static func show_ctl(on: bool, from := "menu") -> void:
 	if on:
 		sections["menu"].visible = false; sections["pause"].visible = false
 		aviso("")
+		_animate_in("ctl"); _dim_for("ctl")
 	else:
-		_focus_later("resume" if from == "pause" else "play")
+		_animate_in(from if from == "pause" else "menu"); _dim_for(from if from == "pause" else "menu")
+		_focus_later("resume" if from == "pause" else "ctlBtn")
 
 static func build_acoes() -> void:
 	var g: GridContainer = N["acoes"]
@@ -966,7 +1162,13 @@ static func relayout() -> void:
 			"h1": w.add_theme_font_size_override("font_size", int(clampf(10 * vw, 48, minf(120, sz.y * 0.13))))
 			"h2": w.add_theme_font_size_override("font_size", int(clampf(6 * vw, 36, 64)))
 			"big": w.add_theme_font_size_override("font_size", int(clampf(7 * vw, 40, 72)))
-	N["titulo"].add_theme_constant_override("separation", -int(clampf(10 * vw, 48, minf(120, sz.y * 0.13)) * 0.18))
+	var ww: float = Trans._word("PATRULHA").w
+	h1_size = minf(clampf(10 * vw, 52, minf(118, sz.y * 0.125)), sz.x * 0.86 * 100.0 / maxf(ww, 1.0))
+	if sz.x <= 600: h1_size = minf(sz.x * 0.86 * 100.0 / maxf(ww, 1.0), 80.0)
+	N["titulo"].custom_minimum_size = Vector2(10, h1_size * 1.98)
+	N["subtit"].add_theme_font_size_override("font_size", 16 if sz.x <= 600 else 19)
+	N["fs"].visible = not _mobile(); N["fs2"].visible = not _mobile()
+	N["toqueInfo"].visible = _mobile() or sz.x <= 600
 	# a ajuda do teclado não serve no celular nem em tela estreita
 	N["keys"].visible = not _mobile() and sz.x > 600
 	N["keys"].add_theme_font_size_override("font_size", 13 if sz.x <= 600 else 14)

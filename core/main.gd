@@ -6,6 +6,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_on_resize)
 	_on_resize()
 	Core.boot(self)
+	Post.setup(self)
 
 func _on_resize() -> void:
 	# altura do mundo sempre 900 e largura variável (como o W do original): ajusta o tamanho-base do stretch à janela
@@ -19,6 +20,8 @@ func _on_resize() -> void:
 
 func _process(dt: float) -> void:
 	Core.frame(dt)
+	Q.tick(dt)
+	Post.update(dt)
 	$Stage.queue_redraw()
 
 func _unhandled_input(ev: InputEvent) -> void:
@@ -32,6 +35,7 @@ func _enter_tree() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shot="): _shot = a.substr(7)
 		elif a.begins_with("--frames="): _shot_frames = int(a.substr(9))
+		elif a.begins_with("--cfgglow="): G.cfg.glow = float(a.substr(10))   # teste: brilho do Neon
 		elif a == "--bot" or a.begins_with("--bot="):
 			var b := Node.new(); b.name = "Bot"; b.set_script(load("res://tools/bot.gd")); add_child.call_deferred(b)
 func _physics_process(_dt: float) -> void:

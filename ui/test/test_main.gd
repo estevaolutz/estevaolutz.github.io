@@ -19,6 +19,7 @@ func _ready() -> void:
 			G.score = 5000; G.wave = 9; G.conts = 2
 			Ui.show_cont()
 		"rank": Ui.openRank()
+		"ajustes", "ajuda": Ui.on_state("menu"); Ui.open_sub(tela)
 		_:
 			G.state = tela; Ui.on_state(tela)
 var _pf := 0

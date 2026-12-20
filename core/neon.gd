@@ -144,7 +144,7 @@ static func neon(c, w, build: Callable, a = 1.0) -> void:
 	Cx.begin_path()
 	build.call()
 	var lw: float = float(w) * float(G.cfg.line)
-	var g: float = float(G.cfg.glow)
+	var g: float = float(G.cfg.glow) * Post.halo_scale()
 	var oa := Cx.alpha
 	var k := Cx.col(c)
 	Cx.alpha = oa * af
@@ -225,7 +225,7 @@ static func neon_sh(c, w, sh, x, y, r, rot = 0.0, a = 1.0) -> void:
 	var R := float(r)
 	var st := maxf(0.5, R * 0.04)
 	var rq := maxf(1.0, round(R / st) * st)
-	var key := [sh.hash(), rq, c, w, G.cfg.line, G.cfg.glow, G.LEVE].hash()
+	var key := [sh.hash(), rq, c, w, G.cfg.line, G.cfg.glow, G.LEVE, Post.halo_scale()].hash()
 	var ops = _mc.get(key)
 	if ops == null:
 		var oxf := Cx.xf; var oa := Cx.alpha
@@ -256,7 +256,7 @@ static func glow_text(t, x, y, size, c, align = "left", outline = false) -> void
 	var s := str(t)
 	if s == "": return
 	var al: String = "left" if align == null or str(align) == "" else str(align)
-	var g: float = float(G.cfg.glow)
+	var g: float = float(G.cfg.glow) * Post.halo_scale()
 	var X := float(x); var Y := float(y); var Z := float(size)
 	var ol: float = 2.0 * float(G.cfg.line) if outline else 0.0
 	if not G.LEVE and g > 0.0:

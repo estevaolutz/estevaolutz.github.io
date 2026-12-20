@@ -22,12 +22,14 @@ if [ ! -f "$TPL/android_debug.apk" ]; then
 fi
 KS="$W/debug.keystore"
 [ -f "$KS" ] || keytool -genkeypair -v -keystore "$KS" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-ES="$HOME/Library/Application Support/Godot/editor_settings-4.tres"
-if ! grep -q android_sdk_path "$ES" 2>/dev/null; then
-  mkdir -p "$(dirname "$ES")"
-  [ -f "$ES" ] || printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\n' > "$ES"
-  printf 'export/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$SDK" "$JAVA_HOME" >> "$ES"
-fi
+# o nome do arquivo de ajustes do editor mudou entre versões da Godot: grava nos dois
+for ES in "$HOME/Library/Application Support/Godot/editor_settings-4.tres" "$HOME/Library/Application Support/Godot/editor_settings-${GV}.tres"; do
+  if ! grep -q android_sdk_path "$ES" 2>/dev/null; then
+    mkdir -p "$(dirname "$ES")"
+    [ -f "$ES" ] || printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\n' > "$ES"
+    printf 'export/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$SDK" "$JAVA_HOME" >> "$ES"
+  fi
+done
 export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$KS" GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android
 mkdir -p build
 "$GODOT" --headless --path . --import || true

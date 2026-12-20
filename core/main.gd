@@ -1,0 +1,36 @@
+extends Node2D
+## Laço principal. Chama Core.frame(dt) a cada quadro e pede o redesenho do Stage.
+
+func _ready() -> void:
+	G.ci = $Stage
+	get_viewport().size_changed.connect(_on_resize)
+	_on_resize()
+	Core.boot(self)
+
+func _on_resize() -> void:
+	var r := get_viewport_rect().size
+	G.W = r.x * (G.H / r.y)
+	G.S = 1.0
+
+func _process(dt: float) -> void:
+	Core.frame(dt)
+	$Stage.queue_redraw()
+
+func _unhandled_input(ev: InputEvent) -> void:
+	Inp.on_event(ev)
+
+# ---------- ferramenta de teste: godot -- --shot=/tmp/a.png --frames=60 [--cmd=...] ----------
+var _shot := ""
+var _shot_frames := 60
+var _nf := 0
+func _enter_tree() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--shot="): _shot = a.substr(7)
+		elif a.begins_with("--frames="): _shot_frames = int(a.substr(9))
+func _physics_process(_dt: float) -> void:
+	if _shot == "": return
+	_nf += 1
+	if _nf == _shot_frames:
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(_shot)
+		get_tree().quit()

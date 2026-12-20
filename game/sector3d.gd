@@ -892,7 +892,7 @@ static func mfd(x = null, y = null, w = null, h = null, label = null):
 		for q in [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]]:
 			Cx.move_to(q[0], q[1] + q[3] * k); Cx.line_to(q[0], q[1]); Cx.line_to(q[0] + q[2] * k, q[1])
 	, 0.8)
-	if label: Neon.glow_text(label, x + 8, y + 15, 10, "#9ffcffcc", "left")
+	if label and not _ck_nolbl: Neon.glow_text(label, x + 8, y + 15, 10, "#9ffcffcc", "left")
 
 ## quadraticCurveTo do canvas (o ponto atual é p0)
 static func _quad(p0: Vector2, cp: Vector2, p1: Vector2, n := 18) -> void:
@@ -987,9 +987,28 @@ static func cockpitStatic():
 		var bx := rx2 + mw - 22; var bh := mh * 0.62
 		Neon.neon(CY, 1.4, func(): Cx.rect(bx, my + mh * 0.26, 10, bh), 0.5)
 
-## no original colava a imagem de cockpitStatic (cache); aqui a GPU desenha direto
+## no original colava a imagem de cockpitStatic (cache). Aqui: grava as primitivas uma vez (Cx.rec_begin/rec_end)
+## e só as redesenha por quadro (Cx.play) — a cabine fixa era a parte mais cara do quadro no 3D.
+## Os rótulos das telas (texto) não entram na gravação e são desenhados à parte.
+static var _ck_ops = null
+static var _ck_key := 0
+static var _ck_nolbl := false
+static func _ck_free() -> void: _ck_ops = null
 static func cockpitLayer():
-	cockpitStatic()
+	var key := [G.W, G.H, G.NP, G.cfg.line, G.cfg.glow, G.LEVE, Post.halo_scale()].hash()
+	if _ck_ops == null or key != _ck_key:
+		var oxf := Cx.xf; var oa := Cx.alpha
+		Cx.xf = Transform2D.IDENTITY; Cx.alpha = 1.0
+		_ck_nolbl = true
+		Cx.rec_begin(); cockpitStatic(); _ck_ops = Cx.rec_end()
+		_ck_nolbl = false
+		Cx.xf = oxf; Cx.alpha = oa; _ck_key = key
+		if G.ci and not G.ci.tree_exiting.is_connected(_ck_free): G.ci.tree_exiting.connect(_ck_free)
+	Cx.play(_ck_ops, Cx.xf, Cx.alpha)
+	var W: float = G.W; var H: float = G.H; var mid := W / 2; var cw := minf(W * 0.11, H * 0.17)
+	var mw := minf(W * 0.19, 280); var my := H * 0.845; var lx := mid - cw * 1.3 - mw - W * 0.015; var rx2 := mid + cw * 1.3 + W * 0.015
+	Neon.glow_text("ARMAS", lx + 8, my + 15, 10, "#9ffcffcc", "left")
+	Neon.glow_text("J2" if G.NP == 2 else "VOO", rx2 + 8, my + 15, 10, "#9ffcffcc", "left")
 
 static func _blip(rx: float, ry: float, R: float, c: Dictionary, x: float, z: float, col, r: float, hdr: float) -> void:
 	var bx: float = (x - c.x) / 1400.0; var by := -clampf(z / 4600.0, 0, 1.2)
@@ -1041,9 +1060,13 @@ static func drawCockpit(all = null):
 	# radar com varredura (a nave no centro, frente para cima)
 	var rx := mid; var ry := H * 0.9; var R := minf(cw * 0.78, H * 0.075)
 	var sa: float = G.time * 2.6
-	for k in 6:
-		var b := sa - k * 0.1
-		Neon.neon(CY, 2, func(): Cx.move_to(rx, ry); Cx.line_to(rx + cos(b) * R, ry + sin(b) * R), 0.7 - k * 0.11)
+	# varredura: rastro em leque (um polígono com degradê) + traço neon na frente (antes: 6 traços neon)
+	var fan := PackedVector2Array([Cx.xf * Vector2(rx, ry)]); var fc := PackedColorArray([Cx.with_alpha(CY, 0.3)])
+	for k in 9:
+		var b := sa - 0.6 + k * 0.075
+		fan.append(Cx.xf * Vector2(rx + cos(b) * R, ry + sin(b) * R)); fc.append(Cx.with_alpha(CY, 0.3 * k / 8.0))
+	G.ci.draw_polygon(fan, fc)
+	Neon.neon(CY, 2, func(): Cx.move_to(rx, ry); Cx.line_to(rx + cos(sa) * R, ry + sin(sa) * R), 0.75)
 	var bh := 1.0 if G.LEVE else 1.0 + 0.6 * glow
 	for e in all:
 		if e.get("isPart"): continue
@@ -1067,11 +1090,16 @@ static func drawCockpit(all = null):
 	# tela da esquerda: bombas, escudo e arma
 	var mw := minf(W * 0.19, 280); var mh := H * 0.105; var my := H * 0.845; var lx := mid - cw * 1.3 - mw - W * 0.015; var rx2 := mid + cw * 1.3 + W * 0.015
 	Core.bombHud(lx + 6, my + mh * 0.5, P.bombs, P.col if G.NP == 2 else "#ffffff", "left")
-	for i in 3:
+	# cargas de escudo: acesas num traço só e apagadas noutro (antes: 3 traços)
+	for on in [true, false]:
+		var ns: int = P.shield
+		if (on and ns <= 0) or (not on and ns >= 3): continue
 		Neon.neon(Core.POW.E.col, 2, func():
-			var x := lx + 20 + i * 22; var y := my + mh * 0.82
-			Cx.move_to(x + 7, y); Cx.arc(x, y, 7, 0, TAU)
-		, 1.0 if i < P.shield else 0.18)
+			for i in 3:
+				if (i < ns) != on: continue
+				var x := lx + 20 + i * 22; var y := my + mh * 0.82
+				Cx.move_to(x + 7, y); Cx.arc(x, y, 7, 0, TAU)
+		, 1.0 if on else 0.18)
 	if mw > 150:
 		var wc = "#9ffcff" if P.weapon == "base" else Core.POW[{"laser": "L", "missil": "M", "onda": "O"}[P.weapon]].col
 		Neon.glow_text(str(Core.WEAP[P.weapon]).to_upper(), lx + mw - 8, my + 15, 10, wc, "right")
@@ -1252,7 +1280,10 @@ static func draw3d():
 		if OS.get_cmdline_user_args().has("--s3dperf"):   # DEBUG: custo de CPU do mundo nos dois caminhos
 			var t1 := Time.get_ticks_usec(); _world2d(); var t2 := Time.get_ticks_usec()
 			_pf.n += 1; _pf.gpu += t1 - t0; _pf["2d"] += t2 - t1
-			if _pf.n % 300 == 0: print("S3PERF setor %d fase %s: mundo GPU %.2f ms | mundo 2D %.2f ms" % [G.V3.sector, G.V3.phase, _pf.gpu / 300000.0, _pf["2d"] / 300000.0]); _pf.gpu = 0; _pf["2d"] = 0
+			var t3 := Time.get_ticks_usec(); _overlay3d(all); _pf.ov = _pf.get("ov", 0) + Time.get_ticks_usec() - t3
+			if _pf.n % 60 == 0:
+				print("S3PERF setor %d fase %s: mundo GPU %.2f ms | mundo 2D %.2f ms | cabine+HUD %.2f ms" % [G.V3.sector, G.V3.phase, _pf.gpu / 60000.0, _pf["2d"] / 60000.0, _pf.ov / 60000.0]); _pf.gpu = 0; _pf["2d"] = 0; _pf.ov = 0
+			return
 		_overlay3d(all); return
 	_overlay3d(_world2d())
 

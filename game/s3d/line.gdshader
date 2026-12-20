@@ -1,7 +1,7 @@
 // Linha neon do setor 3D: cada segmento vira um quad voltado para a tela (expandido aqui, em pixels),
 // com núcleo branco, traço colorido e halo suave; some na distância (névoa escura) e é cortado no plano
 // próximo (NEAR) como o seg3 do 2D. Mistura aditiva, sem luz, sem profundidade.
-// Atributos: VERTEX = esta ponta; CUSTOM0 = (outra ponta xyz, lado ±1); COLOR = cor; UV.x = largura (px de 900).
+// Atributos: VERTEX = esta ponta; CUSTOM0 = (outra ponta xyz, lado: ±1 na ponta A, ±2 na ponta B); COLOR = cor; UV.x = largura (px de 900).
 // Na MultiMesh: INSTANCE_CUSTOM = (mult. de largura, alfa, branco 0–1, -).
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, depth_test_disabled, cull_disabled, skip_vertex_transform, fog_disabled;
@@ -65,10 +65,12 @@ void vertex() {
 	// halo limitado pelo comprimento do traço na tela: peças pequenas/distantes não viram "cata-ventos"
 	float hw = wc + min(wc * (halo - 1.0), max(L * 0.3, 0.5)) + 1.0;   // meia-largura do quad (px)
 	v_core = wc / hw;
-	v_side = cu.w;
+	float side = sign(cu.w);
+	float isb = step(1.5, abs(cu.w));
+	v_side = side;
 	float depth = -a.z;
 	v_fade = clamp(1.35 - depth / fade_far, fade_min, 1.0) * al;
-	vec2 o = n * cu.w * hw - dir * wc;                        // um pouco além da ponta (junta os traços)
+	vec2 o = n * side * (1.0 - 2.0 * isb) * hw - dir * wc * 0.6;   // na ponta B a direção vem invertida                        // um pouco além da ponta (junta os traços)
 	ca.xy += o / hv * ca.w;
 	if (off) ca = vec4(2.0, 2.0, 2.0, 1.0);
 	POSITION = ca;

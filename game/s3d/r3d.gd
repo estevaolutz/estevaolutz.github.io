@@ -54,7 +54,7 @@ static func active() -> bool:
 # ---------------------------------------------------------------- criação / liberação
 static func ensure(V: Dictionary) -> void:
 	if not active(): _build()
-	var lv := Q.level()
+	var lv := 0 if OS.get_cmdline_user_args().has("--s3dleve") else Q.level()   # --s3dleve: testa o nível 0
 	if lv != _lvl: _apply_level(lv)
 	if sector != int(V.sector): _build_bg(int(V.sector))
 	_fit_size()
@@ -92,12 +92,19 @@ static func _build() -> void:
 	sector = -1; _lvl = -1; res_h = 0; debris = []; shocks = []; _t_last = -1.0
 	var host: Node = G.ci.get_parent() if G.ci and G.ci.get_parent() else G.ci
 	host.add_child(vp)
+	vp.tree_exiting.connect(_release)   # fim do jogo/cena: solta os recursos guardados em variáveis estáticas
 
 static func free_all() -> void:
 	if active():
 		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
-		vp.get_parent().remove_child(vp); vp.queue_free()
+		if vp.tree_exiting.is_connected(_release): vp.tree_exiting.disconnect(_release)
+		if vp.get_parent(): vp.get_parent().remove_child(vp)
+		vp.queue_free()
+	_release()
+
+static func _release() -> void:
 	vp = null; root = null; cam = null; mms = {}; bg = {}; sector = -1; debris = []; shocks = []
+	mat_dyn = null; mat_mm = null; mat_bg = null; mat_star = null; dyn_mesh = null; dyn_mi = null
 
 static func _mat(inst: bool) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = LINE_SH
@@ -128,7 +135,7 @@ static func _push(V: PackedVector3Array, O: PackedFloat32Array, C: PackedColorAr
 		a: Vector3, b: Vector3, c: Color, w: float, ua := 0.0, ub := 0.0) -> void:
 	var n := V.size()
 	V.append(a); V.append(a); V.append(b); V.append(b)
-	O.append_array([b.x, b.y, b.z, -1.0, b.x, b.y, b.z, 1.0, a.x, a.y, a.z, 1.0, a.x, a.y, a.z, -1.0])
+	O.append_array([b.x, b.y, b.z, -1.0, b.x, b.y, b.z, 1.0, a.x, a.y, a.z, -2.0, a.x, a.y, a.z, 2.0])   # |w| = 2: ponta B
 	C.append(c); C.append(c); C.append(c); C.append(c)
 	U.append(Vector2(w, ua)); U.append(Vector2(w, ua)); U.append(Vector2(w, ub)); U.append(Vector2(w, ub))
 	I.append_array([n, n + 1, n + 3, n, n + 3, n + 2])

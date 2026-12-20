@@ -2,13 +2,28 @@
 # Gera o APK de teste do Patrulha Neon no Mac (Godot 4.8 + Android SDK já instalado).
 # Uso: cd <pasta do projeto> && bash tools/build_apk_mac.sh
 set -e
-cd "$(dirname "$0")/.."
+echo "== build_apk_mac.sh =="
 GV=4.8
-SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"
-[ -d "$SDK" ] || { echo "Android SDK não encontrado em $SDK — defina ANDROID_HOME"; exit 1; }
-JAVA_HOME="${JAVA_HOME:-$(/usr/libexec/java_home -v 17 2>/dev/null || /usr/libexec/java_home 2>/dev/null)}"
-[ -n "$JAVA_HOME" ] || { echo "JDK não encontrado (precisa do JDK 17)"; exit 1; }
-export JAVA_HOME
+# Android SDK: variável de ambiente ou lugares de costume
+SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+for d in "$SDK" "$HOME/Library/Android/sdk" "/opt/homebrew/share/android-commandlinetools" "/usr/local/share/android-commandlinetools" "$HOME/Android/sdk" "$HOME/android-sdk"; do
+  if [ -n "$d" ] && [ -d "$d/platform-tools" -o -d "$d/build-tools" ]; then SDK="$d"; break; fi
+done
+echo "Android SDK: ${SDK:-NÃO ENCONTRADO}"
+[ -n "$SDK" ] && [ -d "$SDK" ] || { echo "ERRO: Android SDK não encontrado. Procurei em ~/Library/Android/sdk e nas pastas do Homebrew."; exit 1; }
+ls "$SDK" || true
+# Java (JDK 17): java_home, Android Studio, Homebrew
+JAVA_HOME="${JAVA_HOME:-}"
+[ -n "$JAVA_HOME" ] || JAVA_HOME="$(/usr/libexec/java_home -v 17 2>/dev/null || true)"
+for d in "/Applications/Android Studio.app/Contents/jbr/Contents/Home" "/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home" "/usr/local/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home" "/opt/homebrew/opt/openjdk/libexec/openjdk.jdk/Contents/Home"; do
+  [ -n "$JAVA_HOME" ] && break
+  [ -x "$d/bin/java" ] && JAVA_HOME="$d"
+done
+[ -n "$JAVA_HOME" ] || JAVA_HOME="$(/usr/libexec/java_home 2>/dev/null || true)"
+echo "Java: ${JAVA_HOME:-NÃO ENCONTRADO}"
+[ -n "$JAVA_HOME" ] || { echo "ERRO: JDK não encontrado (precisa do JDK 17)."; exit 1; }
+"$JAVA_HOME/bin/java" -version 2>&1 | head -1
+export JAVA_HOME PATH="$JAVA_HOME/bin:$PATH"
 W="$HOME/.godot-build"; mkdir -p "$W"
 GODOT="$W/Godot.app/Contents/MacOS/Godot"
 if [ ! -x "$GODOT" ]; then

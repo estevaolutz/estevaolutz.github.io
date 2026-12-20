@@ -8,6 +8,11 @@ func _ready() -> void:
 	Core.boot(self)
 
 func _on_resize() -> void:
+	# altura do mundo sempre 900 e largura variável (como o W do original): ajusta o tamanho-base do stretch à janela
+	var ws := get_window().size
+	if ws.y > 0:
+		var want := Vector2i(int(round(900.0 * ws.x / ws.y)), 900)
+		if get_window().content_scale_size != want: get_window().content_scale_size = want
 	var r := get_viewport_rect().size
 	G.W = r.x * (G.H / r.y)
 	G.S = 1.0

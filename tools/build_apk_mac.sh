@@ -42,12 +42,14 @@ export JAVA_HOME PATH="$JAVA_HOME/bin:$PATH"
 W="$HOME/.godot-build"; mkdir -p "$W"
 GODOT="$W/Godot.app/Contents/MacOS/Godot"
 if [ ! -x "$GODOT" ]; then
-  curl -L -o "$W/godot.zip" "https://github.com/godotengine/godot/releases/download/${GV}-stable/Godot_v${GV}-stable_macos.universal.zip"
+  GA=$([ "$(uname -m)" = "arm64" ] && echo arm64 || echo x86_64)
+  curl -fL -o "$W/godot.zip" "https://github.com/godotengine/godot/releases/download/${GV}-stable/Godot_v${GV}-stable_macos.${GA}.zip"
   (cd "$W" && unzip -q -o godot.zip)
+  [ -x "$GODOT" ] || { APP="$(ls -d "$W"/*.app | head -1)"; [ -n "$APP" ] && [ "$APP" != "$W/Godot.app" ] && mv "$APP" "$W/Godot.app"; }
 fi
 TPL="$HOME/Library/Application Support/Godot/export_templates/${GV}.stable"
 if [ ! -f "$TPL/android_debug.apk" ]; then
-  curl -L -o "$W/tpl.tpz" "https://github.com/godotengine/godot/releases/download/${GV}-stable/Godot_v${GV}-stable_export_templates.tpz"
+  curl -fL -o "$W/tpl.tpz" "https://github.com/godotengine/godot/releases/download/${GV}-stable/Godot_v${GV}-stable_export_templates.tpz"
   mkdir -p "$TPL" && (cd "$W" && rm -rf templates && unzip -q -o tpl.tpz && cp -R templates/* "$TPL/")
 fi
 KS="$W/debug.keystore"

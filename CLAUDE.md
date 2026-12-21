@@ -53,7 +53,22 @@ Leia também `tools/original_CLAUDE.md` (notas de design do original — é a es
 - Modos completos com piloto automático (a IA do original pilota o jogador):
   `godot --headless --path . -- --test=modo_race --shot=/tmp/x.png --frames=40000` (também modo_elim, modo_tt,
   modo_battle, modo_champ, modo_2j) — termina na tela de resultado e imprime o resultado.
-- Pista idêntica à web: `node tools/track_test.cjs` × `godot --headless --path . -s res://tools/track_test.gd`.
+- Pistas: `godot --headless --path . -s res://tools/audita.gd` (tem de terminar com "TOTAL de problemas: 0"); `--test=ia0..4` (2 voltas só com a IA:
+  quedas, batidas, tempo parado de cada nave); `--test=verN --s=METROS` (nave num ponto qualquer) e `--test=aereaN` (vista do alto).
+- `tools/track_test.*` (Godot × web): desde 21/12/2026 as pistas e a geometria **divergiram de propósito** da web; o teste ficou só como histórico.
+
+## Pistas (revisão de 21/12/2026)
+- **Identidade por lugar**: Metrópole = curvões e viaduto; Cânion = loopings e saltos; Selva = serpentinas, grampos, chicanes; Abismo = espirais,
+  parede, cascata; Tempestade = tudo. Roteiro (ordem dos momentos) escrito à mão em `tools/gera_pistas.cpp`; o gerador só escolhe as ligações.
+- **Regras que a auditoria cobra**: 16 m livres sobre a pista; 120 m de visão reta antes de obstáculo e 110 m depois de salto; turbo sem curva fechada
+  nos 170 m seguintes; caixa fora de curva, a cada 1,6 km no máximo; recarga a cada 4,3 km no máximo; conexão final quase reta (90–280 m); UMA fenda simples por pista.
+- **Geometria** (`core/track.gd`): giro espalhado em 110 m conservando o total (`_spread`), rampas em 14 m (só peças do grupo Relevo); `ez` = entrada e saída
+  suaves de looping, torção, espiral e parede; inclinação lateral automática pela curvatura (`_autobank`; `bk` reforça) no lugar do `bank` fixo.
+  Rampas de salto não foram tocadas. Torções de 360° têm 312 a 338 m (eram 130 a 169): a laje não tapa mais a nave.
+- **Fechamento automático**: se a Bézier daria quina ou raio < 40 m, usa arco + reta + arco (`_dubins`, raio 85). Pistas salvas e códigos CF1: seguem
+  carregando e fechando, mas peças alongadas mudam um pouco o desenho delas.
+- Peças novas: `curvaoE/D` (Curvão inclinado) e `cascata`. O ponto mais baixo (`T.minY`) conta a borda inclinada, para a laje não entrar no chão.
+- Para refazer uma pista: `pecas_txt.gd` → `gera_pistas.cpp` → colar em `PRESETS` → `audita.gd` → `--test=iaN`. Mudar peças zera o recorde e o fantasma dela.
 
 ## APK de teste (no Mac)
 Dois cliques em `tools/Gerar APK Circuito Fantasma.command`: baixa/atualiza a branch em ~/Projetos/circuito-fantasma-godot

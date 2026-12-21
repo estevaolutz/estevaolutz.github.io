@@ -12,6 +12,32 @@ const SC := {
 	'largada': [0, 140], 'reta': [0, 600], 'loop': [1, 150], 'tubo': [2, 90], 'cockpit': [0, 400], 'espiral': [3, 120],
 }
 
+## ia0..ia4: 2 voltas só com a IA; no fim, por nave: melhor volta, quedas, explosões, batidas, tempo quase parada e onde caiu
+static var _slow := {}
+static func _ia() -> void:
+	var R: Dictionary = G.race
+	for r in R.racers:
+		if R.time > 6 and r.fall <= 0 and r.v < 25 and not r.fin: _slow[r.id] = _slow.get(r.id, 0) + 1
+	if R.end: R.end = 1e9             # espera todo mundo chegar
+	var done: bool = R.racers.all(func(r): return r.fin)
+	if not done and R.time < 420: return
+	var ids: Array = R.def.pieces
+	print("IA %s (%.0f m)" % [R.def.name, R.T.L])
+	for r in R.racers:
+		print("  %-14s fim=%s melhor=%.1f quedas=%d paredes=%d parada=%.1fs %s" % [r.name, "%.1f" % r.ft if r.fin else "NAO (volta %d, s=%.0f)" % [r.lap, r.s], r.best, r.falls, r.wh, _slow.get(r.id, 0) / 60.0,
+			r.fl.map(func(x: String): var k := int(x.rstrip('0123456789').split('a')[0].split('s')[0].split('X')[0].split('h')[0]); return (ids[k] if k >= 0 else "conexao") + x)])
+	G.main.get_tree().quit()
+
+## verN --s=METROS: a nave (com o piloto automático e rivais em volta) num ponto qualquer da pista N.  aereaN: a pista N vista do alto
+static func _arg(k: String, d: float) -> float:
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--" + k + "="): return float(a.substr(k.length() + 3))
+	return d
+static func _aerea() -> void:
+	var T: Trk.TrackT = G.race.T; var c := Vector3((T.box[0] + T.box[1]) / 2, (T.minY + T.maxY) / 2, (T.box[2] + T.box[3]) / 2)
+	var d := maxf(T.box[1] - T.box[0], (T.box[3] - T.box[2]) * .9) * _arg("d", .8); var a := _arg("yaw", 3.6)
+	var cam := Rd.mkCam(c + Vector3(cos(a) * d, d * .7, sin(a) * d), c, Vector3.UP, 0, 0, G.W, G.H, .9); cam.far = d * 3
+	Scene.views[0].set_cam(cam); Scene.frame([cam], cam.far)
+
 static func start(n: String) -> void:
 	name = n; seed(12345); Save.no_disk = true
 	if n == 'menu': return
@@ -23,9 +49,12 @@ static func start(n: String) -> void:
 		'ctl': Ui.openCtl('menu'); return
 		'builder': Bld.openBuilder({name='Cópia de Vale dos Loopings', pieces=Trk.PRESETS[1].pieces}); return
 		'builder0': Bld.openBuilder(); return
+		'paleta': Bld.openBuilder({name='Peças novas', pieces=['reta', 'curvaoE', 'cascata', 'curvaoE', 'pareda', 'curvaoE', 'parafuso']}); return
 	var sc: Array = SC.get(n, [0, 100]); var tr: int = sc[0]
 	G.cfg.players = 1; G.cfg.gm = 'race'; G.cfg.ai = 5; G.cfg.cock = [0, 0]; G.cfg.auto = 0
-	if n.begins_with('pista') or n == 'fx': Inp.autopilot = true        # lugar de cada pista, com o piloto automático
+	if n.begins_with('ia'): tr = int(n.substr(2)); G.cfg.laps = 2; G.cfg.ai = 6
+	if n.begins_with('ver') or n.begins_with('aerea'): tr = int(n.right(1))
+	if n.begins_with('ver') or n.begins_with('pista') or n.begins_with('ia') or n == 'fx': Inp.autopilot = true        # lugar de cada pista, com o piloto automático
 	if n.begins_with('modo_'):
 		Inp.autopilot = true; G.cfg.laps = 1
 		var gm := n.substr(5)
@@ -45,6 +74,10 @@ static func start(n: String) -> void:
 		for r in R.racers:
 			r.lap = 0; r.v = 88.0; r.s = s0 + (-16.0 if r.human else r.id * 9.0 - 8.0); r.d = 0.0 if r.human else [-19.0, 14.0, -10.0, 20.0, -4.0, 9.0][r.id % 6]
 		return
+	if n.begins_with('ver'):
+		R.time = 1.0
+		for r in R.racers:
+			r.lap = 0; r.v = 85.0; r.s = fposmod(_arg("s", 0) + (0.0 if r.human else r.id * 16.0 + 14.0), R.T.L); r.d = 0.0 if r.human else [-14.0, 12.0, -6.0, 16.0, 4.0][r.id % 5]
 	match n:
 		'reta', 'giro90': Inp.KEYS['KeyW'] = 1
 		'cockpit':
@@ -69,7 +102,10 @@ static func _asa() -> void:
 static func tick() -> void:
 	f += 1
 	if name == 'giro90' and f > 20: Inp.KEYS['KeyC'] = 1
+	if name == 'paleta': Bld.W.palScroll.scroll_horizontal = int(_arg('x', 1700))
 	if name == 'asa' and f == 2: _asa()
+	if name.begins_with('aerea'): _aerea()
+	if name.begins_with('ia') and G.race != null: _ia()
 	if name == 'fx' and f in [230, 234, 238]:       # explosão, pulso e pouso, todos à vista
 		var R: Dictionary = G.race; var h: Dictionary
 		for r in R.racers: if r.human: h = r

@@ -52,6 +52,7 @@ Barramentos: Master (compressor −16 dB 4:1 como o original) ← Fx (volume de 
 
 ## Testes e ferramentas (`tools/`)
 - `web_shots.py` / `godot_shots.sh` / `tests.gd`: capturas lado a lado web × Godot nas mesmas cenas.
-- `track_test.cjs` / `track_test.gd`: as 5 pistas prontas têm os mesmos números nos dois (diferença < 1 cm/km).
+- `track_test.cjs` / `track_test.gd`: comparação com a web (histórico; as pistas divergiram em 21/12/2026).
+- `audita.gd` (auditoria das pistas), `gera_pistas.cpp` + `pecas_txt.gd` (gerador), `mapa.py` (planta e perfil).
 - `--test=modo_*`: corrida inteira de cada modo com piloto automático.
 - `build_apk_mac.sh`, `Gerar APK Circuito Fantasma.command`: APK de teste no Mac (igual ao do Patrulha Neon).

@@ -28,7 +28,7 @@ Leia também `tools/original_CLAUDE.md` (notas de design do original — é a es
 7. **Desenho 2D** (céu, HUD, cockpit, nomes, ícones): `Cv.*` imita o `ctx.*` do canvas (ver `core/cv.gd`).
    Coordenadas em px "CSS": `G.W × G.H` = tela física ÷ devicePixelRatio (no Android, densidade/160), como no navegador.
 8. **Som**: `S.nome(a,b)` → `Snd.sfx('nome', a, b)`; `S.boom(v,big)` → `Snd.boom(v, big)`; engineOn/Off/Upd iguais.
-   Os efeitos são síntese própria (ver "Efeitos sonoros"); `tools/audio/render.py` só interessa à trilha antiga (não rode: sobrescreve assets/sfx).
+   Os efeitos são síntese própria (ver "Efeitos sonoros").
 9. **Entrada**: `Inp.inputFor(pi)` (teclado, toque, joystick) e `Race.aiInput(r)` devolvem o mesmo formato
    `{st, ac, br, fi, ab, tb, kn, cm}`. Joystick com os nomes do Estevão: X = baixo (0), Círculo = direita (1),
    Quadrado = esquerda (2), Triângulo = cima (3), LB, RB, LT, RT, Select, Start, L3, R3, Direcional, Home.
@@ -45,6 +45,18 @@ Leia também `tools/original_CLAUDE.md` (notas de design do original — é a es
   do 3D (640/1000/1440 linhas), alcance da vista, prédios extras, partículas, distorção e borrão do turbo. O automático
   começa em médio no celular e desce sozinho se o quadro passar de 24 ms.
 - Renderizador **gl_compatibility** em tudo (Android sem Vulkan também roda; é o mesmo que os testes usam).
+
+## Trilha (`audio/musica.gd` + `tools/audio/musica*.py`)
+- Seis temas originais, compostos e sintetizados por código (nenhuma amostra de terceiros): menu (ré menor, 96), Metrópole (synthwave/techno,
+  fá menor, 128), Cânion (big beat, mi frígio, 138), Selva (electro orgânico, lá dórico, 124), Abismo (techno em meio-tempo, fá# frígio, 140),
+  Tempestade (drum'n'bass, sol menor, 174). `Musica.LUGAR` segue a ordem de `Tema.T`.
+- Cada lugar tem 2 arquivos: base (48 compassos) e `_x` (16 compassos, camada da última volta), em fase num `AudioStreamSynchronized`. A camada entra
+  no compasso seguinte a `Snd.TEMPO = 146` e sai em ~3 s. A base precisa ter número inteiro de vezes o tamanho da camada, amostra por amostra.
+- Refazer: `python3 tools/audio/musica.py [tema | tema_x]` (numpy, scipy, gcc, ffmpeg; 1 a 2 min por arquivo) e medir com
+  `python3 tools/audio/musica_analise.py` (LUFS, pico, grave, emenda, oitavas, choques de semitom). Alvos: base -16 LUFS, camada -19,5,
+  pico <= -1 dBTP já no OGG, lado (S) sem grave abaixo de 170 Hz, total <= 9 MB. Laço circular: cauda, reverb e compressor dobram sobre o começo.
+- Navegador: sem threads, player em STREAM corta a cada engasgo de quadro (medido); por isso lá são dois players em SAMPLE iniciados
+  juntos (`Musica.WEB`). Fora do navegador, STREAM com `AudioStreamSynchronized`.
 
 ## Testes
 - Capturas: `tools/shot.sh` (só desenha os últimos quadros: rápido). Telas lado a lado com a web: `tools/godot_shots.sh`.

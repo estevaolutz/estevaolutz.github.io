@@ -150,7 +150,7 @@ static func buildStatic(T: Trk.TrackT, o := {}) -> Array:
 		z += st
 	chunks.append(_chunk(b, true))
 	# torres da cidade
-	if not o.get("builder"):
+	if true:
 		b = Buf.new()
 		var TW := sty('tower'); var TH := sty('towerHi'); var BC := sty('beacon')
 		for t in T.towers:

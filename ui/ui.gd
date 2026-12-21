@@ -1,21 +1,868 @@
 class_name Ui
-## (provisório) telas
+## "TELAS" do original (HTML/CSS) refeitas com nós Control, no mesmo visual: menu, escolha de pista (select),
+## como jogar (help), pausa, resultado, controles do joystick (ctl), código da pista (codeM), aviso (toast),
+## dica do controle (gpHint), botões de pausa/câmera e os controles de toque (ui/touch.gd).
+## Tamanhos em px CSS (G.W x G.H). Navegação pelo controle/teclado = navMove/navOk/navBack (espacial, como no JS).
+
+const SKIN := preload("res://ui/skin.gd")
+const INK := Color(0.953, 0.925, 1.0)
+const MUTED := Color(0.725, 0.659, 0.902)       # #b9a8e6
+const SOFT := Color(0.839, 0.784, 1.0)          # #d6c8ff
+const CY := Color(0.184, 0.941, 0.784)          # #2ff0c8
+const YEL := Color(1.0, 0.882, 0.302)           # #ffe14d
+const PINK := Color(1.0, 0.239, 0.498)          # #ff3d7f
+
 static var CT := {open=0, pi=0, cap=null, from='menu'}
-static func showScreen(_id: String) -> void: pass
-static func setTouch() -> void: pass
-static func showResults() -> void: pass
-static func camLabel() -> void: pass
-static func typing() -> bool: return false
-static func toggleFs() -> void: pass
-static func renderCtl() -> void: pass
-static func closeCtl() -> void: pass
-static func pause(_on: bool) -> void: pass
-static func navMove(_dx, _dy) -> void: pass
-static func navOk() -> void: pass
-static func navBack() -> void: pass
-static func navFix() -> void: pass
-static func capPoll() -> void: pass
-static func ctlLive() -> void: pass
-static func gpHint(_on: bool) -> void: pass
-static func setup(_p) -> void: pass
-static func androidBack() -> void: pass
+static var layer: CanvasLayer
+static var root: Control
+static var screens := {}
+static var cur := ''
+static var gpf := false        # foco visível (navegação por controle/teclado), como a classe .gpf do original
+static var toast_lbl: PanelContainer
+static var toast_t := 0.0
+static var hint: PanelContainer
+static var pauseBtn: Button
+static var camBtn: Button
+static var touch: Control
+static var W := {}             # widgets por id (como os $('id') do original)
+
+# ---------- fábrica de widgets ----------
+static func font(w: int) -> Font: return Cv.font_res(w)
+
+static func btn(text: String, kind := "", fs := 15, minh := 44.0, cb = null) -> Button:
+	var b := Button.new(); b.text = text; b.focus_mode = Control.FOCUS_ALL
+	b.add_theme_font_override("font", font(600)); b.add_theme_font_size_override("font_size", fs)
+	var c := Color.WHITE if kind == 'main' else INK
+	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]: b.add_theme_color_override(k, c)
+	b.add_theme_color_override("font_disabled_color", MUTED)
+	var e := StyleBoxEmpty.new(); e.content_margin_left = 16; e.content_margin_right = 16; e.content_margin_top = 10; e.content_margin_bottom = 10
+	for k in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]: b.add_theme_stylebox_override(k, e)
+	b.custom_minimum_size.y = minh
+	var s = SKIN.new(); s.kind = kind; b.add_child(s); b.set_meta("skin", s)
+	if cb != null: b.pressed.connect(func(): gpf_from_pointer(); cb.call())
+	b.mouse_entered.connect(func(): pass)
+	return b
+
+static func pad_btn(b: Button, l: float, t: float, r := -1.0, bt := -1.0) -> void:
+	var e := StyleBoxEmpty.new(); e.content_margin_left = l; e.content_margin_right = l if r < 0 else r; e.content_margin_top = t; e.content_margin_bottom = t if bt < 0 else bt
+	for k in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]: b.add_theme_stylebox_override(k, e)
+
+static func skin(b: Control): return b.get_meta("skin") if b.has_meta("skin") else null
+static func set_sel(b: Control, on: bool) -> void:
+	var s = skin(b)
+	if s: s.sel = on; s.queue_redraw()
+
+static func lbl(text: String, fs := 16, col := INK, w := 400, wrap := false) -> Label:
+	var l := Label.new(); l.text = text
+	l.add_theme_font_override("font", font(w)); l.add_theme_font_size_override("font_size", fs); l.add_theme_color_override("font_color", col)
+	if wrap: l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return l
+
+static func panel_box(maxw: float, pad := 22.0) -> PanelContainer:
+	var p := PanelContainer.new()
+	var s := StyleBoxFlat.new(); s.bg_color = Color(12 / 255.0, 6 / 255.0, 32 / 255.0, .86); s.border_color = Color(138 / 255.0, 92 / 255.0, 1, .45)
+	s.set_border_width_all(1); s.set_corner_radius_all(16); s.shadow_color = Color(138 / 255.0, 92 / 255.0, 1, .25); s.shadow_size = 20; s.anti_aliasing = true
+	s.content_margin_left = pad; s.content_margin_right = pad; s.content_margin_top = pad; s.content_margin_bottom = pad
+	p.add_theme_stylebox_override("panel", s)
+	p.custom_minimum_size.x = 0; p.set_meta("maxw", maxw)
+	return p
+
+static func vbox(gap := 10) -> VBoxContainer:
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", gap); return v
+static func hbox(gap := 10) -> HBoxContainer:
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", gap); return h
+
+## tela cheia por cima de tudo, com o conteúdo centralizado (.screen do CSS: padding 16)
+static func screen(id: String, content: Control, pad := 16.0) -> Control:
+	var s := Control.new(); s.name = id; s.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); s.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var m := MarginContainer.new(); m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for k in ["margin_left", "margin_right", "margin_top", "margin_bottom"]: m.add_theme_constant_override(k, int(pad))
+	s.add_child(m)
+	var c := CenterContainer.new(); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; m.add_child(c)
+	c.add_child(content)
+	s.visible = false; root.add_child(s); screens[id] = s
+	s.set_meta("content", content)
+	return s
+
+# ---------- montagem ----------
+static func setup(parent: Node) -> void:
+	layer = CanvasLayer.new(); layer.layer = 10; parent.add_child(layer)
+	root = Control.new(); root.name = "UI"; root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var th := Theme.new(); th.default_font = font(400); th.default_font_size = 16; root.theme = th
+	for sb in ["HScrollBar", "VScrollBar"]:
+		var g := StyleBoxFlat.new(); g.bg_color = Color(138 / 255.0, 92 / 255.0, 1, .45); g.set_corner_radius_all(3)
+		var gh := StyleBoxFlat.new(); gh.bg_color = Color(1, 61 / 255.0, 127 / 255.0, .7); gh.set_corner_radius_all(3)
+		var bgs := StyleBoxFlat.new(); bgs.bg_color = Color(0, 0, 0, 0)
+		if sb == "HScrollBar": bgs.content_margin_top = 3; bgs.content_margin_bottom = 3
+		else: bgs.content_margin_left = 3; bgs.content_margin_right = 3
+		th.set_stylebox("grabber", sb, g); th.set_stylebox("grabber_highlight", sb, gh); th.set_stylebox("grabber_pressed", sb, gh); th.set_stylebox("scroll", sb, bgs); th.set_stylebox("scroll_focus", sb, bgs)
+	layer.add_child(root)
+	touch = (load("res://ui/touch.gd") as GDScript).new(); root.add_child(touch)
+	Bld.build_ui(root)
+	_menu(); _select(); _help(); _pause(); _results(); _ctl(); _code()
+	# botões de pausa e câmera (#pauseBtn, #camBtn)
+	pauseBtn = btn('II', '', 15, 36, func(): pause(not G.paused)); pad_btn(pauseBtn, 14, 4); root.add_child(pauseBtn); pauseBtn.visible = false
+	skin(pauseBtn).modulate.a = .62
+	camBtn = btn('CAM', '', 13, 36, func(): Race.toggleCock(0)); pad_btn(camBtn, 12, 4); root.add_child(camBtn); camBtn.visible = false
+	skin(camBtn).modulate.a = .62
+	# dica do controle e aviso
+	hint = PanelContainer.new(); var hs := StyleBoxFlat.new(); hs.bg_color = Color(12 / 255.0, 6 / 255.0, 32 / 255.0, .75); hs.border_color = Color(138 / 255.0, 92 / 255.0, 1, .45); hs.set_border_width_all(1); hs.set_corner_radius_all(999)
+	hs.content_margin_left = 14; hs.content_margin_right = 14; hs.content_margin_top = 4; hs.content_margin_bottom = 4; hint.add_theme_stylebox_override("panel", hs)
+	var hr := RichTextLabel.new(); hr.bbcode_enabled = true; hr.fit_content = true; hr.autowrap_mode = TextServer.AUTOWRAP_OFF; hr.scroll_active = false
+	hr.add_theme_font_override("normal_font", font(400)); hr.add_theme_font_override("bold_font", font(700)); hr.add_theme_font_size_override("normal_font_size", 13); hr.add_theme_font_size_override("bold_font_size", 13)
+	hr.add_theme_color_override("default_color", SOFT)
+	hr.text = "Controle: direcional navega · [b][color=#ff6bff]atirar[/color][/b] seleciona · [b][color=#7df9ff]botão de cima[/color][/b] volta"
+	hr.mouse_filter = Control.MOUSE_FILTER_IGNORE; hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint.add_child(hr); root.add_child(hint); hint.visible = false
+	toast_lbl = PanelContainer.new(); var ts := StyleBoxFlat.new(); ts.bg_color = Color(12 / 255.0, 6 / 255.0, 32 / 255.0, .86); ts.border_color = PINK; ts.set_border_width_all(1); ts.set_corner_radius_all(10)
+	ts.content_margin_left = 16; ts.content_margin_right = 16; ts.content_margin_top = 8; ts.content_margin_bottom = 8; toast_lbl.add_theme_stylebox_override("panel", ts)
+	toast_lbl.add_child(lbl('', 16)); root.add_child(toast_lbl); toast_lbl.visible = false; toast_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.resized.connect(relayout)
+	root.get_viewport().gui_focus_changed.connect(func(_c): pass)
+	showScreen('menu'); relayout()
+	var t := Timer.new(); t.wait_time = .05; t.autostart = true; root.add_child(t); t.timeout.connect(_tick)
+
+static func _tick() -> void:
+	if toast_t > 0:
+		toast_t -= .05
+		if toast_t <= 0: toast_lbl.visible = false
+	_place_fixed()
+	if cur == 'select' and W.has("shipPrev"): W.shipPrev.queue_redraw()
+
+static func _place_fixed() -> void:
+	pauseBtn.position = Vector2(G.W / 2 - pauseBtn.size.x / 2, 10)
+	camBtn.position = Vector2(G.W / 2 + 46, 10)
+	hint.position = Vector2(G.W / 2 - hint.size.x / 2, G.H - hint.size.y - 10)
+	toast_lbl.position = Vector2(G.W / 2 - toast_lbl.size.x / 2, 18)
+
+static func toast(t: String) -> void:
+	(toast_lbl.get_child(0) as Label).text = t; toast_lbl.reset_size(); toast_lbl.visible = true; toast_t = 2.2; _place_fixed()
+
+# ---------- menu ----------
+static func _menu() -> void:
+	var box := vbox(0); box.custom_minimum_size.x = 0
+	var title = (load("res://ui/title.gd") as GDScript).new(); W.title = title; box.add_child(title)
+	var p := lbl('Monte a pista peça por peça — loopings, saltos, saca-rolhas — e corra de nave contra o computador ou contra alguém do seu lado.', 16, SOFT, 400, true)
+	p.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; p.custom_minimum_size.x = 420; W.menuP = p
+	var pm := MarginContainer.new(); pm.add_theme_constant_override("margin_top", 12); pm.add_theme_constant_override("margin_bottom", 24); pm.add_child(p); W.menuPM = pm
+	var pc := CenterContainer.new(); pc.add_child(pm); box.add_child(pc)
+	var col := vbox(12); col.custom_minimum_size.x = 320; W.menuCol = col
+	var bs := [btn('Correr', 'main', 18, 52, func(): G.mode = 'select'; renderSelect(); showScreen('select')),
+		btn('Campeonato (5 pistas)', '', 18, 52, func(): Race.startChamp()),
+		btn('Construir pista', '', 18, 52, func(): Bld.openBuilder()),
+		btn('Como jogar', '', 18, 52, func(): showScreen('help')),
+		btn('Controles', '', 18, 52, func(): openCtl('menu'))]
+	for b in bs: col.add_child(b)
+	W.menuBtns = bs
+	W.fsBtn = btn('Tela cheia', '', 18, 52, func(): toggleFs()); col.add_child(W.fsBtn)
+	W.sndBtn = btn('Som: ligado', '', 18, 52, func(): _toggle_snd()); col.add_child(W.sndBtn)
+	W.gfxBtn = btn('', '', 18, 52, func(): _toggle_gfx()); col.add_child(W.gfxBtn)
+	W.menuBtns.append_array([W.fsBtn, W.sndBtn, W.gfxBtn])
+	col.add_child(vol_row('m')); col.add_child(vol_row('f'))
+	var cc := CenterContainer.new(); cc.add_child(col); box.add_child(cc)
+	screen('menu', box)
+	_labels()
+
+static func _labels() -> void:
+	W.sndBtn.text = 'Som: ' + ('ligado' if G.sound else 'desligado')
+	var p: String = str(G.cfg.get("perf", "auto"))
+	W.gfxBtn.text = 'Gráficos: ' + ({auto='automático', leve='leve', completo='completo'}.get(p, 'automático')) + (' (leve)' if p == 'auto' and G.LEVE else '')
+	fsLabel()
+
+static func _toggle_snd() -> void:
+	G.sound = 0 if G.sound else 1; Save.set_v('cf_snd', G.sound); _labels()
+	if not G.sound: Snd.engineOff()
+	Snd.musicLevel()
+
+static func _toggle_gfx() -> void:
+	var order := ['auto', 'completo', 'leve']; var p: String = str(G.cfg.get("perf", "auto"))
+	G.cfg.perf = order[(order.find(p) + 1) % 3]; Save.set_v('cf_cfg', G.cfg); G._apply_perf(); _labels()
+	if W.has("pGfx"): W.pGfx.text = W.gfxBtn.text
+
+## .vol: "Música − ▮▮▮▮▮▮▮▯▯▯ +"
+static func vol_row(k: String) -> Control:
+	var row := hbox(8); row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var l := lbl('Música' if k == 'm' else 'Efeitos', 14, SOFT); l.custom_minimum_size.x = 64; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; row.add_child(l)
+	var bar = Control.new(); bar.custom_minimum_size = Vector2(9 * 10 + 3 * 9, 18)
+	var dec := btn('−', 'vb', 18, 36, func(): _vol(k, -1)); pad_btn(dec, 10, 2); dec.custom_minimum_size.x = 40
+	var inc := btn('+', 'vb', 18, 36, func(): _vol(k, 1)); pad_btn(inc, 10, 2); inc.custom_minimum_size.x = 40
+	bar.draw.connect(func():
+		var val := G.volM if k == 'm' else G.volF
+		for i in 10:
+			var r := Rect2(i * 12, 0, 9, 18)
+			if i < val:
+				bar.draw_rect(r.grow(2), Color(CY.r, CY.g, CY.b, .25)); bar.draw_rect(r, CY)
+			else:
+				var sb := StyleBoxFlat.new(); sb.bg_color = Color(0, 0, 0, 0); sb.border_color = Color.html('#8a5cff'); sb.set_border_width_all(1); sb.set_corner_radius_all(2); bar.draw_style_box(sb, r))
+	row.add_child(dec); row.add_child(bar); row.add_child(inc)
+	if not W.has("volbars"): W.volbars = []
+	W.volbars.append(bar)
+	return row
+
+static func _vol(k: String, dv: int) -> void:
+	if k == 'm':
+		G.volM = clampi(G.volM + dv, 0, 10); G.music = G.volM > 0; Save.set_v('cf_vm', G.volM)
+	else:
+		G.volF = clampi(G.volF + dv, 0, 10); Save.set_v('cf_vf', G.volF); Snd.setFx()
+		Snd.sfx('click')
+	Snd.musicLevel()
+	for b in W.volbars: b.queue_redraw()
+
+# ---------- escolha de pista ----------
+const SEGS := {gm=[['race', 'Corrida'], ['elim', 'Eliminação'], ['tt', 'Relógio'], ['battle', 'Batalha']], players=[[1, '1'], [2, '2']], ai=[[0, '0'], [1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5'], [6, '6'], [7, '7']],
+	laps=[[1, '1'], [2, '2'], [3, '3'], [5, '5'], [7, '7']], diff=[[0, 'Fácil'], [1, 'Normal'], [2, 'Difícil']], auto=[[1, 'Sim'], [0, 'Não']],
+	ship1=[[0, 'Flecha'], [1, 'Catamarã'], [2, 'Agulha'], [3, 'Manta'], [4, 'Martelo']], ship2=[[0, 'Flecha'], [1, 'Catamarã'], [2, 'Agulha'], [3, 'Manta'], [4, 'Martelo']]}
+
+static func seg(k: String, wrap := true) -> Container:
+	var s: Container
+	if wrap:
+		s = HFlowContainer.new(); s.add_theme_constant_override("h_separation", 4); s.add_theme_constant_override("v_separation", 4)
+	else:
+		s = HBoxContainer.new(); s.add_theme_constant_override("separation", 4)
+	s.set_meta("k", k)
+	if not W.has("segs"): W.segs = []
+	W.segs.append(s)
+	return s
+
+static func _cfg_row(text: String, k: String, full: bool) -> Control:
+	var s := seg(k, full)
+	if full:
+		var v := vbox(4); v.add_child(lbl(text, 14)); v.add_child(s); return v
+	var h := hbox(8); var l := lbl(text, 14); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(l); h.add_child(s)
+	s.size_flags_horizontal = Control.SIZE_SHRINK_END
+	return h
+
+static func _select() -> void:
+	var p := panel_box(1280, 14); W.selPanel = p
+	var grid := GridContainer.new(); grid.columns = 3; grid.add_theme_constant_override("h_separation", 18); grid.add_theme_constant_override("v_separation", 10); p.add_child(grid); W.selGrid = grid
+	# pistas
+	var tr := vbox(8); W.selTr = tr
+	W.h2tr = lbl('Escolha a pista', 20, INK, 700); tr.add_child(W.h2tr)
+	var sc := ScrollContainer.new(); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO; sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO; W.tlScroll = sc
+	var tl := GridContainer.new(); tl.add_theme_constant_override("h_separation", 8); tl.add_theme_constant_override("v_separation", 8); tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(tl); tr.add_child(sc); W.tl = tl
+	W.selInfo = lbl('', 13, MUTED, 400, true); tr.add_child(W.selInfo)
+	# nave
+	var sh := vbox(7); W.selSh = sh
+	W.h2sh = lbl('Nave', 20, INK, 700); sh.add_child(W.h2sh)
+	var prev = Control.new(); prev.custom_minimum_size = Vector2(0, 140); prev.draw.connect(func(): _drawShipPrev(prev)); sh.add_child(prev); W.shipPrev = prev
+	sh.add_child(_cfg_row('Jogador 1', 'ship1', true)); W.ship2L = _cfg_row('Jogador 2', 'ship2', true); sh.add_child(W.ship2L)
+	# corrida
+	var cf := vbox(7); W.selCf = cf
+	W.h2cf = lbl('Corrida', 20, INK, 700); cf.add_child(W.h2cf)
+	cf.add_child(_cfg_row('Modo', 'gm', true)); cf.add_child(_cfg_row('Jogadores', 'players', false)); cf.add_child(_cfg_row('Adversários', 'ai', true))
+	cf.add_child(_cfg_row('Voltas', 'laps', false)); cf.add_child(_cfg_row('Dificuldade', 'diff', false)); cf.add_child(_cfg_row('Acelerar sozinho', 'auto', false))
+	W.goRace = btn('Largar!', 'main', 18, 44, func(): var t: Dictionary = G.allTracks()[G.selIdx]; G.raceDef = {name=t.name, pieces=t.pieces}; Race.startRace(G.raceDef, {from='select'}))
+	W.goRace.size_flags_horizontal = Control.SIZE_EXPAND_FILL; cf.add_child(W.goRace)
+	var row := hbox(8)
+	W.editSel = btn('Editar', '', 15, 40, func():
+		var t: Dictionary = G.allTracks()[G.selIdx]
+		if t.has("preset"): Bld.openBuilder({name='Cópia de ' + t.name, pieces=t.pieces})
+		else: Bld.openBuilder(t, t.saved))
+	W.delSel = btn('Apagar', '', 15, 40, _del_sel)
+	var back := btn('Voltar', 'ghost', 15, 40, func(): goMenu())
+	for b in [W.editSel, W.delSel, back]:
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; pad_btn(b, 12, 8); row.add_child(b)
+	cf.add_child(row)
+	grid.add_child(tr); grid.add_child(sh); grid.add_child(cf)
+	screen('select', p, 10)
+
+static var _delArm := 0
+static func _del_sel() -> void:
+	var t: Dictionary = G.allTracks()[G.selIdx]
+	if not t.has("saved"): return
+	if Time.get_ticks_msec() - _delArm > 2500:
+		_delArm = Time.get_ticks_msec(); toast('Toque de novo em Apagar para confirmar'); return
+	G.saved.remove_at(t.saved); Save.set_v('cf_pistas', G.saved); G.selIdx = 0; renderSelect(); toast('Pista apagada')
+
+static var _minis := {}
+static func renderSelect() -> void:
+	var all := G.allTracks()
+	if G.selIdx >= all.size(): G.selIdx = 0
+	var tl: GridContainer = W.tl
+	for c in tl.get_children(): c.queue_free()
+	for i in all.size():
+		var t: Dictionary = all[i]
+		var key: String = t.name + '|' + ",".join(t.pieces)
+		if not _minis.has(key):
+			var T := Trk.trackDecor(Trk.buildTrack(t.pieces)); _minis[key] = [T.mini, T.L]
+		var mini: PackedVector2Array = _minis[key][0]; var L: float = _minis[key][1]
+		var b := btn('', 'tc', 14, 0, func(): G.selIdx = i; renderSelect())
+		pad_btn(b, 6, 6)
+		var v := vbox(2); v.mouse_filter = Control.MOUSE_FILTER_IGNORE; v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); v.offset_left = 6; v.offset_top = 6; v.offset_right = -6; v.offset_bottom = -6
+		var cn := Control.new(); cn.custom_minimum_size.y = _card_h(); cn.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var seli := i == G.selIdx
+		cn.draw.connect(func():
+			var ms := minf(cn.size.x / 2.0, cn.size.y / 1.12) * 2.0 * .95; var c0 := cn.size / 2
+			var pts := PackedVector2Array()
+			for p in mini: pts.append(c0 + p * ms)
+			if pts.size(): pts.append(pts[0])
+			var col := PINK if seli else Color.html('#b04a8a')
+			cn.draw_polyline(pts, Color(1, .24, .5, .25), 5, true); cn.draw_polyline(pts, col, 1.6, true)
+			if mini.size(): cn.draw_circle(c0 + mini[0] * ms, 2.5, Color.WHITE, true, -1, true))
+		v.add_child(cn)
+		var nm := lbl(t.name, 14 if not _short() else 12, INK, 700); nm.clip_text = true; v.add_child(nm)
+		var sm := lbl(str(roundi(L)) + ' m · ' + str(t.pieces.size()) + ' peças', 12 if not _short() else 11, MUTED); v.add_child(sm)
+		b.add_child(v)
+		var tag := lbl('pronta' if t.has("preset") else 'sua', 11, CY); tag.position = Vector2(0, 4); tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tag.set_anchors_preset(Control.PRESET_TOP_RIGHT); tag.offset_left = -50; tag.offset_right = -6; tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		tag.visible = not _short()
+		b.add_child(tag)
+		b.custom_minimum_size = Vector2(124 if _narrow() else 0, _card_h() + (40 if not _short() else 34) + 12)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		set_sel(b, seli)
+		tl.add_child(b)
+	var t: Dictionary = all[G.selIdx]; var key: String = t.name + '|' + ",".join(t.pieces); var rec = G.records.get(key)
+	W.selInfo.text = str(t.get("desc", 'Pista montada por você.')) + ((' Recorde: ' + Hud.fmt(rec.t) + ' (' + rec.who + ', ' + str(rec.laps) + ' voltas).') if rec != null else '')
+	W.delSel.visible = t.has("saved"); W.editSel.text = 'Editar cópia' if t.has("preset") else 'Editar'
+	renderCfg(); relayout()
+
+static func renderCfg() -> void:
+	W.ship2L.visible = int(G.cfg.players) > 1
+	for s in W.segs:
+		var k: String = s.get_meta("k")
+		for c in s.get_children(): c.queue_free()
+		for e in SEGS[k]:
+			var v = e[0]
+			var b := btn(e[1], 'on', 14 if not _short() else 12, 34 if not _short() else 30, func():
+				G.cfg[k] = v; Save.set_v('cf_cfg', G.cfg); renderCfg())
+			pad_btn(b, 9 if not _short() else 6, 5 if not _short() else 3); b.custom_minimum_size.x = 34 if not _short() else 28
+			var sk = skin(b); sk.radius = 8; sk.kind = ''; sk.sel = str(G.cfg.get(k)) == str(v)
+			s.add_child(b)
+
+static func _drawShipPrev(cv: Control) -> void:
+	if cur != 'select': return
+	var w := cv.size.x; var h := cv.size.y; var n := int(G.cfg.players)
+	for p in n:
+		# o original desenha num canvas 520x150 esticado para o tamanho do elemento
+		var kx := w / 520.0; var ky := h / 150.0
+		var M: Dictionary = Rd.models()[int(G.cfg.get('ship' + str(p + 1), 0)) % 5]; var cx := 520.0 * ((.75 if p else .25) if n > 1 else .5); var cy := 150.0 * .5
+		var a := Time.get_ticks_msec() / 1500.0 + p * 1.3; var ca := cos(a); var sa := sin(a); var S := 22.0
+		var P := []
+		for v in M.V:
+			var rx: float = v.x * ca - v.z * sa; var rz: float = v.x * sa + v.z * ca
+			P.append(Vector2((cx + rz * S) * kx, (cy + (-v.y * .95 + rx * .38) * S) * ky))
+		var hc := Color.html(Race.HC[p])
+		for e in M.E:
+			var col := Color.html('#bff6ff') if e[2] == 2 else hc
+			col.a = .45 if e[2] == 1 else .95
+			cv.draw_line(P[e[0]], P[e[1]], Color(col.r, col.g, col.b, col.a * .2), 4.0, true)
+			cv.draw_line(P[e[0]], P[e[1]], col, 1.2, true)
+		var t = (('J' + str(p + 1) + ' · ') if n > 1 else '') + Rd.MNAMES[int(G.cfg.get('ship' + str(p + 1), 0)) % 5]
+		var f := font(600); var tw := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		cv.draw_string(f, Vector2(cx * kx - tw * kx / 2, h - 6 * ky), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, hc)
+
+static func _short() -> bool: return G.H <= 560
+static func _narrow() -> bool: return G.W <= 700
+static func _card_h() -> float:
+	if _narrow(): return 44.0
+	if _short(): return 30.0
+	return 58.0
+
+# ---------- como jogar ----------
+const HELP := [['Jogador 1', 'A / D inclina · Z / C gira 90° · V cockpit · W acelera · S freia · Q / E freio aerodinâmico · Espaço usa item · F tela cheia · R ou Shift turbo da volta'],
+	['Jogador 2', '← / → inclina · [ / ] gira 90° · \' cockpit · ↑ acelera · ↓ freia · , / . freio aerodinâmico · Enter usa item · Shift direito turbo da volta'],
+	['Sozinho', 'Setas e WASD funcionam; Espaço ou Enter usa item'],
+	['Controle', 'Padrão: analógico ou direcional vira · X/RT acelera · Círculo/LT freia · LB/RB freio aerodinâmico · analógico direito gira 90° · Select troca a câmera · Quadrado usa item · Triângulo turbo da volta · Start pausa. Troque tudo em Controles no menu.'],
+	['Toque', '◀ ▶ viram (arraste entre eles para dosar a inclinação) · ACEL acelera · FREIO · ITEM · TURBO · 90◀ ▶90 giram de lado · CAM troca a câmera'],
+	['Pausa', 'Esc, P, Start ou o botão Voltar do Android'],
+	['Tela cheia', 'Tecla F (ou o botão no menu principal e na pausa)'],
+	['Menus', 'Com o controle: direcional ou analógico navega, o Quadrado (botão de atirar) seleciona e o Triângulo volta. No construtor, o analógico direito gira a vista e os gatilhos dão zoom.'],
+	['Giro de 90°', 'Segure para deixar a nave de lado (asas na vertical): ela fica fina e passa entre portões, pêndulos e naves. Nas Fendas é o único jeito de passar.'],
+	['Turbo da volta', 'A cada volta completa, cada nave ganha um turbo para a volta seguinte (se não usar, perde na próxima volta).'],
+	['Freio aerodinâmico', 'Inclina a nave e faz a curva bem mais fechada, perdendo um pouco de velocidade — ideal para grampos.'],
+	['Drift', 'Segure o freio numa curva enquanto vira: a nave derrapa e carrega faíscas (azul, laranja, roxo). Solte para ganhar turbo.'],
+	['Vácuo', 'Fique colado atrás de outra nave para encher o vácuo e ganhar velocidade extra.'],
+	['Energia', 'Batidas e tiros gastam energia; zerou, a nave explode e volta mais atrás. As faixas verdes no lado direito recarregam.'],
+	['Atalhos', 'Na bifurcação, a pista da esquerda tem turbo e um vão (precisa de velocidade); a da direita é segura, mas áspera. Na ponte sem grade, quem sai da pista cai.'],
+	['Modos', 'Corrida; Eliminação (a cada volta do líder, o último sai); Contra o relógio (sem adversários, checkpoints dão mais tempo, com fantasma da sua melhor volta); Batalha (3 vidas, itens em dobro, 3 minutos). Campeonato: as 5 pistas seguidas, com pontos.'],
+	['Rivais', 'O Chefe (dourado, de coroa) é o mais rápido; um rival agressivo mira em você; outro tenta bloquear quando você vem atrás.'],
+	['Pilotagem', 'O bico segue sempre a pista. Esquerda/direita inclinam as asas, e a nave desliza para aquele lado, como um avião. Nas curvas a nave é jogada para fora: incline para dentro. Em grampos, freie ou use o freio aerodinâmico.']]
+
+static func _help() -> void:
+	var p := panel_box(640); W.helpPanel = p
+	var sc := ScrollContainer.new(); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; p.add_child(sc); W.helpScroll = sc
+	var v := vbox(8); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.add_child(v)
+	v.add_child(lbl('Como jogar', 26, INK, 700))
+	var g := vbox(0)
+	for row in HELP:
+		var a := lbl(row[0], 15, CY); a.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		var b := lbl(row[1], 15, INK, 400, true)
+		g.add_child(trow([a, b], [128, -1], Vector2(8, 6)))
+	v.add_child(g)
+	var items := [['Míssil', '#ff4d6d', ' persegue quem está à sua frente.'], ['Mina', '#ff9a2e', ' fica na pista atrás de você.'], ['Laser', '#ff6bff', ' acerta na hora quem está logo à frente.'],
+		['Pulso', '#7da8ff', ' atordoa todo mundo por perto.'], ['Escudo', '#7df9ff', ' segura um ataque.'], ['Turbo', '#ffe14d', ' dispara a nave. As faixas amarelas na pista também.']]
+	for it in items:
+		var r := RichTextLabel.new(); r.bbcode_enabled = true; r.fit_content = true; r.scroll_active = false
+		r.add_theme_font_override("normal_font", font(400)); r.add_theme_font_override("bold_font", font(700)); r.add_theme_font_size_override("normal_font_size", 16); r.add_theme_font_size_override("bold_font_size", 16)
+		r.text = "•  [b][color=" + it[1] + "]" + it[0] + "[/color][/b]" + it[2]; v.add_child(r)
+	v.add_child(lbl('Loopings e saca-rolhas pedem velocidade: devagar demais, a nave despenca. Nas rampas de salto, se não tiver embalo, cai no vão. Cada queda custa tempo.', 14, MUTED, 400, true))
+	var ok := btn('Entendi', 'main', 15, 44, func(): showScreen('menu')); ok.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; v.add_child(ok)
+	screen('help', p)
+
+# ---------- pausa ----------
+static func _pause() -> void:
+	var p := panel_box(340)
+	var v := vbox(10); v.custom_minimum_size.x = 296; p.add_child(v)
+	var h := lbl('Pausa', 26, INK, 700); h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(h)
+	v.add_child(btn('Continuar', 'main', 15, 44, func(): pause(false)))
+	v.add_child(btn('Reiniciar corrida', '', 15, 44, func(): Race.startRace(G.raceDef, {from=G.race.from})))
+	v.add_child(btn('Controles', '', 15, 44, func(): openCtl('pause')))
+	W.pCam = btn('Câmera: externa', '', 15, 44, func(): Race.toggleCock(0)); v.add_child(W.pCam)
+	v.add_child(vol_row('m')); v.add_child(vol_row('f'))
+	W.pFs = btn('Tela cheia', '', 15, 44, func(): toggleFs()); v.add_child(W.pFs)
+	W.pGfx = btn(W.gfxBtn.text, '', 15, 44, func(): _toggle_gfx()); v.add_child(W.pGfx)
+	v.add_child(btn('Sair da corrida', '', 15, 44, func():
+		G.paused = false
+		if G.champ != null:
+			G.champ = null; goMenu(); return
+		leaveRace()))
+	screen('pause', p)
+	camLabel()
+
+static func camLabel() -> void:
+	if W.has("pCam"): W.pCam.text = 'Câmera: ' + ('cockpit' if (G.cfg.get("cock") is Array and G.cfg.cock[0]) else 'externa')
+
+# ---------- resultado ----------
+static func _results() -> void:
+	var p := panel_box(520)
+	var v := vbox(6); v.custom_minimum_size.x = 476; p.add_child(v)
+	W.resT = lbl('Resultado', 26, INK, 700); v.add_child(W.resT)
+	W.resRec = lbl('', 14, MUTED, 400, true); v.add_child(W.resRec)
+	var sc := ScrollContainer.new(); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; W.resScroll = sc
+	W.resTab = vbox(0)
+	W.resTab.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.add_child(W.resTab); v.add_child(sc)
+	var row := hbox(10)
+	W.rAgain = btn('Correr de novo', 'main', 15, 44, func():
+		if G.champ != null:
+			if G.champ.done: Race.startChamp(); return
+			G.champ.i += 1; G.raceDef = Trk.PRESETS[G.champ.i]; Race.startRace(G.raceDef, {from='champ'}); return
+		Race.startRace(G.raceDef, {from=G.race.from}))
+	W.rBack = btn('Voltar', '', 15, 44, func():
+		if G.champ != null:
+			G.champ = null; goMenu(); return
+		leaveRace())
+	row.add_child(W.rAgain); row.add_child(W.rBack); v.add_child(row)
+	screen('results', p)
+
+static func showResults() -> void:
+	G.mode = 'results'; Snd.engineOff(); Snd.TEMPO = 128; Snd.musicLevel(); var R: Dictionary = G.race
+	var all: Array
+	if R.gm == 'elim':
+		all = R.racers.filter(func(o): return not o.out); var e: Array = R.elim.duplicate(); e.reverse(); all.append_array(e)
+	elif R.gm == 'battle':
+		all = R.racers.duplicate()
+		all.sort_custom(func(a, b):
+			var x: float = a.out - b.out
+			if x: return x < 0
+			if a.out and b.out and b.outT != a.outT: return b.outT - a.outT < 0
+			if b.lives != a.lives: return b.lives - a.lives < 0
+			return Race.prog(b) - Race.prog(a) < 0)
+	else:
+		var fin: Array = R.order.filter(func(r): return not r.dnf); var rest: Array = R.racers.filter(func(r): return not fin.has(r))
+		rest.sort_custom(func(a, b):
+			if a.dnf != b.dnf: return a.dnf < b.dnf
+			return Race.prog(b) < Race.prog(a))
+		all = fin + rest
+	var key: String = R.def.name + '|' + ",".join(R.def.pieces) + ('|tt' if R.gm == 'tt' else ''); var recMsg := ''
+	var bh: Array = R.order.filter(func(r): return r.human and not r.dnf); bh.sort_custom(func(a, b): return a.ft < b.ft)
+	var bestH = bh[0] if bh.size() else null
+	var old = G.records.get(key)
+	if (R.gm == 'race' or R.gm == 'tt') and bestH != null and (old == null or bestH.ft < old.t):
+		G.records[key] = {t=bestH.ft, laps=R.laps, who=bestH.name}; Save.set_v('cf_rec', G.records); recMsg = 'Novo recorde da pista: ' + Hud.fmt(bestH.ft) + ' (' + bestH.name + ')'
+	elif old != null and (R.gm == 'race' or R.gm == 'tt'): recMsg = 'Recorde da pista: ' + Hud.fmt(old.t) + ' — ' + old.who
+	var hm: Array = R.racers.filter(func(r): return r.human)
+	var gmn: String = {race='Corrida', elim='Eliminação', tt='Contra o relógio', battle='Batalha'}[R.gm]
+	if R.gm == 'tt': W.resT.text = 'Chegou a tempo!' if hm.any(func(h): return not h.dnf) else 'Tempo esgotado'
+	elif hm.size() == 1: W.resT.text = 'Vitória!' if all.find(hm[0]) == 0 else str(all.find(hm[0]) + 1) + 'º lugar'
+	else: W.resT.text = 'Resultado'
+	var rows := []
+	for i in all.size():
+		var r: Dictionary = all[i]
+		var c4 := ''
+		if R.gm == 'elim': c4 = 'eliminado' if r.out else 'vencedor'
+		elif R.gm == 'battle': c4 = 'fora' if r.out else '◆'.repeat(maxi(0, r.lives))
+		else: c4 = 'sem tempo' if r.dnf else (Hud.fmt(r.ft) if r.fin else '—')
+		rows.append([str(i + 1) + 'º', r.col, r.name, ('melhor ' + Hud.fmt(r.best)) if r.best else '', c4, r.human])
+	var champRows := []
+	if G.champ != null:
+		for i in all.size():
+			var r: Dictionary = all[i]; var k: String = r.name
+			if not G.champ.pts.has(k): G.champ.pts[k] = {p=0, c=r.col, h=r.human}
+			G.champ.pts[k].p += Race.PTS[i] if i < Race.PTS.size() else 0
+		var st: Array = []
+		for n in G.champ.pts: st.append([n, G.champ.pts[n]])
+		st.sort_custom(func(a, b): return a[1].p > b[1].p)
+		recMsg = 'Campeonato — corrida ' + str(G.champ.i + 1) + ' de ' + str(Trk.PRESETS.size()) + ' · ' + R.def.name
+		champRows.append(null)
+		for i in st.size(): champRows.append([str(i + 1) + 'º', st[i][1].c, st[i][0], '', str(st[i][1].p) + ' pts', st[i][1].h])
+		if G.champ.i >= Trk.PRESETS.size() - 1:
+			G.champ.done = 1; W.resT.text = 'Campeão: ' + st[0][0]
+			var pod := []
+			for i in mini(3, st.size()): pod.append(str(i + 1) + 'º ' + st[i][0] + ' (' + str(st[i][1].p) + ' pts)')
+			recMsg = 'Pódio: ' + ' · '.join(pod)
+	else: recMsg = ((gmn + (' · ' if recMsg != '' else '')) if R.gm != 'race' else '') + recMsg
+	W.resRec.text = recMsg
+	var tab: VBoxContainer = W.resTab
+	for c in tab.get_children(): c.queue_free()
+	for rr in rows + champRows:
+		if rr == null:
+			var l := lbl('Classificação do campeonato', 16, CY); var m := MarginContainer.new(); m.add_theme_constant_override("margin_top", 16); m.add_theme_constant_override("margin_left", 8); m.add_child(l)
+			tab.add_child(m); continue
+		var col := YEL if rr[5] else INK
+		var nm := RichTextLabel.new(); nm.bbcode_enabled = true; nm.fit_content = true; nm.scroll_active = false; nm.autowrap_mode = TextServer.AUTOWRAP_OFF
+		nm.add_theme_font_override("normal_font", font(400)); nm.add_theme_font_size_override("normal_font_size", 16); nm.add_theme_color_override("default_color", col)
+		nm.text = "[color=" + rr[1] + "]■[/color] " + str(rr[2]).replace("[", "(")
+		var l4 := lbl(rr[4], 16, col); l4.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		tab.add_child(trow([lbl(rr[0], 16, col), nm, lbl(rr[3], 16, col), l4], [34, -1, 0, 90]))
+	W.rAgain.text = ('Novo campeonato' if G.champ.done else 'Próxima pista ▶') if G.champ != null else 'Correr de novo'
+	W.rBack.text = ('Menu' if G.champ.done else 'Abandonar campeonato') if G.champ != null else ('Voltar ao construtor' if R.from == 'builder' else 'Escolher pista')
+	if G.champ != null and G.champ.done: Snd.sfx('finish')
+	showScreen('results'); setTouch()
+
+# ---------- controles do joystick ----------
+static func _ctl() -> void:
+	var p := panel_box(720); W.ctlPanel = p
+	var sc := ScrollContainer.new(); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; p.add_child(sc); W.ctlScroll = sc
+	var v := vbox(8); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.add_child(v)
+	v.add_child(lbl('Controles do joystick', 26, INK, 700))
+	var row := hbox(10); W.ctlP = seg('_ctlP', false); W.segs.erase(W.ctlP); row.add_child(W.ctlP)
+	W.ctlPad = OptionButton.new(); W.ctlPad.size_flags_horizontal = Control.SIZE_EXPAND_FILL; W.ctlPad.add_theme_font_override("font", font(400)); W.ctlPad.add_theme_font_size_override("font_size", 15)
+	_style_input(W.ctlPad)
+	W.ctlPad.item_selected.connect(func(i): padCfg_pc().pad = W.ctlPad.get_item_id(i) - 1; Inp.savePad())
+	row.add_child(W.ctlPad); v.add_child(row)
+	W.ctlMsg = lbl('', 14, YEL, 400, true); v.add_child(W.ctlMsg)
+	W.ctlTab = vbox(0); v.add_child(W.ctlTab)
+	var dzr := hbox(10); dzr.add_child(lbl('Zona morta do analógico', 15)); W.ctlDz = seg('_dz', false); W.segs.erase(W.ctlDz); dzr.add_child(W.ctlDz); v.add_child(dzr)
+	v.add_child(lbl('Toque num quadro e aperte o botão (ou mova o analógico) que quer usar. Cada ação aceita dois comandos. Esc cancela, Backspace apaga.', 14, MUTED, 400, true))
+	var r2 := hbox(10)
+	r2.add_child(btn('Restaurar padrão', '', 15, 44, func(): var pc := padCfg_pc(); Inp.padCfg.p[CT.pi] = {pad=pc.pad, dz=.2, map=Inp.DEFMAP()}; Inp.savePad(); CT.cap = null; renderCtl()))
+	r2.add_child(btn('Pronto', 'main', 15, 44, func(): closeCtl()))
+	v.add_child(r2)
+	screen('ctl', p)
+
+static func padCfg_pc() -> Dictionary: return Inp.padCfg.p[CT.pi]
+static func openCtl(from: String) -> void:
+	CT.open = 1; CT.from = from; CT.cap = null; renderCtl(); showScreen('ctl')
+static func closeCtl() -> void:
+	CT.open = 0; CT.cap = null
+	showScreen('pause' if CT.from == 'pause' else 'menu')
+
+static var _dots := {}
+static func renderCtl() -> void:
+	var pc := padCfg_pc()
+	for c in W.ctlP.get_children(): c.queue_free()
+	for i in 2:
+		var b := btn(['Jogador 1', 'Jogador 2'][i], '', 14, 34, func(): CT.pi = i; CT.cap = null; renderCtl())
+		pad_btn(b, 9, 5); set_sel(b, CT.pi == i); W.ctlP.add_child(b)
+	var op: OptionButton = W.ctlPad; op.clear()
+	op.add_item('Automático (' + str(CT.pi + 1) + 'º controle conectado)', 0)
+	var all := Inp.pads()
+	for g in all: op.add_item('Controle ' + str(g + 1) + ': ' + Input.get_joy_name(g).left(46), g + 1)
+	if pc.pad >= 0 and not all.has(int(pc.pad)): op.add_item('Controle ' + str(pc.pad + 1) + ' (desconectado)', pc.pad + 1)
+	op.select(op.get_item_index(int(pc.pad) + 1))
+	var tb: VBoxContainer = W.ctlTab
+	for c in tb.get_children(): c.queue_free()
+	_dots.clear()
+	for a in Inp.ACTS:
+		var k: String = a[0]
+		var h := hbox(8); var dot = Control.new(); dot.custom_minimum_size = Vector2(16, 16); dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		dot.draw.connect(func():
+			var on: bool = dot.get_meta("on", false)
+			if on: dot.draw_circle(Vector2(8, 8), 12, Color(CY.r, CY.g, CY.b, .25)); dot.draw_circle(Vector2(8, 8), 8, CY)
+			else: dot.draw_arc(Vector2(8, 8), 7.5, 0, TAU, 24, Color(138 / 255.0, 92 / 255.0, 1, .45), 1, true))
+		_dots[k] = dot; h.add_child(dot); var nl := lbl(a[1], 15); nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(nl)
+		var cells: Array = [h]
+		for sl in 2:
+			var cap = CT.cap != null and CT.cap.act == k and CT.cap.slot == sl
+			var b := btn('aperte…' if cap else Inp.bLabel(pc.map[k][sl]), 'cap' if cap else '', 14, 40, func(): startCap(k, sl))
+			pad_btn(b, 8, 6); cells.append(b)
+		var cw := minf(676, G.W - 76) * .34
+		tb.add_child(trow(cells, [-1, cw, cw], Vector2(6, 5)))
+	for c in W.ctlDz.get_children(): c.queue_free()
+	for dz in [.1, .2, .3, .4]:
+		var b := btn(str(roundi(dz * 100)) + '%', '', 14, 34, func(): pc.dz = dz; Inp.savePad(); renderCtl())
+		pad_btn(b, 9, 5); set_sel(b, is_equal_approx(float(pc.dz), dz)); W.ctlDz.add_child(b)
+	W.ctlMsg.text = 'Aperte um botão ou mova o analógico no controle…' if CT.cap != null else ((str(all.size()) + ' controle(s) conectado(s). As bolinhas acendem quando a ação é acionada.') if all.size() else 'Nenhum controle detectado — aperte qualquer botão do controle para ele aparecer.')
+
+static func startCap(act: String, slot: int) -> void:
+	var base := {}
+	for g in Inp.pads():
+		var bs := []
+		for i in 17: bs.append(Inp.pressed(g, i))
+		var ax := []
+		for i in 4: ax.append(Inp.axis(g, i))
+		base[g] = {b=bs, a=ax}
+	CT.cap = {act=act, slot=slot, base=base, t=Time.get_ticks_msec()}; renderCtl()
+
+static func capPoll() -> void:
+	if CT.cap == null or Time.get_ticks_msec() - CT.cap.t < 250: return
+	var pc := padCfg_pc()
+	for g in Inp.pads():
+		if pc.pad >= 0 and g != pc.pad: continue
+		var bs: Dictionary = CT.cap.base.get(g, {b=[], a=[]}); var got := ''
+		for i in 17:
+			if got == '' and Inp.pressed(g, i) and not (i < bs.b.size() and bs.b[i]): got = 'b' + str(i)
+		if got == '':
+			for i in 4:
+				var v := Inp.axis(g, i)
+				if got == '' and absf(v) > .6 and absf(v - (bs.a[i] if i < bs.a.size() else 0.0)) > .5: got = 'a' + str(i) + ('+' if v > 0 else '-')
+		if got != '':
+			pc.map[CT.cap.act][CT.cap.slot] = got; CT.cap = null; Inp.savePad(); Snd.sfx('click'); renderCtl(); return
+
+static func ctlLive() -> void:
+	var pc := padCfg_pc(); var gp := Inp.padFor(CT.pi)
+	for k in _dots:
+		var on := Inp.aVal(gp, k, pc) > .3
+		if _dots[k].get_meta("on", false) != on:
+			_dots[k].set_meta("on", on); _dots[k].queue_redraw()
+
+# ---------- código da pista ----------
+static func _code() -> void:
+	var p := panel_box(560)
+	var v := vbox(10); v.custom_minimum_size.x = 516; p.add_child(v)
+	v.add_child(lbl('Código da pista', 26, INK, 700))
+	v.add_child(lbl('Copie para guardar ou mandar para alguém. Para abrir uma pista, cole o código e toque em Carregar.', 14, MUTED, 400, true))
+	var tx := TextEdit.new(); tx.custom_minimum_size.y = 120; tx.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY; tx.add_theme_font_override("font", font(400)); tx.add_theme_font_size_override("font_size", 16)
+	var ts := StyleBoxFlat.new(); ts.bg_color = Color(5 / 255.0, 3 / 255.0, 15 / 255.0, .8); ts.border_color = Color(138 / 255.0, 92 / 255.0, 1, .45); ts.set_border_width_all(1); ts.set_corner_radius_all(8)
+	ts.content_margin_left = 10; ts.content_margin_right = 10; ts.content_margin_top = 8; ts.content_margin_bottom = 8
+	tx.add_theme_stylebox_override("normal", ts); tx.add_theme_stylebox_override("focus", ts); W.codeTx = tx; v.add_child(tx)
+	W.codeMsg = lbl('', 14, MUTED); v.add_child(W.codeMsg)
+	var row := hbox(10)
+	row.add_child(btn('Copiar', '', 15, 44, func(): DisplayServer.clipboard_set(W.codeTx.text); W.codeMsg.text = 'Copiado!'))
+	row.add_child(btn('Carregar', 'main', 15, 44, func(): Bld.loadCode(W.codeTx.text)))
+	row.add_child(btn('Fechar', 'ghost', 15, 44, func(): showScreen('')))
+	v.add_child(row)
+	screen('codeM', p)
+
+static func _style_input(c: Control) -> void:
+	var ns := StyleBoxFlat.new(); ns.bg_color = Color(5 / 255.0, 3 / 255.0, 15 / 255.0, .8); ns.border_color = Color(138 / 255.0, 92 / 255.0, 1, .45); ns.set_border_width_all(1); ns.set_corner_radius_all(8)
+	ns.content_margin_left = 10; ns.content_margin_right = 10; ns.content_margin_top = 8; ns.content_margin_bottom = 8
+	var fs: StyleBoxFlat = ns.duplicate(); fs.border_color = PINK
+	for k in ["normal", "pressed", "disabled"]: c.add_theme_stylebox_override(k, ns)
+	for k in ["hover", "focus", "hover_pressed"]: c.add_theme_stylebox_override(k, fs)
+	c.add_theme_color_override("font_color", INK); c.add_theme_color_override("font_hover_color", INK); c.add_theme_color_override("font_focus_color", INK); c.add_theme_color_override("font_pressed_color", INK)
+	c.custom_minimum_size.y = 40
+
+## linha de tabela com a borda de baixo do CSS (td{border-bottom:1px solid rgba(138,92,255,.25)})
+static func trow(cells: Array, widths: Array, pad := Vector2(8, 7)) -> PanelContainer:
+	var p := PanelContainer.new(); var s := StyleBoxFlat.new(); s.bg_color = Color(0, 0, 0, 0); s.border_color = Color(138 / 255.0, 92 / 255.0, 1, .25); s.border_width_bottom = 1
+	s.content_margin_left = pad.x; s.content_margin_right = pad.x; s.content_margin_top = pad.y; s.content_margin_bottom = pad.y; p.add_theme_stylebox_override("panel", s)
+	var h := hbox(int(pad.x * 2)); p.add_child(h)
+	for i in cells.size():
+		var c: Control = cells[i]
+		if widths[i] > 0: c.custom_minimum_size.x = widths[i]
+		else: c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(c)
+	return p
+
+static func typing() -> bool:
+	var f := root.get_viewport().gui_get_focus_owner() if root else null
+	return f is LineEdit or f is TextEdit
+
+# ---------- telas ----------
+static func showScreen(id: String) -> void:
+	cur = id
+	for k in screens: screens[k].visible = k == id
+	if id == 'select': W.shipPrev.queue_redraw()
+	relayout()
+	if id != '':
+		var c: Control = screens[id]
+		var first = _find_btn(c, true)
+		if first == null: first = _find_btn(c, false)
+		if first != null and (not G.ISTOUCH or Inp.pads().size()):
+			focusEl(first, gpf)
+	else:
+		var f := root.get_viewport().gui_get_focus_owner()
+		if f: f.release_focus()
+
+static func _find_btn(n: Node, main: bool):
+	for c in n.get_children():
+		if c is Button and c.is_visible_in_tree() and (not main or (skin(c) != null and skin(c).kind == 'main')): return c
+		var r = _find_btn(c, main)
+		if r != null: return r
+	return null
+
+static func goMenu() -> void:
+	Snd.engineOff(); G.mode = 'menu'; Bld.hide(); showScreen('menu')
+	if G.race == null or not G.race.demo: Race.startRace(Trk.PRESETS[G.demoI], {demo=1})
+	setTouch()
+
+static func leaveRace() -> void:
+	Snd.engineOff()
+	if G.race != null and G.race.from == 'builder': Bld.openBuilder({name=G.raceDef.name, pieces=G.raceDef.pieces}, Bld.B.editing)
+	else:
+		G.mode = 'select'; renderSelect(); showScreen('select'); Race.startRace(Trk.PRESETS[G.demoI], {demo=1}); G.mode = 'select'
+	setTouch()
+
+static func pause(on: bool) -> void:
+	if G.mode != 'race' or G.race.demo: return
+	G.paused = on; showScreen('pause' if on else ''); Snd.pauseEngines(on); Snd.musicLevel()
+
+static func setTouch() -> void:
+	var on: bool = G.mode == 'race' and G.race != null and not G.race.demo
+	touch.visible = on and G.ISTOUCH
+	pauseBtn.visible = on; camBtn.visible = on and G.ISTOUCH
+
+## botão Voltar do Android: pausa na corrida; nos menus volta uma tela
+static func androidBack() -> void:
+	if G.mode == 'race' and G.race != null and not G.race.demo and not G.paused and not CT.open:
+		pause(true); return
+	navBack()
+
+static func gpHint(on: bool) -> void:
+	if hint.visible != on: hint.visible = on
+
+static func isFs() -> bool:
+	var m := DisplayServer.window_get_mode()
+	return m == DisplayServer.WINDOW_MODE_FULLSCREEN or m == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+static func fsLabel() -> void:
+	var t := 'Sair da tela cheia' if isFs() else 'Tela cheia'
+	if W.has("fsBtn"): W.fsBtn.text = t
+	if W.has("pFs"): W.pFs.text = t
+static func toggleFs() -> void:
+	if OS.has_feature("mobile"):
+		toast('No celular o jogo já ocupa a tela inteira'); return
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if isFs() else DisplayServer.WINDOW_MODE_FULLSCREEN)
+	fsLabel()
+
+# ---------- navegação por controle/teclado (navMove espacial do original) ----------
+static func gpf_from_pointer() -> void: pass
+
+static func navTargets() -> Array:
+	var rootc: Control = screens.get(cur) if cur != '' else null
+	if rootc == null and G.mode == 'builder': rootc = Bld.ui
+	if rootc == null: return []
+	var out := []
+	_collect(rootc, out)
+	return out
+static func _collect(n: Node, out: Array) -> void:
+	for c in n.get_children():
+		if (c is Button or c is OptionButton) and c.is_visible_in_tree() and not c.disabled and c.focus_mode != Control.FOCUS_NONE: out.append(c)
+		_collect(c, out)
+
+static func focusEl(e: Control, show := true) -> void:
+	gpf = show
+	e.grab_focus()
+	var p := e.get_parent()
+	while p != null:
+		if p is ScrollContainer: (p as ScrollContainer).ensure_control_visible(e); break
+		p = p.get_parent()
+	for b in navTargets():
+		var s = skin(b)
+		if s: s.queue_redraw()
+
+static func navMove(dx: int, dy: int) -> void:
+	var els := navTargets()
+	if els.is_empty(): return
+	var curf := root.get_viewport().gui_get_focus_owner()
+	if not els.has(curf) or not gpf:
+		focusEl(els[0]); return
+	var a := curf.get_global_rect(); var ax := a.get_center().x; var ay := a.get_center().y; var best = null; var bs := 1e9
+	for e in els:
+		if e == curf: continue
+		var r: Rect2 = e.get_global_rect(); var vx := r.get_center().x - ax; var vy := r.get_center().y - ay; var along := vx * dx + vy * dy
+		if along <= 4: continue
+		var sc := along + absf(vx * dy - vy * dx) * 2.4
+		if sc < bs: bs = sc; best = e
+	if best != null:
+		focusEl(best); Snd.sfx('click')
+
+static func navFix() -> void:
+	var t := navTargets(); var f := root.get_viewport().gui_get_focus_owner()
+	if t.size() and not t.has(f): focusEl(t[0])
+
+static func navOk() -> void:
+	var e := root.get_viewport().gui_get_focus_owner(); var t := navTargets()
+	if not t.has(e) or not gpf:
+		if t.size(): focusEl(t[0])
+		return
+	if e is OptionButton:
+		var o := e as OptionButton; o.select((o.selected + 1) % o.item_count); o.item_selected.emit(o.selected)
+	elif e is Button: (e as Button).pressed.emit()
+	(func(): navFix()).call_deferred()
+
+static func navBack() -> void:
+	if CT.open: closeCtl()
+	elif cur == 'codeM': showScreen('')
+	elif cur == 'pause': pause(false); return
+	elif cur == 'results': W.rBack.pressed.emit()
+	elif cur == 'select' or cur == 'help': goMenu()
+	elif G.mode == 'builder':
+		var f := root.get_viewport().gui_get_focus_owner()
+		if f == Bld.W.bBack: Bld.W.bBack.pressed.emit()
+		else: focusEl(Bld.W.bBack)
+		return
+	navFix()
+
+# ---------- disposição responsiva (os @media do CSS) ----------
+static func relayout() -> void:
+	if root == null: return
+	var w := G.W; var h := G.H
+	for id in screens:
+		var c: Control = screens[id].get_meta("content")
+		if c.has_meta("maxw"): c.custom_minimum_size.x = minf(c.get_meta("maxw"), w - 32)
+		if c is PanelContainer:
+			for ch in c.get_children():
+				if ch is ScrollContainer: ch.custom_minimum_size.y = minf(ch.get_combined_minimum_size().y if false else 10000.0, h - 32 - 44)
+	# menu: @media(max-height:760px)
+	if W.has("title"):
+		var small := h <= 760
+		W.title.fs = clampf(h * .07, 34, 60) if small else clampf(w * .09, 40, 84)
+		W.title.update_size()
+		W.menuPM.add_theme_constant_override("margin_top", 8 if small else 12); W.menuPM.add_theme_constant_override("margin_bottom", 14 if small else 24)
+		W.menuCol.add_theme_constant_override("separation", 8 if small else 12)
+		for b in W.menuBtns:
+			b.custom_minimum_size.y = 44 if small else 52; b.add_theme_font_size_override("font_size", 16 if small else 18)
+		W.menuP.custom_minimum_size.x = minf(420, w - 40)
+		# celular deitado (tela baixa): o menu rola
+	# ajuda, controles, resultado: rolam se não couber
+	for k in ["helpScroll", "ctlScroll", "resScroll"]:
+		if W.has(k):
+			var sc: ScrollContainer = W[k]
+			sc.custom_minimum_size.y = minf(h - 32 - 44 - (120 if k == "resScroll" else 0), 10000)
+			var inner: Control = sc.get_child(0)
+			sc.custom_minimum_size.y = minf(inner.get_combined_minimum_size().y + 4, h - 32 - 44 - (150 if k == "resScroll" else 0))
+	# escolha de pista
+	if W.has("selGrid"):
+		var g: GridContainer = W.selGrid; var p: PanelContainer = W.selPanel
+		var narrow := w <= 700; var mid := w <= 1050 and not narrow; var short := h <= 560 and w > 700
+		var avail := minf(1280, w - 20) - 28
+		if narrow:
+			g.columns = 1
+		elif mid and not short:
+			g.columns = 2
+		else: g.columns = 3
+		for n in [W.h2sh, W.h2cf]: n.visible = not narrow
+		W.h2tr.add_theme_font_size_override("font_size", 17 if narrow else (16 if h <= 560 else 20))
+		var r1 := 1.3; var r2 := .85; var r3 := 1.0
+		if short: r1 = 1.0; r2 = .72; r3 = 1.28
+		var tot := r1 + r2 + r3
+		var cw1 := avail; var cw2 := avail; var cw3 := avail
+		if g.columns == 3:
+			cw1 = (avail - 36) * r1 / tot; cw2 = (avail - 36) * r2 / tot; cw3 = (avail - 36) * r3 / tot
+		elif g.columns == 2:
+			cw1 = (avail - 18) * 1.2 / 2.2; cw2 = cw1; cw3 = (avail - 18) - cw1
+		# ordem no grid de 2 colunas: tr | cf / sh | (vazio)
+		if g.columns == 2:
+			g.move_child(W.selCf, 1); g.move_child(W.selSh, 2)
+		else:
+			g.move_child(W.selTr, 0); g.move_child(W.selSh, 1); g.move_child(W.selCf, 2)
+		W.selTr.custom_minimum_size.x = cw1; W.selSh.custom_minimum_size.x = cw2; W.selCf.custom_minimum_size.x = cw3
+		var tl: GridContainer = W.tl
+		if narrow:
+			tl.columns = maxi(1, tl.get_child_count())
+			W.tlScroll.custom_minimum_size = Vector2(cw1, _card_h() + 64)
+		else:
+			tl.columns = 2 if short else maxi(1, int((cw1 + 8) / (128 + 8)))
+			var rows := ceili(float(tl.get_child_count()) / tl.columns)
+			var ch := _card_h() + (40 if not _short() else 34) + 12 + 8
+			W.tlScroll.custom_minimum_size = Vector2(cw1, minf(rows * ch, h - 200))
+		W.shipPrev.custom_minimum_size.y = 72 if narrow else (90 if h <= 560 else 140)
+		p.custom_minimum_size.x = minf(1280, w - 20)
+		if narrow:
+			W.tlScroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		else: W.tlScroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	if touch: touch.relayout()
+	Bld.relayout()
+	_place_fixed()

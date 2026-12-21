@@ -14,7 +14,7 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	G.main = self
-	G.ISTOUCH = DisplayServer.is_touchscreen_available()
+	G.ISTOUCH = OS.has_feature("mobile")
 	get_tree().set_auto_accept_quit(false)
 	get_tree().set_quit_on_go_back(false)
 	G.load_all(); Inp.load_pad()

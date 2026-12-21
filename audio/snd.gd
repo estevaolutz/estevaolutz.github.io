@@ -6,7 +6,7 @@ extends Node
 ## - motor a jato por jogador (engineOn/engineOff/engineUpd): as 7 camadas do original viram laços gravados
 ##   (ronco com/sem carga, turbina por timbre TONE.h, rugido, chiado, pós-combustor, estalos, derrapagem e passagem),
 ##   com volume e altura (pitch) calculados quadro a quadro pela MESMA conta do engineUpd do JS;
-## - trilha synth: laço de 64 passos gravado a 128 e a 146 BPM (TEMPO sobe na última volta).
+## - trilha: audio/musica.gd (TEMPO = 146 avisa a última volta e chama a camada de intensidade).
 
 static var TEMPO := 128
 static var engines: Array = []
@@ -14,10 +14,6 @@ static var inst: Node = null
 static var _streams := {}
 static var _pool: Array = []
 static var _pi := 0
-static var _music: AudioStreamPlayer = null
-static var _mtempo := 128
-static var _mvol := 0.0
-static var _mtarget := 0.0
 const TONE := [{b=1.0, w=1.0, h=1.5, g=1.0}, {b=.8, w=.82, h=2.0, g=1.2}, {b=1.25, w=1.3, h=1.5, g=.8}, {b=.9, w=1.05, h=1.33, g=1.0}, {b=.7, w=.7, h=2.5, g=1.35}]
 const WHINE := {1.5: 'eng_whine0', 2.0: 'eng_whine1', 1.33: 'eng_whine3', 2.5: 'eng_whine4'}
 
@@ -32,10 +28,7 @@ func _ready() -> void:
 	AudioServer.add_bus_effect(0, comp)
 	for i in 18:
 		var p := AudioStreamPlayer.new(); p.bus = "Fx"; add_child(p); _pool.append(p)
-	_music = AudioStreamPlayer.new(); _music.bus = "Music"; add_child(_music)
-	_music.stream = _st("music/trilha_128")
-	_music.volume_db = -80
-	_music.play()
+	Musica.start(self)
 	setFx.call_deferred()
 
 static func _bus(n: String, send: String) -> int:
@@ -78,21 +71,10 @@ static func boom(v: float, big = 0) -> void:
 static func setFx() -> void:
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Fx"), linear_to_db(maxf(.0001, G.volF / 7.0)))
 
-static func musicLevel() -> void:
-	var v := 0.0
-	if G.music and G.sound: v = (.2 if (G.mode == 'race' and not G.paused) else .32) * G.volM / 7.0
-	_mtarget = v
+static func musicLevel() -> void: Musica.level()
 
 static func pauseEngines(on: bool) -> void:
 	for i in 2: AudioServer.set_bus_mute(AudioServer.get_bus_index("Eng" + str(i)), on)
-
-func _process(dt: float) -> void:
-	# setTargetAtTime(v, t, .3)
-	_mvol += (_mtarget - _mvol) * minf(1, dt / .3)
-	_music.volume_db = linear_to_db(maxf(.00001, _mvol))
-	if TEMPO != _mtempo and _music.stream != null:
-		var pos := _music.get_playback_position() * _mtempo / float(TEMPO)
-		_mtempo = TEMPO; _music.stream = _st("music/trilha_" + str(TEMPO)); _music.play(pos)
 
 # ---------- motor ----------
 static func engineOn(n: int) -> void:

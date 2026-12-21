@@ -47,7 +47,7 @@ Aqui cada bloco do original virou um módulo com `class_name` e funções `stati
 ## Áudio
 `tools/audio/render.py` copia o bloco de som do original e o roda num OfflineAudioContext (Chromium) gerando
 `assets/sfx/*.ogg` (efeitos, 3 variações para os que sorteiam frequência), `assets/sfx/eng_*.ogg` (laços das
-camadas do motor) e `assets/music/trilha_128.ogg` / `trilha_146.ogg` (o laço de 64 passos; a 146 na última volta).
+camadas do motor) e a trilha em `assets/music/` (`audio/musica.gd`, gerada por `tools/audio/musica.py`; ver CLAUDE.md).
 Barramentos: Master (compressor −16 dB 4:1 como o original) ← Fx (volume de efeitos) ← Eng0/Eng1 (pan ±0,35 no 2J); Music.
 
 ## Testes e ferramentas (`tools/`)

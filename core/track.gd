@@ -16,7 +16,8 @@ static func vrot(v: Vector3, k: Vector3, a: float) -> Vector3:
 	return v * c + x * s + k * d
 
 # ---------- peças ----------
-## Peças: segmentos com comprimento L, yaw (+ = esquerda), pitch (+ = sobe), roll, deslocamento lateral, subida, inclinação
+## Peças: segmentos com comprimento L, yaw (+ = esquerda), pitch (+ = sobe), roll, deslocamento lateral, subida, inclinação.
+## ez = fração do trecho gasta para o giro/subida/deslocamento entrar e sair aos poucos (sem quina); bk = reforço da inclinação da curva
 const PIECES := [
  {id='reta',n='Reta',g='Retas',s=[{L=40}]},
  {id='retaL',n='Reta longa',g='Retas',s=[{L=100}]},
@@ -35,37 +36,40 @@ const PIECES := [
  {id='fendas',n='Fenda (passe de lado)',g='Obstáculos',s=[{L=100,obs=['slot',1]}]},
  {id='fendaE',n='Fenda à esquerda',g='Obstáculos',s=[{L=100,obs=['slot',1,-1]}]},
  {id='fendaD',n='Fenda à direita',g='Obstáculos',s=[{L=100,obs=['slot',1,1]}]},
- {id='curvaE',n='Curva 90° esq.',g='Curvas',s=[{L=62.8,yaw=90,bank=-14}]},
- {id='curvaD',n='Curva 90° dir.',g='Curvas',s=[{L=62.8,yaw=-90,bank=14}]},
- {id='curvaLE',n='Curva longa esq.',g='Curvas',s=[{L=141,yaw=90,bank=-10}]},
- {id='curvaLD',n='Curva longa dir.',g='Curvas',s=[{L=141,yaw=-90,bank=10}]},
- {id='curva45E',n='Curva 45° esq.',g='Curvas',s=[{L=47,yaw=45,bank=-8}]},
- {id='curva45D',n='Curva 45° dir.',g='Curvas',s=[{L=47,yaw=-45,bank=8}]},
- {id='grampoE',n='Grampo esq.',g='Curvas',s=[{L=94,yaw=180,bank=-26}]},
- {id='grampoD',n='Grampo dir.',g='Curvas',s=[{L=94,yaw=-180,bank=26}]},
- {id='grampoLE',n='Grampo largo esq.',g='Curvas',s=[{L=188,yaw=180,bank=-18}]},
- {id='grampoLD',n='Grampo largo dir.',g='Curvas',s=[{L=188,yaw=-180,bank=18}]},
- {id='serpentina',n='Serpentina',g='Curvas',s=[{L=40,yaw=40,bank=-10},{L=80,yaw=-80,bank=10},{L=80,yaw=80,bank=-10},{L=40,yaw=-40,bank=10}]},
- {id='sE',n='S esquerda',g='Curvas',s=[{L=31.4,yaw=45,bank=-8},{L=31.4,yaw=-45,bank=8}]},
- {id='sD',n='S direita',g='Curvas',s=[{L=31.4,yaw=-45,bank=8},{L=31.4,yaw=45,bank=-8}]},
+ {id='curvaE',n='Curva 90° esq.',g='Curvas',s=[{L=62.8,yaw=90}]},
+ {id='curvaD',n='Curva 90° dir.',g='Curvas',s=[{L=62.8,yaw=-90}]},
+ {id='curvaLE',n='Curva longa esq.',g='Curvas',s=[{L=141,yaw=90}]},
+ {id='curvaLD',n='Curva longa dir.',g='Curvas',s=[{L=141,yaw=-90}]},
+ {id='curva45E',n='Curva 45° esq.',g='Curvas',s=[{L=47,yaw=45}]},
+ {id='curva45D',n='Curva 45° dir.',g='Curvas',s=[{L=47,yaw=-45}]},
+ {id='grampoE',n='Grampo esq.',g='Curvas',s=[{L=94,yaw=180}]},
+ {id='grampoD',n='Grampo dir.',g='Curvas',s=[{L=94,yaw=-180}]},
+ {id='grampoLE',n='Grampo largo esq.',g='Curvas',s=[{L=188,yaw=180}]},
+ {id='grampoLD',n='Grampo largo dir.',g='Curvas',s=[{L=188,yaw=-180}]},
+ {id='serpentina',n='Serpentina',g='Curvas',s=[{L=40,yaw=40},{L=80,yaw=-80},{L=80,yaw=80},{L=40,yaw=-40}]},
+ {id='curvaoE',n='Curvão inclinado esq.',g='Curvas',s=[{L=240,yaw=90,bk=2}]},
+ {id='curvaoD',n='Curvão inclinado dir.',g='Curvas',s=[{L=240,yaw=-90,bk=2}]},
+ {id='sE',n='S esquerda',g='Curvas',s=[{L=31.4,yaw=45},{L=31.4,yaw=-45}]},
+ {id='sD',n='S direita',g='Curvas',s=[{L=31.4,yaw=-45},{L=31.4,yaw=45}]},
  {id='chicane',n='Chicane',g='Curvas',s=[{L=14,yaw=30},{L=28,yaw=-60},{L=28,yaw=60},{L=14,yaw=-30}]},
  {id='subida',n='Subida',g='Relevo',s=[{L=20,pitch=14},{L=30},{L=20,pitch=-14}]},
  {id='descida',n='Descida',g='Relevo',s=[{L=20,pitch=-14},{L=30},{L=20,pitch=14}]},
  {id='lombadas',n='Lombadas',g='Relevo',s=[{L=12,pitch=9},{L=24,pitch=-18},{L=24,pitch=18},{L=24,pitch=-18},{L=12,pitch=9}]},
  {id='ponte',n='Ponte alta',g='Relevo',s=[{L=40,pitch=20},{L=60},{L=40,pitch=-20},{L=100},{L=40,pitch=-20},{L=60},{L=40,pitch=20}]},
  {id='mergulho',n='Mergulho',g='Relevo',s=[{L=30,pitch=-25},{L=40},{L=30,pitch=25}]},
- {id='espiralS',n='Espiral subindo',g='Relevo',s=[{L=220,yaw=360,rise=36,bank=-18}]},
- {id='espiralD',n='Espiral descendo',g='Relevo',s=[{L=220,yaw=-360,rise=-36,bank=18}]},
- {id='looping',n='Looping',g='Radicais',s=[{L=10,w=36},{L=157,pitch=360,shift=52,w=36},{L=10,w=36}]},
- {id='loopG',n='Looping gigante',g='Radicais',s=[{L=15,w=38},{L=251,pitch=360,shift=58,w=38},{L=15,w=38}]},
- {id='loop2',n='Looping duplo',g='Radicais',s=[{L=10,w=36},{L=314,pitch=720,shift=104,w=36},{L=10,w=36}]},
- {id='tubo',n='Tubo saca-rolha',g='Radicais',s=[{L=15,tunnel=1},{L=120,roll=360,tunnel=1},{L=15,tunnel=1}]},
- {id='parafuso',n='Saca-rolha',g='Radicais',s=[{L=10},{L=100,roll=360},{L=10}]},
- {id='parafusoC',n='Saca-rolha em curva',g='Radicais',s=[{L=130,roll=360,yaw=90,wy=1}]},
+ {id='cascata',n='Cascata',g='Relevo',s=[{L=22,pitch=-20},{L=16},{L=22,pitch=20},{L=26},{L=22,pitch=-20},{L=16},{L=22,pitch=20},{L=26},{L=22,pitch=-20},{L=16},{L=22,pitch=20}]},
+ {id='espiralS',n='Espiral subindo',g='Relevo',s=[{L=240,yaw=360,rise=42,ez=.2}]},
+ {id='espiralD',n='Espiral descendo',g='Relevo',s=[{L=240,yaw=-360,rise=-42,ez=.2}]},
+ {id='looping',n='Looping',g='Radicais',s=[{L=10,w=36},{L=185,pitch=360,shift=54,w=36,ez=.22},{L=10,w=36}]},
+ {id='loopG',n='Looping gigante',g='Radicais',s=[{L=15,w=38},{L=290,pitch=360,shift=60,w=38,ez=.22},{L=15,w=38}]},
+ {id='loop2',n='Looping duplo',g='Radicais',s=[{L=10,w=36},{L=345,pitch=720,shift=106,w=36,ez=.12},{L=10,w=36}]},
+ {id='tubo',n='Tubo saca-rolha',g='Radicais',s=[{L=15,tunnel=1},{L=260,roll=360,tunnel=1,ez=.2},{L=15,tunnel=1}]},
+ {id='parafuso',n='Saca-rolha',g='Radicais',s=[{L=10},{L=240,roll=360,ez=.2},{L=10}]},
+ {id='parafusoC',n='Saca-rolha em curva',g='Radicais',s=[{L=260,roll=360,yaw=90,wy=1,ez=.2}]},
  {id='salto',n='Rampa de salto',g='Radicais',s=[{L=24,pitch=16},{L=8,pitch=-16,gap=1},{L=40,gap=1},{L=16,pitch=-8},{L=16,pitch=8}]},
  {id='saltoD',n='Salto duplo',g='Radicais',s=[{L=24,pitch=16},{L=8,pitch=-16,gap=1},{L=36,gap=1},{L=16,pitch=-8},{L=40},{L=16,pitch=8},{L=24,pitch=16},{L=8,pitch=-16,gap=1},{L=36,gap=1},{L=16,pitch=-8},{L=16,pitch=8}]},
  {id='saltoG',n='Salto gigante',g='Radicais',s=[{L=30,pitch=24},{L=10,pitch=-24,gap=1},{L=46,gap=1},{L=20,pitch=-12},{L=20,pitch=12}]},
- {id='pareda',n='Curva na parede',g='Radicais',s=[{L=20,roll=-72},{L=70,yaw=90,wy=1},{L=20,roll=72}]}
+ {id='pareda',n='Curva na parede',g='Radicais',s=[{L=75,roll=-72,rise=22,ez=.35},{L=120,yaw=90,wy=1},{L=75,roll=72,rise=-22,ez=.35}]}
 ]
 static var PIECE := {}
 static func _piece(id) -> Variant:
@@ -77,6 +81,27 @@ static func _piece(id) -> Variant:
 const GS := 1.3
 ## metros: a curvatura é espalhada nessa janela para as trocas de curva (esquerda↔direita) não serem bruscas
 const YAWSMOOTH := 110
+## metros: o mesmo para as mudanças de rampa (só dentro da peça; rampas de salto e loopings ficam de fora)
+const PITSMOOTH := 14
+
+## média móvel que conserva o total: o giro de cada passo se espalha por igual na janela, cortada em [a0, a1)
+static func _spread(src: PackedFloat64Array, out: PackedFloat64Array, h: int, a0: int, a1: int) -> void:
+	var df := PackedFloat64Array(); df.resize(a1 - a0 + 1)
+	for i in range(a0, a1):
+		if src[i] == 0.0: continue
+		var a := maxi(a0, i - h); var b := mini(a1, i + h + 1); var q := src[i] / (b - a)
+		df[a - a0] += q; df[b - a0] -= q
+	var c := 0.0
+	for i in range(a0, a1):
+		c += df[i - a0]; out[i] = c
+
+## perfil de entrada e saída suaves (trapézio de média 1); u = 0..1 dentro do trecho
+static func _ease(u: float, e: float) -> float:
+	return minf(1.0, minf(u, 1.0 - u) / e) / (1.0 - e) if e > 0 else 1.0
+
+## inclinação lateral automática: acompanha a curvatura já suavizada (rad; k em 1/m, + = esquerda)
+static func _autobank(k: float, bk: float) -> float:
+	return -signf(k) * minf(.44, .42 * (1.0 - exp(-absf(k) * 80.0)) * bk)
 
 ## Gera amostras brutas de uma lista de peças (tartaruga 3D)
 static func rawPath(ids: Array, noSmooth := false) -> Dictionary:
@@ -95,26 +120,27 @@ static func rawPath(ids: Array, noSmooth := false) -> Dictionary:
 					for q in int(ob[1]):
 						if k == int(floor(n * (q + .5) / ob[1])):
 							obsRaw.append({r=ri, type=ob[0], ph=q * 1.9 + pi, side=1 if q % 2 else -1, fix=(ob[2] if ob.size() > 2 else 0)})
-	# suavização da curvatura (média móvel do giro por passo; o giro total de cada trecho se conserva)
-	var N := steps.size()
+	# suavização da curvatura: cada curva entra e sai em rampa (clotoide); o giro total de cada peça se conserva
+	var N := steps.size(); var pit := PackedFloat64Array(); pit.resize(N)
+	for i in N:
+		var g: Dictionary = steps[i].g
+		pit[i] = float(g.get("pitch", 0)) * D / steps[i].n * _ease((steps[i].k + .5) / steps[i].n, g.get("ez", 0.0))
 	if not noSmooth and N > 4:
-		var h := int(floor(YAWSMOOTH / 2.0)); var cs := PackedFloat64Array(); cs.resize(N + 1)
-		for i in N: cs[i + 1] = cs[i] + steps[i].dy
-		var sm := PackedFloat64Array(); sm.resize(N)
-		var tot := 0.0
-		for i in N:
-			var a := maxi(0, i - h); var b := mini(N, i + h + 1)
-			sm[i] = (cs[b] - cs[a]) / (2 * h + 1); tot += sm[i]
-		# bordas: o que "vazou" para fora do começo/fim volta para o primeiro/último passo
-		var lost := cs[N] - tot; var m := mini(N, 2 * h + 1)
-		for i in range(N - m, N): sm[i] += lost / m
+		var dy := PackedFloat64Array(); dy.resize(N); var sm := PackedFloat64Array(); sm.resize(N)
+		for i in N: dy[i] = steps[i].dy
+		_spread(dy, sm, YAWSMOOTH / 2, 0, N)
 		for i in N: steps[i].sdy = sm[i]
+		for q in starts.size():
+			var P = _piece(ids[q])
+			if P == null or P.g != 'Relevo': continue
+			var a: int = starts[q]; var b: int = starts[q + 1] if q + 1 < starts.size() else N
+			_spread(pit.duplicate(), pit, PITSMOOTH / 2, a, b)
 	var p := Vector3.ZERO; var F := Vector3(1, 0, 0); var U := Vector3(0, 1, 0); var R := Vector3(0, 0, 1)
 	var raw := [{p=Vector3.ZERO, U=Vector3(0, 1, 0), bank=0.0, w=65.0, gap=0, boost=0, tunnel=0, arch=0, fl=0, piece=(0 if ids.size() else -1)}]
-	for t in steps:
-		var g: Dictionary = t.g; var n: int = t.n
+	for i in N:
+		var t: Dictionary = steps[i]; var g: Dictionary = t.g; var n: int = t.n; var ez := _ease((t.k + .5) / n, g.get("ez", 0.0))
 		var dy: float = t.sdy if t.sdy != null else t.dy
-		var dp: float = float(g.get("pitch", 0)) * D / n; var dr: float = float(g.get("roll", 0)) * D / n
+		var dp := pit[i]; var dr: float = float(g.get("roll", 0)) * D / n * ez
 		if dy:
 			if g.get("wy"):
 				F = vrot(F, Vector3(0, 1, 0), dy); R = vrot(R, Vector3(0, 1, 0), dy); U = vrot(U, Vector3(0, 1, 0), dy)
@@ -124,9 +150,10 @@ static func rawPath(ids: Array, noSmooth := false) -> Dictionary:
 		if dr: U = vrot(U, F, dr); R = vrot(R, F, dr)
 		F = vnorm(F); R = vnorm(F.cross(U)); U = R.cross(F)
 		p = p + F * t.st
-		if g.get("shift"): p = p + R * (g.shift * GS / n)
-		if g.get("rise"): p = Vector3(p.x, p.y + g.rise * GS / n, p.z)
-		raw.append({p=p, U=U, bank=float(g.get("bank", 0)) * D, w=float(g.get("w", 50)) * GS, gap=1 if g.get("gap") else 0,
+		if g.get("shift"): p = p + R * (g.shift * GS / n * ez)
+		if g.get("rise"): p = Vector3(p.x, p.y + g.rise * GS / n * ez, p.z)
+		var flat: bool = not g.get("wy") and not g.has("roll") and not g.has("shift")
+		raw.append({p=p, U=U, bank=_autobank(dy / t.st, g.get("bk", 1.0)) if flat else 0.0, w=float(g.get("w", 50)) * GS, gap=1 if g.get("gap") else 0,
 			boost=1 if g.get("boost") else 0, tunnel=1 if g.get("tunnel") else 0, arch=1 if g.get("arch") else 0, fl=int(g.get("fl", 0)), piece=t.pi})
 	return {raw=raw, items=items, starts=starts, obsRaw=obsRaw, end={p=p, F=F, U=U, R=R}}
 
@@ -145,6 +172,58 @@ class TrackT extends RefCounted:
 
 static var _gid := 0
 
+## a ligação por Bézier dá quina na saída da última peça, na largada, ou curva com raio menor que 40 m?
+static func _tight(E: Dictionary, pts: PackedVector3Array) -> bool:
+	var F0 := Vector2(E.F.x, E.F.z)
+	if F0.length() < .3 or pts.size() < 12: return false
+	if absf(F0.angle_to(Vector2(pts[2].x - E.p.x, pts[2].z - E.p.z))) > .2: return true
+	var q := pts[-3]
+	if absf(Vector2(-q.x, -q.z).angle()) > .2: return true
+	var i := 8
+	while i < pts.size():
+		var a := pts[i - 4] - pts[i - 8]; var b := pts[i] - pts[i - 4]
+		if absf(Vector2(a.x, a.z).angle_to(Vector2(b.x, b.z))) > (a.length() + b.length()) / 2 / 40.0: return true
+		i += 2
+	return false
+
+## caminho mais curto com raio mínimo r (curvas de Dubins CSC) entre dois pontos com direção; altura em rampa suave
+static func _dubins(p0: Vector3, F0: Vector3, p1: Vector3, F1: Vector3, r: float) -> PackedVector3Array:
+	var dx := p1.x - p0.x; var dy := -(p1.z - p0.z); var d := sqrt(dx * dx + dy * dy) / r; var th := atan2(dy, dx)
+	var h0 := atan2(-F0.z, F0.x); var a := h0 - th; var b := atan2(-F1.z, F1.x) - th
+	var sa := sin(a); var sb := sin(b); var ca := cos(a); var cb := cos(b); var cab := cos(a - b); var best := []; var bl := 1e9
+	for m in 4:
+		var q: float = [2 + d * d - 2 * cab + 2 * d * (sa - sb), 2 + d * d - 2 * cab + 2 * d * (sb - sa), d * d - 2 + 2 * cab + 2 * d * (sa + sb), d * d - 2 + 2 * cab - 2 * d * (sa + sb)][m]
+		if q < 0: continue
+		var p := sqrt(q); var t := 0.0; var u := 0.0
+		if m == 0: var w := atan2(cb - ca, d + sa - sb); t = w - a; u = b - w
+		elif m == 1: var w := atan2(ca - cb, d - sa + sb); t = a - w; u = w - b
+		elif m == 2: var w := atan2(-ca - cb, d + sa + sb) - atan2(-2, p); t = w - a; u = w - b
+		else: var w := atan2(ca + cb, d - sa - sb) - atan2(2, p); t = a - w; u = b - w
+		t = fposmod(t, TAU); u = fposmod(u, TAU)
+		if t > TAU - 1e-4: t = 0.0
+		if u > TAU - 1e-4: u = 0.0
+		if t + p + u < bl: bl = t + p + u; best = [[1 if m in [0, 2] else -1, t], [0, p], [1 if m in [0, 3] else -1, u]]
+	var o := PackedVector3Array(); var n := int(ceil(bl * r)); var st := bl * r / maxi(n, 1); var x := p0.x; var y := -p0.z; var h := h0
+	for i in n:
+		var s := (i + .5) * st / r; var c := 0
+		for e in 3:
+			c = best[e][0]
+			if s < best[e][1]: break
+			s -= best[e][1]
+		h += c * st / r * .5; x += cos(h) * st; y += sin(h) * st; h += c * st / r * .5
+		var t := float(i + 1) / n
+		o.append(Vector3(x, lerpf(p0.y, p1.y, t * t * (3 - 2 * t)), -y))
+	# o passo fixo erra alguns metros nas trocas de arco: reparte a sobra; depois suaviza entrada e saída dos arcos
+	var er := p1 - o[n - 1]
+	for i in n: o[i] += er * (float(i + 1) / n)
+	o.resize(n - 1)
+	var cs := [Vector3.ZERO]
+	for q in o: cs.append(cs[-1] + q)
+	var out := PackedVector3Array()
+	for i in o.size():
+		var w := mini(28, mini(i, o.size() - 1 - i)); out.append((cs[i + w + 1] - cs[i - w]) / (2 * w + 1))
+	return out
+
 ## Constrói a pista fechada: peças + conexão automática + reamostragem uniforme
 static func buildTrack(ids: Array) -> TrackT:
 	var rp := rawPath(ids); var raw: Array = rp.raw; var E: Dictionary = rp.end
@@ -152,6 +231,7 @@ static func buildTrack(ids: Array) -> TrackT:
 	var dv: Vector3 = E.p - S; var dist := dv.length(); var fwd := dv.dot(FS)
 	var nraw0: int = raw.size()
 	if dist > 1:
+		var pts := PackedVector3Array()
 		var k := maxf(dist * 0.42, 20); var b := Vector3.ZERO
 		if fwd > -12: b = RS * (-(fwd + 34) * 0.9)
 		var P1: Vector3 = E.p + E.F * k + b; var P2: Vector3 = S - FS * k + b
@@ -159,10 +239,16 @@ static func buildTrack(ids: Array) -> TrackT:
 		var n := maxi(2, int(ceil(est)))
 		for i in range(1, n):
 			var t := float(i) / n; var u := 1.0 - t
-			var q: Vector3 = E.p * (u * u * u) + P1 * (3 * u * u * t) + P2 * (3 * u * t * t) + S * (t * t * t)
+			pts.append(E.p * (u * u * u) + P1 * (3 * u * u * t) + P2 * (3 * u * t * t) + S * (t * t * t))
+		# ligação simples torta demais (fim ao lado ou à frente da largada): arco + reta + arco, com raio de curva de verdade
+		if _tight(E, pts):
+			var du := _dubins(E.p, E.F, S, FS, 85.0)
+			if du.size() > 4: pts = du
+		for i in pts.size():
+			var t := float(i + 1) / (pts.size() + 1)
 			var Ui := vlerp(E.U, Vector3(0, 1, 0), t * t * (3 - 2 * t))
 			if Ui.length() < .1: Ui = Vector3(0, 1, 0)
-			raw.append({p=q, U=vnorm(Ui), bank=0.0, w=65.0, gap=0, boost=0, tunnel=0, arch=0, fl=0, piece=-1})
+			raw.append({p=pts[i], U=vnorm(Ui), bank=0.0, w=65.0, gap=0, boost=0, tunnel=0, arch=0, fl=0, piece=-1})
 	raw.append({p=S, U=Vector3(0, 1, 0), bank=0.0, w=65.0, gap=0, boost=0, tunnel=0, arch=0, fl=0, piece=-1})
 	var cum := PackedFloat64Array(); cum.resize(raw.size()); cum[0] = 0.0
 	for i in range(1, raw.size()): cum[i] = cum[i - 1] + (raw[i].p - raw[i - 1].p).length()
@@ -190,7 +276,7 @@ static func buildTrack(ids: Array) -> TrackT:
 		if Bs[j]: Uv = vrot(Uv, Fv, Bs[j]); Rv = vrot(Rv, Fv, Bs[j])
 		T.F[j] = Fv; T.U[j] = Uv; T.R[j] = Rv
 		var pj := T.P[j]
-		minY = minf(minY, pj.y); maxY = maxf(maxY, pj.y)
+		minY = minf(minY, minf(pj.y, pj.y - absf(Rv.y) * Wd[j] / 2 + 8)); maxY = maxf(maxY, pj.y)
 		mnx = minf(mnx, pj.x); mxx = maxf(mxx, pj.x); mnz = minf(mnz, pj.z); mxz = maxf(mxz, pj.z)
 	for j in N:
 		var dF := T.F[(j + 2) % N] - T.F[(j - 2 + N) % N]
@@ -245,11 +331,11 @@ static func lastPieceRaw(raw: Array, _n0 := 0) -> int:
 
 ## Pistas prontas
 const PRESETS := [
- {name="Anel de Partida",desc="Circuito rápido de curvas longas e retas largas para pegar o jeito.",pieces=["reta", "itens", "acel", "reta", "bifurca", "retaXL", "itens", "curva45D", "serpentina", "acel", "arcos", "ponte", "itens", "curvaLE", "curvaLE", "acel", "retaXL", "itens", "curvaLD", "curvaLE", "portoes", "ponte", "itens", "acel", "serpentina", "curvaLE", "fendaE", "recarga", "retaXL", "recarga", "pendulos", "curva45D", "curvaLE", "curvaE"]},
- {name="Vale dos Loopings",desc="Loopings, looping gigante, saltos e pontes que cruzam por cima da pista.",pieces=["reta", "itens", "acel", "portoes", "curvaLE", "lombadas", "loopG", "itens", "acel", "curvaLE", "curvaLD", "saltoD", "itens", "salto", "recarga", "sE", "arcos", "saltoD", "itens", "curvaD", "curvaE", "sE", "curvaLE", "acel", "saltoD", "salto", "sE", "sE", "pendulos", "loopG", "itens", "acel", "lombadas", "pistoes", "curvaLD", "curvaLE", "itens", "curvaLE", "bifurca", "retaXL", "ponteSG", "retaXL", "curva45E", "retaXL", "fendas", "recarga", "retaXL", "retaXL", "retaL", "curva45E", "curvaLD", "curvaLE"]},
- {name="Serpente de Neon",desc="Labirinto de serpentinas, chicanes, grampos, túneis e saca-rolhas.",pieces=["reta", "itens", "acel", "chicane", "serpentina", "reta", "curvaE", "itens", "curvaE", "tubo", "acel", "grampoLD", "grampoLE", "itens", "portoes", "curvaE", "curvaD", "tunel", "acel", "curvaE", "reta", "curvaD", "itens", "curvaD", "sE", "estreito", "serpentina", "curvaD", "itens", "acel", "tubo", "recarga", "chicane", "grampoLE", "itens", "serpentina", "acel", "curvaD", "tunel", "curvaD", "chicane", "sD", "curvaE", "sE", "estreito", "curvaE", "curva45E", "bifurca", "retaXL", "curva45E", "ponteSG", "fendas", "recarga", "retaXL", "curvaLE", "sD"]},
- {name="Espiral do Abismo",desc="Espirais que sobem e descem, mergulhos, saltos gigantes e pontes.",pieces=["reta", "itens", "acel", "espiralS", "curvaLD", "curvaLE", "itens", "tubo", "acel", "espiralS", "espiralS", "itens", "curvaLE", "curvaLE", "acel", "portoes", "ponte", "itens", "espiralD", "acel", "parafuso", "espiralD", "itens", "curvaLD", "salto", "subida", "acel", "tubo", "itens", "ponte", "curvaD", "curvaLD", "bifurca", "fendas", "recarga", "reta", "descida", "descida", "descida", "descida", "curvaLE"]},
- {name="Caos Total",desc="Mais de 9 km com tudo: looping duplo, saca-rolhas, curva na parede, saltos e espirais.",pieces=["reta", "itens", "acel", "serpentina", "espiralS", "itens", "curvaLD", "estreito", "acel", "mergulho", "loopG", "lombadas", "loopG", "acel", "parafusoC", "itens", "curvaLE", "curvaD", "lombadas", "subida", "loopG", "itens", "acel", "loopG", "saltoG", "parafuso", "itens", "curvaLD", "acel", "subida", "estreito", "curvaLD", "curvaLE", "salto", "descida", "portoes", "salto", "itens", "chicane", "tubo", "curvaLE", "curvaLE", "itens", "curvaE", "acel", "mergulho", "curva45D", "bifurca", "retaXL", "ponteSG", "retaXL", "retaXL", "retaXL", "fendas", "recarga", "retaXL", "retaXL", "curvaLD", "retaXL", "curva45D"]}
+ {name="Anel de Partida",desc="Avenidas largas, curvões inclinados e um viaduto que cruza a própria pista. Boa para pegar o jeito.",pieces=["reta", "itens", "acel", "retaL", "arcos", "curvaLE", "curvaLE", "arcos", "bifurca", "reta", "arcos", "curvaLD", "itens", "reta", "curva45E", "ponte", "reta", "arcos", "recarga", "retaL", "curvaLE", "itens", "reta", "acel", "retaL", "serpentina", "curva45E", "retaL", "portoes", "itens", "curvaLE", "curvaLE", "tunel", "tunel", "tunel", "curvaLD", "retaL", "itens", "retaL", "fendaE", "reta", "arcos", "curvaLD", "recarga", "reta", "retaL", "pendulos", "itens", "curvaLE", "retaL"]},
+ {name="Vale dos Loopings",desc="Três loopings, saltos sobre o vazio e uma ponte sem grade entre os paredões do cânion.",pieces=["reta", "itens", "acel", "retaL", "loopG", "retaL", "reta", "curva45E", "salto", "retaL", "reta", "itens", "curva45D", "lombadas", "arcos", "curvaD", "recarga", "arcos", "saltoD", "retaL", "itens", "curvaLE", "ponteSG", "retaL", "pendulos", "curvaLD", "subida", "itens", "reta", "acel", "retaL", "looping", "retaL", "curvaD", "bifurca", "retaL", "itens", "recarga", "retaXL", "curvaoD", "itens", "reta", "acel", "retaL", "saltoG", "retaXL", "curvaLE", "curvaLE", "retaL", "fendas", "itens", "curvaD", "recarga", "reta", "arcos", "itens", "acel", "retaL", "loopG", "retaL", "curvaLD", "subida", "subida", "retaL", "pistoes", "itens", "arcos", "curvaLD", "reta"]},
+ {name="Serpente de Neon",desc="Serpentinas, chicanes, grampos, túneis e saca-rolhas no meio da mata: ganha quem acerta o traçado.",pieces=["reta", "itens", "acel", "retaL", "reta", "serpentina", "curva45D", "curvaE", "tunel", "tunel", "itens", "grampoLE", "chicane", "curvaLD", "descida", "acel", "retaL", "tubo", "curvaE", "recarga", "arcos", "itens", "reta", "grampoLE", "grampoLD", "retaL", "portoes", "reta", "curvaE", "reta", "itens", "arcos", "estreito", "serpentina", "sE", "retaL", "ponteSG", "reta", "curvaD", "recarga", "arcos", "itens", "bifurca", "retaL", "curvaD", "descida", "parafusoC", "curvaD", "itens", "retaL", "pendulos", "reta", "sD", "chicane", "retaL", "reta", "recarga", "curvaLD", "itens", "reta", "acel", "retaL", "arcos", "sD", "retaL", "fendas", "reta", "curva45D", "sE", "retaL"]},
+ {name="Espiral do Abismo",desc="Sobe em espiral, gruda na parede, salta sobre o vazio e despenca em cascata.",pieces=["reta", "itens", "acel", "retaL", "reta", "espiralS", "espiralS", "curva45E", "pareda", "retaL", "itens", "curvaLD", "acel", "retaL", "saltoG", "retaXL", "reta", "curvaD", "recarga", "reta", "itens", "tubo", "retaL", "curvaD", "mergulho", "curvaLD", "itens", "reta", "espiralD", "curvaE", "ponte", "acel", "retaL", "parafuso", "itens", "curvaE", "recarga", "reta", "reta", "espiralS", "curvaLD", "cascata", "retaL", "pendulos", "itens", "reta", "curvaLD", "reta", "bifurca", "retaL", "fendas", "arcos", "curvaD", "recarga", "itens", "acel", "retaL", "salto", "retaL", "curva45E", "espiralD", "curvaD", "retaL"]},
+ {name="Caos Total",desc="Quase 11 km com tudo: looping duplo, curva na parede, saltos, saca-rolha e todos os obstáculos.",pieces=["reta", "itens", "acel", "retaL", "loop2", "retaL", "curvaLE", "serpentina", "itens", "arcos", "curvaD", "espiralS", "curvaLD", "acel", "retaL", "saltoG", "retaL", "itens", "reta", "grampoLD", "recarga", "reta", "arcos", "curvaE", "retaL", "pistoes", "retaL", "itens", "reta", "curvaD", "pareda", "arcos", "itens", "mergulho", "curvaE", "retaL", "acel", "tubo", "curva45D", "descida", "chicane", "reta", "curvaE", "recarga", "itens", "retaL", "pendulos", "reta", "curvaE", "mergulho", "acel", "retaL", "loopG", "retaL", "curva45D", "itens", "ponteSG", "recarga", "curvaE", "itens", "arcos", "lombadas", "saltoD", "retaL", "itens", "reta", "grampoLE", "bifurca", "retaL", "fendas", "reta", "arcos", "curvaD", "mergulho", "itens", "reta", "recarga", "retaL", "portoes", "retaL", "curvaD", "itens", "acel", "arcos", "curvaLD", "retaL"]}
 ]
 
 # ---------- cenário (trackDecor), quadro da pista (fr), obstáculos (obsState), hash ----------
@@ -276,7 +362,7 @@ static func trackDecor(T: TrackT) -> TrackT:
 		var i := 0
 		while i < T.N:
 			var dx := T.P[i].x - x; var dz := T.P[i].z - z
-			if dx * dx + dz * dz < (w + 45) * (w + 45): okk = false; break
+			if dx * dx + dz * dz < (w * 1.42 + T.W[i] / 2 + 16) * (w * 1.42 + T.W[i] / 2 + 16): okk = false; break
 			i += 5
 		if okk: T.towers.append({x=x, z=z, w=w, h=h, ph=ph})
 	# minimapa

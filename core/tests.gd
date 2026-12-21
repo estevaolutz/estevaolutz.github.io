@@ -15,6 +15,7 @@ const SC := {
 static func start(n: String) -> void:
 	name = n; seed(12345); Save.no_disk = true
 	if n == 'menu': return
+	if n.begins_with('fis_'): load('res://tools/piloto.gd').new().go(n.substr(4)); OS.kill(OS.get_process_id()); return   # medições de voo (sai na hora)
 	match n:
 		'select', 'select2':
 			if n == 'select2': G.cfg.players = 2; G.cfg.ship1 = 1; G.cfg.ship2 = 4

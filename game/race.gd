@@ -19,6 +19,7 @@ static var CENT := .75
 const GRAV := 55.0
 const EMAX := 150.0
 const PTS := [10, 8, 6, 5, 4, 3, 2, 1]
+static var PROF := {ship=0, boxes=0, obs=0, submit=0}
 
 static func _rnd(a: float, b: float) -> float: return a + randf() * (b - a)
 
@@ -771,6 +772,7 @@ static func drawRace() -> void:
 		view.set_rect(Rect2(v.x, v.y, v.w, v.h))
 		var c := camFor(v.r, v.x, v.y, v.w, v.h, v.i)
 		view.set_cam(c); view.begin()
+		var _t0 := Time.get_ticks_usec()
 		for b in R.boxes:
 			if b.t > 0: continue
 			var f := Trk.fr(T, b.s); var bp = f.p + f.R * b.d + f.U * (3.6 + sin(b.a * 1.3) * .4)
@@ -791,7 +793,9 @@ static func drawRace() -> void:
 				var a := q / 20.0 * PI * 2; var pt: Vector3 = l.p + l.F * (cos(a) * rr * 1.3) + l.R * (sin(a) * rr)
 				if pr != null: Rd.wseg(c, pr, pt, l.col, 0 if l.t < .2 else (1 if l.t < .35 else 2))
 				pr = pt
+		PROF.boxes += Time.get_ticks_usec() - _t0; _t0 = Time.get_ticks_usec()
 		Rd.drawObs(c, T, R.time)
+		PROF.obs += Time.get_ticks_usec() - _t0
 		for cp in R.cps: Rd.drawArchAt(c, T, cp, 'cp')
 		var vr: Dictionary = v.r
 		if R.ghost != null and vr.human and vr.lap >= 0 and not vr.fin:
@@ -808,9 +812,11 @@ static func drawRace() -> void:
 				if dd < -T.L / 2: dd += T.L
 				vr.ghd = -dd / maxf(30, vr.v)
 			else: vr.ghd = null
+		var _ts := Time.get_ticks_usec()
 		for r in R.racers:
 			if r.out or (c.cock and r == vr): continue
 			Rd.drawTrail(c, r); Rd.drawShip(c, r, T)
+		PROF.ship += Time.get_ticks_usec() - _ts
 		for b in R.blasts:
 			var rr: float = 4 + b.t * 40
 			for AB in [[Vector3(1, 0, 0), Vector3(0, 0, 1)], [Vector3(1, 0, 0), Vector3(0, 1, 0)], [Vector3(0, 1, 0), Vector3(0, 0, 1)]]:
@@ -827,7 +833,7 @@ static func drawRace() -> void:
 				var a := q / 24.0 * PI * 2; var pt: Vector3 = g.p + g.F * (cos(a) * rr) + g.R * (sin(a) * rr)
 				if pr != null: Rd.wseg(c, pr, pt, 'emp')
 				pr = pt
-		view.submit()
+		var _t2 := Time.get_ticks_usec(); view.submit(); PROF.submit += Time.get_ticks_usec() - _t2
 
 ## parte 2D de cada vista (depois do flush no original): nomes, linhas de velocidade, cockpit, flash e HUD
 static func drawOverlay(view) -> void:

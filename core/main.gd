@@ -5,6 +5,9 @@ var _shot := ""
 var _shot_frames := 120
 var _nf := 0
 var _test := ""
+var us_upd := 0
+var us_draw := 0
+var nb := 0
 
 func _enter_tree() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -52,10 +55,17 @@ func _process(delta: float) -> void:
 			if G.race.slowT > 0:
 				G.race.slowT -= dt; d2 = dt * .28
 			var n := 2 if d2 > 1.0 / 50 else 1
+			var t0 := Time.get_ticks_usec()
 			for i in n:
 				if G.race != null: Race.updRace(d2 / n)
-		elif G.race.demo and G.mode != 'race': Race.updRace(dt)
-		Race.drawRace()
+			us_upd += Time.get_ticks_usec() - t0
+		elif G.race.demo and G.mode != 'race':
+			var t0 := Time.get_ticks_usec(); Race.updRace(dt); us_upd += Time.get_ticks_usec() - t0
+		var t1 := Time.get_ticks_usec(); Race.drawRace(); us_draw += Time.get_ticks_usec() - t1
+		nb += 1
+		if nb % 300 == 0 and OS.get_cmdline_user_args().has("--bench"):
+			print("bench: atualizar %.2f ms, desenhar %.2f ms, traços %d" % [us_upd / 300000.0, us_draw / 300000.0, Scene.views[0].buf.n]); us_upd = 0; us_draw = 0
+			print(Race.PROF); for k in Race.PROF: Race.PROF[k] = 0
 	Scene.post.queue_redraw()
 	if _test != "": Tests.tick()
 	if _shot != "":

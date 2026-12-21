@@ -93,6 +93,7 @@ func submit() -> void:
 	elif buf.a.size() != _dyn_mm.instance_count * 16:
 		buf.a.resize(_dyn_mm.instance_count * 16)
 	RenderingServer.multimesh_set_buffer(_dyn_mm.get_rid(), buf.a)
+	for m in _mats: m.set_shader_parameter("ships", Rd.SHIPS)
 	_dyn_mm.visible_instance_count = n
 	_sky.queue_redraw(); _faces.queue_redraw(); _over.queue_redraw()
 

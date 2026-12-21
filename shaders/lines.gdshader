@@ -21,6 +21,7 @@ uniform float glow_maxbk = 2.0;   // modo leve: brilho só na faixa de perto
 uniform vec4 clip_rect = vec4(-100000.0, -100000.0, 200000.0, 200000.0);
 uniform float px = 1.0;           // tamanho de 1 pixel físico em unidades do canvas
 uniform float grid_ext = 760.0;
+uniform mat4 ships[10];          // naves: segmentos no espaço do modelo (custom.z = vaga+1) viram mundo aqui
 
 varying float vd;
 varying float vhw;
@@ -44,6 +45,11 @@ void vertex() {
 	float bkf = mod(floor(code / 2.0), 4.0);
 	float cull = mod(floor(code / 8.0), 4.0);
 	vdash = floor(code / 32.0);
+	float si = INSTANCE_CUSTOM.z;
+	if (si > 0.5) {
+		mat4 SX = ships[int(si + 0.5) - 1];
+		A = (SX * vec4(A, 1.0)).xyz; B = (SX * vec4(B, 1.0)).xyz;
+	}
 	float anim = INSTANCE_CUSTOM.x;
 	float prm = INSTANCE_CUSTOM.y;
 	bool ok = true;

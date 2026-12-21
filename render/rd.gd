@@ -52,13 +52,17 @@ static func dproj(c: Cam, d: Vector3):
 class Buf extends RefCounted:
 	var a := PackedFloat32Array()
 	var n := 0
+	## bloco pronto (molde de nave): cópia direta, sem laço em GDScript
+	func add_tmpl(t: PackedFloat32Array) -> void:
+		a.resize(n * 16); a.append_array(t); n += t.size() / 16
 	func add(A: Vector3, B: Vector3, s: Array, code: int, anim := 0, prm := 0.0) -> void:
 		var o := n * 16
 		if o + 16 > a.size(): a.resize(maxi(4096, a.size() * 2))
 		var k: Color = s[0]
 		a[o] = A.x; a[o + 1] = A.y; a[o + 2] = A.z; a[o + 3] = B.x; a[o + 4] = B.y; a[o + 5] = B.z; a[o + 6] = s[1]; a[o + 7] = code + s[2]
-		a[o + 8] = k.r; a[o + 9] = k.g; a[o + 10] = k.b; a[o + 11] = 1.0; a[o + 12] = anim; a[o + 13] = prm; a[o + 14] = 0.0; a[o + 15] = 0.0
+		a[o + 8] = k.r; a[o + 9] = k.g; a[o + 10] = k.b; a[o + 11] = 1.0; a[o + 12] = anim; a[o + 13] = prm; a[o + 14] = slot; a[o + 15] = 0.0
 		n += 1
+	var slot := 0.0
 
 static var D: Buf = Buf.new()     # buffer dinâmico da vista atual
 static var FB: Array = []         # faces da vista atual: [PackedVector2Array, Color]
@@ -360,6 +364,29 @@ static func m_line(m: Dictionary, p: Array, q: Array, k := 0) -> void:
 	var b: int = m.V.size(); m.V.append(Vector3(p[0], p[1], p[2])); m.V.append(Vector3(q[0], q[1], q[2])); m.E.append([b, b + 1, k])
 
 static var MODELS: Array = []
+static var SHIPS: Array = [Transform3D(), Transform3D(), Transform3D(), Transform3D(), Transform3D(), Transform3D(), Transform3D(), Transform3D(), Transform3D(), Transform3D()]        # base de cada nave neste quadro (vaga = r.id), usada pelo shader
+static var TMPL := {}               # moldes de traços por modelo/cor/longe/vaga
+
+static func _tmpl(M: Dictionary, mi: int, col: String, far: bool, slot: int) -> PackedFloat32Array:
+	var key := "%d|%s|%d|%d" % [mi, col, 1 if far else 0, slot]
+	if TMPL.has(key): return TMPL[key]
+	var b := Buf.new(); b.slot = slot + 1
+	var Vm: PackedVector3Array = M.Vm
+	for e in M.E:
+		if far and e[2] == 1: continue
+		b.add(Vm[e[0]], Vm[e[1]], sty('canopy' if e[2] == 2 else col), (1 + 1) * 2 if e[2] == 1 else 0)
+	for e in M.eng:
+		var pr = null; var pi = null
+		for q in 11:
+			var a := q / 10.0 * PI * 2; var ca := cos(a); var sa := sin(a)
+			var pt := Vector3(e[0], e[1] - .45 + sa * e[3] * .88, e[2] + ca * e[3] * .88); var ip := Vector3(e[0], e[1] - .45 + sa * e[3] * .45, e[2] + ca * e[3] * .45)
+			if pr != null:
+				b.add(pr, pt, sty('nozzle'), 2)
+				if not far: b.add(pi, ip, sty('core'), 2)
+			pr = pt; pi = ip
+	var t := b.a.slice(0, b.n * 16)
+	TMPL[key] = t
+	return t
 static func models() -> Array:
 	if not MODELS.is_empty(): return MODELS
 	var m := mkModel()  # 0 Flecha
@@ -414,9 +441,10 @@ static func models() -> Array:
 	m.nav.append_array([[3.65, 1.2, -2.8, 'navR'], [3.65, 1.2, 2.8, 'navG']]); m.strobe = [-3.4, 2.1, 0]
 	MODELS.append(m)
 	for mm in MODELS:
-		var cz := 0.0
-		for v in mm.V: cz = maxf(cz, v.y)
-		mm.cz = cz
+		var cz := 0.0; var Vm := PackedVector3Array()
+		for v in mm.V:
+			cz = maxf(cz, v.y); Vm.append(Vector3(v.x, v.y - .45, v.z))
+		mm.cz = cz; mm.Vm = Vm
 	return MODELS
 
 const HOVER := 2.6
@@ -452,20 +480,25 @@ static func drawShip(c: Cam, r: Dictionary, T: Trk.TrackT) -> void:
 	if r.inv > 0 and int(floor(r.inv * 12)) % 2: return
 	var M: Dictionary = models()[r.model % 5]; var sc: float = r.sc * 1.45
 	var Bp: Vector3 = B.pos; var BF: Vector3 = B.F; var BU: Vector3 = B.U; var BR: Vector3 = B.R
-	var Wf := func(v: Vector3) -> Vector3: return Bp + BF * (v.x * sc) + BU * ((v.y - .45) * sc) + BR * (v.z * sc)
-	var Vv := []
-	for v in M.V: Vv.append(Bp + BF * (v.x * sc) + BU * ((v.y - .45) * sc) + BR * (v.z * sc))
+	var X := Transform3D(Basis(BF * sc, BU * sc, BR * sc), Bp)
+	var Wf := func(v: Vector3) -> Vector3: return X * Vector3(v.x, v.y - .45, v.z)
 	var far: bool = dist > c.far * .5
-	var dim: String = r.col
-	for e in M.E:
-		if far and e[2] == 1: continue
-		wseg(c, Vv[e[0]], Vv[e[1]], 'canopy' if e[2] == 2 else dim, 1 if e[2] == 1 else -1)
-	if not far:
-		var rc := Color.html(r.col)
+	# arestas do casco + anéis dos bocais: molde pronto no espaço do modelo (a GPU aplica a base da nave, SHIPS[vaga])
+	var slot: int = r.id % 10
+	SHIPS[slot] = X
+	D.add_tmpl(_tmpl(M, r.model % 5, r.col, far, slot))
+	if not far and not G.LEVE:
+		var Vv: PackedVector3Array = X * M.Vm
+		var rc := Color.html(r.col); var cg := Color.html('#bff6ff')
+		var cx := Transform3D(Basis(c.r, c.u, c.f).transposed(), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -c.pos)
+		var Q: PackedVector3Array = cx * Vv
 		for f in M.F:
-			var pts := []
-			for i in f[0]: pts.append(Vv[i])
-			face(c, pts, Color.html('#bff6ff') if f[1] else rc, .16 if f[1] else .07)
+			var o := PackedVector2Array(); var ok := true
+			for i in f[0]:
+				var q := Q[i]
+				if q.z < .5: ok = false; break
+				o.append(Vector2(c.cx + q.x / q.z * c.foc, c.cy - q.y / q.z * c.foc))
+			if ok: FB.append([o, Color(cg.r, cg.g, cg.b, .16) if f[1] else Color(rc.r, rc.g, rc.b, .07)])
 	if r.pers == 'chefe':
 		var t: Vector3 = Bp + BU * (4.6 * sc / 1.45)
 		for q in 3:
@@ -491,9 +524,6 @@ static func drawShip(c: Cam, r: Dictionary, T: Trk.TrackT) -> void:
 		for q in 11:
 			var a := q / 10.0 * PI * 2; var ca := cos(a); var sa := sin(a)
 			var pt := ctr + BU * (sa * rr * .88) + BR * (ca * rr * .88); var ip := ctr + BU * (sa * rr * .45) + BR * (ca * rr * .45)
-			if pr != null:
-				wseg(c, pr, pt, 'nozzle', 0)
-				if not far: wseg(c, pi, ip, 'core', 0)
 			if q < 10 and not far:
 				var w := rr * .35 * (randf() - .5); var tp := tip + BU * w + BR * (rr * .35 * (randf() - .5))
 				if q % 2 == 0: wseg(c, pt, tp, fk2, 1)

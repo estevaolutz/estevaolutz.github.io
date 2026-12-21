@@ -37,6 +37,22 @@ func _input(ev: InputEvent) -> void:
 			Ui.voltarApp(false)    # o Triângulo nunca fecha o app (só o Voltar do sistema)
 			get_viewport().set_input_as_handled()
 			return
+		# 21/12/2026: X do joystick nos menus = clique do mouse no que está em foco
+		if ev is InputEventJoypadButton and ev.button_index == JOY_BUTTON_A and G.state != "play":
+			get_viewport().set_input_as_handled()
+			if not ev.pressed: return
+			var f := Ui.focused()
+			if f == null:
+				Ui.focus_default()
+			elif f is OptionButton:
+				(f as OptionButton).show_popup()
+			elif f is BaseButton and not (f as BaseButton).disabled:
+				var b := f as BaseButton
+				b.button_down.emit()
+				if b.toggle_mode: b.button_pressed = not b.button_pressed
+				else: b.pressed.emit()
+				b.button_up.emit()
+			return
 		# menus sem nada em foco: direcional/alavanca acordam o botão padrão
 		if G.state != "play" and Ui.focused() == null and (ev.is_action_pressed("ui_up") or ev.is_action_pressed("ui_down") or ev.is_action_pressed("ui_left") or ev.is_action_pressed("ui_right")):
 			Ui.focus_default()

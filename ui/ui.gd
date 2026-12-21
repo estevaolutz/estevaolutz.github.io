@@ -87,20 +87,34 @@ static func _pad(s: StyleBox, x: float, y: float) -> StyleBox:
 	return s
 
 ## cor de um botão (normal / em foco / apertado), com o brilho do CSS (box-shadow)
+## 21/12/2026: estilo novo dos botões — "vidro escuro" translúcido em forma de pílula, contorno fino,
+## sem brilho parado (o brilho só aparece no botão em foco/sob o mouse). Menos "bloco", menos verde.
+const BTN_BG := Color(0.035, 0.03, 0.09, 0.62)
+static func _bsb(bg: Color, border: Color, bw: int, glow: Color, gs: int, center := true) -> StyleBoxFlat:
+	var st := StyleBoxFlat.new()
+	st.bg_color = bg; st.draw_center = center
+	st.border_color = border; st.set_border_width_all(bw)
+	st.set_corner_radius_all(30); st.corner_detail = 12
+	st.shadow_color = glow; st.shadow_size = gs
+	st.anti_aliasing = true; st.anti_aliasing_size = 1.2
+	return st
+
 static func _style_btn(b: Button, col: Color, fs: int, px: float, py: float) -> void:
-	b.add_theme_stylebox_override("normal", _pad(_sb(col, 0.10, 0.45, 9), px, py))
-	b.add_theme_stylebox_override("hover", _pad(_sb(col, 0.22, 0.85, 16), px, py))
-	b.add_theme_stylebox_override("pressed", _pad(_sb(col, 0.38, 0.95, 18), px, py))
-	b.add_theme_stylebox_override("disabled", _pad(_sb(Color(col, 0.4), 0.0, 0.1, 4), px, py))
-	var f := _sb(col.lerp(Color.WHITE, 0.55), 0.0, 0.85, 20, 10, 3, false)
-	b.add_theme_stylebox_override("focus", f)
-	b.add_theme_color_override("font_color", col)
+	px += 8.0
+	var tint := BTN_BG.lerp(Color(col, 0.62), 0.16)
+	b.add_theme_stylebox_override("normal", _pad(_bsb(BTN_BG, Color(col, 0.5), 2, Color(0, 0, 0, 0), 0), px, py))
+	b.add_theme_stylebox_override("hover", _pad(_bsb(tint, Color(col, 0.95), 2, Color(col, 0.28), 10), px, py))
+	b.add_theme_stylebox_override("pressed", _pad(_bsb(BTN_BG.lerp(Color(col, 0.8), 0.35), col.lerp(Color.WHITE, 0.5), 2, Color(col, 0.45), 14), px, py))
+	b.add_theme_stylebox_override("disabled", _pad(_bsb(Color(BTN_BG, 0.3), Color(col, 0.18), 2, Color(0, 0, 0, 0), 0), px, py))
+	# foco (joystick/teclado): por cima do normal — contorno claro e halo na cor do botão
+	b.add_theme_stylebox_override("focus", _bsb(Color(0, 0, 0, 0), col.lerp(Color.WHITE, 0.35), 3, Color(col, 0.55), 18, false))
+	b.add_theme_color_override("font_color", col.lerp(Color.WHITE, 0.3))
 	b.add_theme_color_override("font_hover_color", Color.WHITE)
 	b.add_theme_color_override("font_focus_color", Color.WHITE)
 	b.add_theme_color_override("font_pressed_color", Color.WHITE)
 	b.add_theme_color_override("font_hover_pressed_color", Color.WHITE)
-	b.add_theme_color_override("font_outline_color", Color(col, 0.35))
-	b.add_theme_constant_override("outline_size", 4)
+	b.add_theme_color_override("font_outline_color", Color(col, 0.45))
+	b.add_theme_constant_override("outline_size", 3)
 	b.add_theme_font_size_override("font_size", fs)
 
 static func _circle_tex(d: int, col: Color, fill: bool) -> ImageTexture:
@@ -323,13 +337,14 @@ static func _section(id: String, dim: bool) -> VBoxContainer:
 	var pc := PanelContainer.new()
 	var st := StyleBoxFlat.new()
 	if dim:
-		st.bg_color = Color(0, 0, 0, 0.72)
-		st.border_color = CY; st.set_border_width_all(2)
-		st.shadow_color = Color(CY, 0.3); st.shadow_size = 22
+		st.bg_color = Color(0.025, 0.02, 0.07, 0.68)
+		st.border_color = Color(MG.lerp(CY, 0.5), 0.35); st.set_border_width_all(1)
+		st.shadow_color = Color(0, 0, 0, 0.55); st.shadow_size = 40
+		st.anti_aliasing = true
 	else:
 		st.bg_color = Color(0, 0, 0, 0)
-	st.set_corner_radius_all(14)
-	_pad(st, 24, 24)
+	st.set_corner_radius_all(22); st.corner_detail = 12
+	_pad(st, 36, 30)
 	pc.add_theme_stylebox_override("panel", st)
 	cc.add_child(pc)
 	var vb := VBoxContainer.new()

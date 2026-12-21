@@ -21,6 +21,7 @@ func _on_resize() -> void:
 	var alt := 900.0
 	if _alt > 0.0: alt = _alt
 	elif deitado and DisplayServer.is_touchscreen_available(): alt = 680.0
+	elif deitado: alt = 750.0     # 21/12/2026: computador/projetor deitado: tudo 20% maior (900 / 1,2)
 	var base := Vector2i(300, int(alt))
 	if get_window().content_scale_size != base: get_window().content_scale_size = base
 	G.H = alt

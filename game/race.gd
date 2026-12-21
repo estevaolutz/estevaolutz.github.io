@@ -1,0 +1,853 @@
+class_name Race
+## "CORRIDA" do original: startRace, obsState(em Trk), prog, advance, onLap, toggleCock, msg, boom, hit, damage,
+## explode, knockOut, eliminate, landHit, crashObs, ahead, pickItem, useLapTurbo, useItem, startFall, respawn,
+## aiInput, updRace, camFor, drawRace, showResults (dados), startChamp, demoNext.
+## A corrida (race) e cada nave (r) são Dictionary com os MESMOS campos do JS (todos criados em startRace).
+
+const AIN := ['Vulto', 'Faísca', 'Cometa', 'Órbita', 'Prisma', 'Neblina', 'Zênite']
+const AIC := ['#ff8a3d', '#ff4d4d', '#c86bff', '#f2f2f2', '#ffd23d', '#59ffb4', '#ff7fd1']
+const HC := ['#9dff3b', '#3de0ff']
+const ITEMS := {missil=['Míssil', '#ff4d6d'], mina=['Mina', '#ff9a2e'], escudo=['Escudo', '#7df9ff'], turbo=['Turbo', '#ffe14d'], pulso=['Pulso', '#7da8ff'], laser=['Laser', '#ff6bff']}
+const ITEMK := ['missil', 'mina', 'escudo', 'turbo', 'pulso', 'laser']
+const DIFF := [.84, .93, 1.0]
+static var TURN := 2.6
+static var ASSIST := .55
+static var BANKMAX := .8
+static var LAT := 75.0
+static var LDRAG := 2.4
+static var CENT := .75
+const GRAV := 55.0
+const EMAX := 150.0
+const PTS := [10, 8, 6, 5, 4, 3, 2, 1]
+
+static func _rnd(a: float, b: float) -> float: return a + randf() * (b - a)
+
+static func startRace(def: Dictionary, opt := {}) -> void:
+	var T := Trk.trackDecor(Trk.buildTrack(def.pieces))
+	var gm: String = 'race' if opt.get("demo") else ('race' if G.champ != null else str(G.cfg.get("gm", 'race')))
+	var humans: int = 0 if opt.get("demo") else int(G.cfg.players)
+	var nAI: int = 6 if opt.get("demo") else (0 if gm == 'tt' else int(G.cfg.ai))
+	if gm == 'elim' and humans + nAI < 2: nAI = 1
+	if gm == 'battle' and humans + nAI < 2: nAI = 3
+	var gkey := 'cf_g_' + Trk.thash(def.name + '|' + ",".join(def.pieces))
+	var R := {T=T, def=def, gm=gm, gkey=gkey, ghost=(Save.get_v(gkey, null) if (humans == 1 and not opt.get("demo") and (gm == 'race' or gm == 'tt')) else null), elim=[], maxLap=0, slowT=0.0, tempoUp=0,
+		cps=([T.L * 1 / 6, T.L * 2 / 6, T.L * 3 / 6, T.L * 4 / 6, T.L * 5 / 6] if gm == 'tt' else []), demo=bool(opt.get("demo", false)), from=opt.get("from", 'select'), humans=humans,
+		laps=(99 if opt.get("demo") else (999 if (gm == 'elim' or gm == 'battle') else int(G.cfg.laps))), time=(0.0 if opt.get("demo") else -3.6), racers=[], boxes=[], missiles=[], mines=[], fx=[], beams=[], rings=[], blasts=[], lands=[], order=[], end=0.0,
+		msgs=[{t='', d=0.0}, {t='', d=0.0}], cams=[], focus=0, beeps=4, humansMsg='', trT=0.0}
+	G.race = R
+	var order := []
+	for k in nAI: order.append({ai=k})
+	for k in humans: order.append({h=k})
+	for k in order.size():
+		var o: Dictionary = order[k]
+		var row := k / 3; var s: float = T.L - 8 - row * 14; var d: float = [-19, 0, 19][k % 3]
+		var isAI := o.has("ai")
+		var pers: String = (['chefe', 'agressivo', 'bloqueio'][o.ai] if o.ai < 3 else '') if (isAI and nAI >= 3 and not opt.get("demo")) else ''
+		var hi: int = o.get("h", -1)
+		var r := {id=k, s=s, lap=-1, d=d, v=0.0, h=0.0, vh=0.0, air=0, fall=0.0, spin=0.0, spinA=0.0, stun=0.0, shield=0.0, boost=0.0, inv=0.0, item=null, roll=0.0, sv=0.0, bob=randf() * 6,
+			pers=pers, en=EMAX, lt=0, w=0.0, ab=0.0, bankA=0.0, vd=0.0, slip=0.0, drift=0, dc=0.0, lives=3, out=0, tl=(T.L / 6 / 58 + 10 if gm == 'tt' else 0.0), cpi=0, gh=[], ghT=0.0, alT=0.0, colT=0.0, pd=0,
+			psi=0.0, human=not isAI, pi=hi, model=(int(G.cfg.get('ship' + str(hi + 1), 0)) % 5 if not isAI else [1, 4, 2, 1, 4, 3, 0][o.ai % 7]), trail=[], shake=0.0, flash=0.0,
+			name=(('Jogador ' + str(hi + 1)) if humans > 1 else 'Você') if not isAI else AIN[o.ai % 7], col=HC[hi] if not isAI else AIC[o.ai % 7],
+			skill=(.97 if opt.get("demo") else DIFF[int(G.cfg.diff)]) * (.94 + randf() * .08), off=(randf() * 2 - 1) * 5, useT=0.0, fin=0, ft=0.0, lapT=0.0, best=0.0, rank=k + 1, prevFire=0,
+			sc=1.0, hb=0.0, hbv=0.0, pit=0.0, wob=0.0, wobT=0.0, bnc=0, field=0.0, gapK=0, thrL=0.0, knA=0.0, knW=0, lane=0, slotOk=0, wallF=0.0, wh=0, falls=0, fl=[], expl=0,
+			cmW=0, prevTb=0, slipM=0, bst=0, lowW=0, prank=0, behind=0, ghd=null, fp=Vector3.ZERO, fF=Vector3(1, 0, 0), fU=Vector3(0, 1, 0), fv=Vector3.ZERO, outT=0.0, dnf=0, bank=0.0}
+		if pers == 'chefe':
+			r.name = 'Chefe ' + r.name; r.col = '#ffd700'; r.skill *= 1.07; r.sc = 1.35; r.model = 2
+		R.racers.append(r)
+	if gm != 'tt':
+		var its: Array = T.items.duplicate()
+		if gm == 'battle':
+			var q := 80.0
+			while q < T.L - 40: its.append(q); q += 160
+		for s in its:
+			for d in [-20, 0, 20]: R.boxes.append({s=s, d=float(d), t=0.0, a=randf() * 6})
+	for p in maxi(1, humans): R.cams.append(null)
+	G.paused = false
+	if not opt.get("demo"):
+		Snd.engineOn(humans); Ui.showScreen(''); G.mode = 'race'; Ui.setTouch()
+	Snd.TEMPO = 128; Snd.musicLevel()
+	Scene.track_changed()
+
+static func prog(r: Dictionary) -> float: return r.lap * G.race.T.L + r.s
+static func advance(r: Dictionary, ds: float) -> void:
+	r.s += ds; var L: float = G.race.T.L
+	while r.s >= L:
+		r.s -= L; r.lap += 1; onLap(r)
+	while r.s < 0: r.s += L
+
+static func onLap(r: Dictionary) -> void:
+	var R: Dictionary = G.race
+	if r.lap >= 1:
+		var lt: float = R.time - r.lapT
+		if not r.best or lt < r.best: r.best = lt
+		if r.human and R.humans == 1 and r.gh.size() > 10 and (R.ghost == null or lt < R.ghost.t):
+			R.ghost = {t=lt, p=r.gh}; Save.set_v(R.gkey, R.ghost); msg(r, 'Novo fantasma: ' + Hud.fmt(lt), 1.6)
+	r.lapT = R.time; r.gh = []; r.ghT = 0.0
+	if R.gm == 'tt' and r.human and r.lap >= 1:
+		r.cpi = 0; r.tl += R.T.L / 6 / 58 + 3
+	if r.lap > R.maxLap and r.lap >= 1:
+		R.maxLap = r.lap
+		if R.gm == 'elim': eliminate()
+	if r.lap >= 1 and not r.fin:
+		r.lt = 1
+		if r.human: G.main.get_tree().create_timer(0.9).timeout.connect(func(): if G.race == R: msg(r, 'Turbo da volta pronto!', 1.6))
+	if R.gm == 'elim' or R.gm == 'battle': return
+	if r.lap >= R.laps and not r.fin:
+		r.fin = 1; r.ft = R.time; R.order.append(r)
+		var close := false
+		for o in R.racers:
+			if o != r and not o.out and ((o.fin and R.time - o.ft < .7) or (not o.fin and o.lap == R.laps - 1 and R.T.L - o.s < 35)): close = true; break
+		var hum := false
+		for o in R.racers:
+			if o.human and (o == r or not o.fin or R.time - o.ft < .7): hum = true; break
+		if close and hum:
+			R.slowT = 2.2; R.humansMsg = 'FOTO-CHEGADA!'
+		elif r.human: R.slowT = maxf(R.slowT, .9)
+		if r.human:
+			msg(r, str(R.order.size()) + 'º lugar!', 3); Snd.sfx('finish')
+	elif r.human and r.lap == R.laps - 1 and R.laps > 1:
+		msg(r, 'Última volta!', 2)
+		if not R.tempoUp:
+			R.tempoUp = 1; Snd.TEMPO = 146
+	elif r.human and r.lap > 0: msg(r, 'Volta ' + str(r.lap + 1), 1.4)
+	if r.human and r.lap > 0 and not r.fin: Snd.sfx('lap')
+
+static func toggleCock(pi: int) -> void:
+	if not (G.cfg.get("cock") is Array): G.cfg.cock = [0, 0]
+	G.cfg.cock[pi] = 0 if G.cfg.cock[pi] else 1; Save.set_v('cf_cfg', G.cfg)
+	if G.race != null:
+		for x in G.race.racers:
+			if x.human and x.pi == pi:
+				msg(x, 'Cockpit' if G.cfg.cock[pi] else 'Câmera externa', .8); break
+	Ui.camLabel()
+
+static func msg(r: Dictionary, t: String, d: float) -> void:
+	if not r.human: return
+	G.race.msgs[r.pi] = {t=t, d=d}
+
+static func boom(p: Vector3, col := 'spark', n := 18) -> void:
+	for i in n: G.race.fx.append({p=p, v=Vector3((randf() - .5) * 40, (randf() - .3) * 30, (randf() - .5) * 40), l=.6 + randf() * .5, c=col})
+
+static func nearS(s: float) -> float:
+	var R = G.race
+	if R == null or R.demo: return 0.0
+	var d := 1e9
+	for h in R.racers:
+		if not h.human: continue
+		var x: float = absf(s - h.s); x = minf(x, R.T.L - x); d = minf(d, x)
+	return maxf(0, 1 - d / 240)
+static func nearR(r: Dictionary) -> float: return 1.0 if r.human else nearS(r.s)
+
+static func hit(r: Dictionary, big: int, by = null, dmg := 0.0) -> void:
+	var R: Dictionary = G.race
+	if r.fall > 0 or r.inv > 0 or r.out: return
+	if r.shield > 0:
+		r.shield = 0.0; boom(Rd.shipBasis(r, R.T).pos, 'shield', 14)
+		if nearR(r) > 0: Snd.sfx('shieldHit')
+		msg(r, 'Escudo segurou!', 1.2); return
+	r.spin = 1.4 if big else 1.0; r.v *= .3; var hp: Vector3 = Rd.shipBasis(r, R.T).pos; boom(hp, 'spark', 26); R.blasts.append({p=hp, t=0.0, c='missile' if big else 'mine'}); Snd.boom(nearR(r), big)
+	if r.human: r.shake = .5; r.flash = .5
+	msg(r, (by.name + ' te acertou!') if (by != null and by != r) else 'Atingido!', 1.3)
+	if by != null and by.human and by != r: msg(by, 'Acertou ' + r.name + '!', 1.2)
+	if R.gm == 'battle':
+		r.lives -= 1
+		if r.lives <= 0: knockOut(r, 'Fora da batalha!'); return
+	damage(r, dmg if dmg else (30.0 if big else 22.0))
+
+static func damage(r: Dictionary, a: float) -> void:
+	if r.out or r.fall > 0: return
+	r.en -= a
+	if r.en <= 0: explode(r)
+	elif r.human and r.en < 45 and not r.lowW:
+		r.lowW = 1; Snd.sfx('warn'); msg(r, 'Energia baixa!', 1.4)
+
+static func explode(r: Dictionary) -> void:
+	var B := Rd.shipBasis(r, G.race.T); boom(B.pos, 'missile', 50); G.race.blasts.append({p=B.pos, t=0.0, c='missile'}); G.race.blasts.append({p=B.pos + Vector3(0, 3, 0), t=-.15, c='flame'}); Snd.boom(nearR(r), 1)
+	if r.human: r.shake = .8; r.flash = .8
+	startFall(r, 1); msg(r, 'Nave destruída!', 1.8)
+
+static func knockOut(r: Dictionary, t: String) -> void:
+	var R: Dictionary = G.race
+	var B := Rd.shipBasis(r, R.T); boom(B.pos, 'missile', 50); R.blasts.append({p=B.pos, t=0.0, c='missile'}); Snd.boom(nearR(r), 1); r.out = 1; r.outT = R.time; R.elim.append(r); msg(r, t, 3)
+	for h in R.racers:
+		if h.human and h != r: msg(h, r.name + ' está fora!', 1.5)
+
+static func eliminate() -> void:
+	var act = G.race.racers.filter(func(o): return not o.out)
+	if act.size() <= 1: return
+	act.sort_custom(func(a, b): return prog(a) < prog(b))
+	knockOut(act[0], 'Eliminado!')
+
+static func landHit(r: Dictionary, imp: float, fm: Trk.Fm) -> void:
+	# pouso amortecido pelo campo eletromagnético: sem pancada, só uma ondulação de energia e uma leve compressão
+	var k := minf(1, imp / 30); r.hbv = -minf(6, 1.5 + imp * .2); r.pit = r.pit - k * .06; r.wob = maxf(r.wob, k * .06); r.wobT = 0.0; r.bnc = 0; r.field = .6
+	var c0: Vector3 = fm.p + fm.R * r.d + fm.U * .3
+	G.race.lands.append({p=c0, F=fm.F, R=fm.R, t=0.0, col='field', k=.3 + k * .5})
+	for i in 8:
+		var a := randf() * PI * 2
+		G.race.fx.append({p=c0, v=fm.F * (cos(a) * 8 + r.v * .5) + fm.R * (sin(a) * 8) + fm.U * (1 + randf() * 3), l=.3, c='field'})
+	Snd.sfx('field', nearR(r) * (.4 + k * .6))
+
+static func crashObs(r: Dictionary, t: String) -> void:
+	if r.inv > 0 or r.out or r.fall > 0: return
+	r.v *= .6; r.spin = .35; r.inv = 1.0; var B := Rd.shipBasis(r, G.race.T); boom(B.pos, 'spark', 22); G.race.blasts.append({p=B.pos, t=0.0, c='warn'}); Snd.boom(nearR(r) * .8)
+	if r.human: r.shake = .4; r.flash = .3
+	msg(r, t, 1.1); damage(r, 10)
+
+static func ahead(r: Dictionary, mx: float):
+	var best = null; var bd := 1e9
+	for o in G.race.racers:
+		if o == r or o.fall > 0 or o.fin or o.out: continue
+		var d := prog(o) - prog(r)
+		if d > 0 and d < mx and d < bd: bd = d; best = o
+	return best
+
+static func pickItem(r: Dictionary) -> String:
+	var n: int = G.race.racers.size(); var q: float = float(r.rank - 1) / (n - 1) if n > 1 else .5
+	var ag := 2.0 if (r.pers == 'agressivo' or G.race.gm == 'battle') else 1.0
+	var w := {missil=(2 + 2 * q) * ag, mina=3 - 2 * q, escudo=2.0, turbo=(.5 if G.race.gm == 'battle' else 1 + 3 * q), pulso=1 + q, laser=(1 + 1.5 * q) * ag}
+	var t := 0.0
+	for k in w: t += w[k]
+	var x := randf() * t
+	for k in w:
+		x -= w[k]
+		if x <= 0: return k
+	return 'turbo'
+
+static func useLapTurbo(r: Dictionary) -> void:
+	if not r.lt or r.fall > 0 or r.out: return
+	r.lt = 0; r.boost = maxf(r.boost, 2.4); r.v += 18
+	if nearR(r) > 0: Snd.sfx('turbo', maxf(.5, nearR(r)))
+	msg(r, 'Turbo da volta!', .8); var B := Rd.shipBasis(r, G.race.T); G.race.blasts.append({p=B.pos + B.F * -3, t=.2, c='boost'})
+
+static func useItem(r: Dictionary) -> void:
+	if r.item == null or r.roll > 0 or r.fall > 0: return
+	var it: String = r.item; r.item = null; var R: Dictionary = G.race; var T: Trk.TrackT = R.T
+	if it == 'missil':
+		var tg = null
+		if r.pers == 'agressivo':
+			for h in R.racers:
+				if h.human and prog(h) > prog(r) and prog(h) - prog(r) < 500: tg = h; break
+		if tg == null: tg = ahead(r, 400)
+		R.missiles.append({s=r.s + 3, d=r.d, v=r.v + 40, t=tg, life=6.0, own=r}); Snd.sfx('missile', nearR(r))
+	elif it == 'mina':
+		R.mines.append({s=fmod(fmod(r.s - 5, T.L) + T.L, T.L), d=r.d, arm=.6, life=45.0, own=r, a=0.0}); Snd.sfx('mine', nearR(r))
+	elif it == 'escudo':
+		r.shield = 10.0
+		if nearR(r) > .5: Snd.sfx('shield')
+	elif it == 'turbo':
+		r.boost = 2.6; r.v += 20
+		if nearR(r) > 0: Snd.sfx('turbo', nearR(r))
+	elif it == 'pulso':
+		var p := Rd.shipBasis(r, T); R.rings.append({p=p.pos, F=p.F, R=p.R, t=0.0}); Snd.sfx('emp', nearR(r))
+		for o in R.racers:
+			if o == r: continue
+			var d := absf(prog(o) - prog(r))
+			if d < 75 and o.fall <= 0:
+				if o.shield > 0:
+					o.shield = 0.0; msg(o, 'Escudo segurou!', 1)
+				else:
+					o.stun = 1.1; o.v *= .5; msg(o, r.name + ': pulso!', 1); damage(o, 10)
+	elif it == 'laser':
+		var t = ahead(r, 160); var a: Vector3 = Rd.shipBasis(r, T).pos; Snd.sfx('laser', nearR(r))
+		if t != null:
+			R.beams.append({a=a, b=Rd.shipBasis(t, T).pos, t=.25}); hit(t, 0, r, 20)
+		else: R.beams.append({a=a, b=a + Trk.fr(T, r.s).F * 120, t=.25})
+
+static func startFall(r: Dictionary, ex := 0) -> void:
+	var T: Trk.TrackT = G.race.T
+	var B := Rd.shipBasis(r, T); r.expl = 1 if ex else 0; r.drift = 0; r.dc = 0.0; r.falls += 1
+	r.fl.append(str(T.piece[Trk.fr(T, r.s).i]) + ("a" if r.air else "") + ("s" if r.spin > 0 else "") + ("X" if ex else "") + "h" + str(roundi(r.h)) + "d" + str(roundi(r.d)) + "v" + str(roundi(r.v)))
+	r.fall = 1.6; r.fp = B.pos; r.fF = B.F; r.fU = B.U; r.fv = B.fm.F * (r.v * .7) + Vector3(0, r.vh if r.air else 0.0, 0); r.air = 0; r.h = 0.0
+	if not ex:
+		msg(r, 'Caiu!', 1.4)
+		if r.human: Snd.sfx('fall')
+	else:
+		r.fall = 2.0; r.fv = Vector3(0, 6, 0)
+	r.trail = []
+
+static func respawn(r: Dictionary) -> void:
+	var T: Trk.TrackT = G.race.T
+	if r.expl:
+		r.s -= 70
+		if r.s < 0: r.s += T.L; r.lap -= 1
+	var i := int(floor(r.s / T.ds)) + 12
+	for q in T.N:
+		var j := (i + q) % T.N
+		if not T.gap[j] and T.U[j].y > .88 and not T.gap[(j + 6) % T.N]:
+			var ns := j * T.ds; var dd: float = ns - r.s
+			if dd < 0: dd += T.L
+			advance(r, dd); break
+	r.trail = []; r.psi = 0.0; r.w = 0.0; r.bankA = 0.0; r.vd = 0.0; r.hb = 0.0; r.hbv = 0.0; r.pit = 0.0; r.wob = 0.0; r.bnc = 0; r.fall = 0.0; r.d = 0.0
+	r.en = EMAX if r.expl else maxf(r.en, 60); r.lowW = 0; r.expl = 0; r.v = 26.0; r.h = 0.0; r.vh = 0.0; r.inv = 1.6; r.spin = 0.0
+
+static func _clamp1(x: float) -> float: return maxf(-1, minf(1, x))
+
+static func aiInput(r: Dictionary) -> Dictionary:
+	var R: Dictionary = G.race; var T: Trk.TrackT = R.T; var ah := Trk.fr(T, r.s + 22 + r.v * .15)
+	var tgt := maxf(-ah.w / 2 + 4, minf(ah.w / 2 - 4, ah.k * 420 + r.off))
+	if r.item == null:
+		for b in R.boxes:
+			if b.t > 0: continue
+			var dd: float = b.s - r.s
+			if dd < 0: dd += T.L
+			if dd > 4 and dd < 40: tgt = b.d; break
+	for m in R.mines:
+		var dd: float = m.s - r.s
+		if dd < 0: dd += T.L
+		if dd > 0 and dd < 30 and absf(m.d - tgt) < 3.2: tgt = m.d + (-4.5 if m.d > 0 else 4.5)
+	for o in R.racers:
+		if o == r or o.out: continue
+		var dd: float = o.s - r.s
+		if dd < 0: dd += T.L
+		if dd > 0 and dd < 10 and absf(o.d - r.d) < 2.6: tgt = r.d + (-3 if o.d > r.d else 3)
+	# personalidades
+	if not R.demo and (r.pers == 'bloqueio' or r.pers == 'agressivo'):
+		for h in R.racers:
+			if not h.human or h.out: continue
+			var dd: float = r.s - h.s
+			if dd < -T.L / 2: dd += T.L
+			if dd > T.L / 2: dd -= T.L
+			if r.pers == 'bloqueio' and dd > 4 and dd < 38: tgt = h.d
+			if r.pers == 'agressivo' and absf(dd) < 8: tgt = h.d + (1 if h.d > r.d else -1) * 1.5
+	# energia baixa: busca a faixa de recarga
+	if r.en < 90:
+		for q in range(0, 121, 20):
+			var f := Trk.fr(T, r.s + q)
+			if f.fl & 16: tgt = f.w / 2 - 8; break
+	# bifurcação, ponte sem grade e obstáculos à frente
+	for q in range(0, 71, 10):
+		var f := Trk.fr(T, r.s + q)
+		if f.fl & 1:
+			if not (Trk.fr(T, r.s).fl & 1) or not r.lane: r.lane = -1 if (r.v > 82 and (r.skill > .93 or r.pers == 'chefe')) else 1
+			tgt = r.lane * (f.w / 4); break
+		if f.fl & 8: tgt = maxf(-3, minf(3, tgt)); break
+	if not (Trk.fr(T, r.s + 80).fl & 1) and not (Trk.fr(T, r.s).fl & 1): r.lane = 0
+	for ob in T.obs:
+		var dd: float = ob.s - r.s
+		if dd < 0: dd += T.L
+		if dd < 3 or dd > 55: continue
+		var ta := dd / maxf(30, r.v); var o := Trk.obsState(ob, R.time + ta, ah.w)
+		if ob.type == 'gate': tgt = (o.c - o.hw - 4) if o.c > 0 else (o.c + o.hw + 4)
+		elif ob.type == 'pend': tgt = (o.c - 8) if o.c > 0 else (o.c + 8)
+		elif ob.type == 'slot': tgt = o.c
+		else: tgt = -ob.side * 5
+		tgt = maxf(-ah.w / 2 + 3, minf(ah.w / 2 - 3, tgt)); break
+	var fm := Trk.fr(T, r.s)
+	var vdDes := maxf(-24, minf(24, (tgt - r.d) * 1.1)); var need: float = (vdDes - r.vd) * 3.5 + r.vd * LDRAG + fm.k * r.v * r.v * CENT
+	var st := _clamp1(asin(maxf(-.99, minf(.99, need / LAT))) / BANKMAX)
+	var mk := 0.0
+	for q in range(10, 91, 10): mk = maxf(mk, absf(Trk.fr(T, r.s + q).k))
+	var vcap := sqrt(.8 * LAT * sin(BANKMAX) / (CENT * maxf(mk, 1e-4)))
+	var ac := 1; var br := 0
+	if r.v > vcap + 4:
+		ac = 0; br = 1 if r.v > vcap + 12 else 0
+	elif r.v > vcap: ac = 0
+	var kn := 0
+	for ob in T.obs:
+		var dd: float = ob.s - r.s
+		if dd < 0: dd += T.L
+		if dd > 60: continue
+		var o := Trk.obsState(ob, R.time + dd / maxf(30, r.v), ah.w)
+		if ob.type == 'slot':
+			tgt = o.c
+			if dd < 30: kn = 1 if o.c > r.d else -1
+			break
+		if ob.type == 'gate' and dd < 14 and absf(r.d - o.c) < o.hw + 3: kn = 1
+	if kn:
+		var vdD := maxf(-24, minf(24, (tgt - r.d) * 1.6)); var nd: float = (vdD - r.vd) * 3.5 + r.vd * LDRAG + fm.k * r.v * r.v * CENT
+		st = _clamp1(asin(maxf(-.99, minf(.99, nd / (LAT * .65)))) / BANKMAX)
+	var fi := 0; r.useT -= 1.0 / 60
+	if r.item != null and r.roll <= 0 and r.useT <= 0:
+		var it: String = r.item
+		if it == 'escudo': fi = 1
+		elif it == 'missil' or it == 'laser': fi = 1 if ahead(r, 140 if it == 'laser' else (500 if r.pers == 'agressivo' else 300)) != null else 0
+		elif it == 'mina':
+			var any := false
+			for o in R.racers:
+				if o != r and not o.out and prog(r) - prog(o) > 0 and prog(r) - prog(o) < (90 if r.pers == 'agressivo' else 50): any = true; break
+			fi = 1 if any else (1 if randf() < .004 else 0)
+		elif it == 'turbo': fi = 1 if (absf(ah.k) < .006 and not ah.gap) else 0
+		elif it == 'pulso':
+			var cnt := 0
+			for o in R.racers:
+				if o != r and absf(prog(o) - prog(r)) < 70: cnt += 1
+			fi = 1 if cnt >= 2 else 0
+		if fi: r.useT = .2 if r.pers == 'agressivo' else .5 + randf() * 1.5
+	return {st=st, ac=ac, br=br, fi=fi, kn=kn, ab=0.0, tb=0, cm=0}
+
+static func _cmp_rank(a: Dictionary, b: Dictionary) -> float:
+	var R: Dictionary = G.race
+	var x: float = a.out - b.out
+	if x: return x
+	x = (a.ft - b.ft) if (b.fin and a.fin) else float(b.fin - a.fin)
+	if x: return x
+	if R.gm == 'battle':
+		x = b.lives - a.lives
+		if x: return x
+	return prog(b) - prog(a)
+
+static func gapNow(T: Trk.TrackT, s2: float, d2: float) -> bool:
+	var f2 := Trk.fr(T, s2); return f2.gap or ((f2.fl & 2) and d2 < 0)
+
+static func updRace(dt: float) -> void:
+	var R: Dictionary = G.race; var T: Trk.TrackT = R.T; R.time += dt
+	if R.time < 0:
+		var n := int(ceil(-R.time))
+		if n < R.beeps and n <= 3: R.beeps = n; Snd.sfx('count')
+		return
+	if R.beeps > 0: R.beeps = 0; Snd.sfx('go')
+	# ranking e elástico
+	var sorted: Array = R.racers.duplicate(); sorted.sort_custom(func(a, b): return _cmp_rank(a, b) < 0)
+	for i in sorted.size(): sorted[i].rank = i + 1
+	var hs = R.racers.filter(func(r): return r.human and not r.out)
+	var hiP := -1e18; var loP := 1e18
+	for h in hs: hiP = maxf(hiP, prog(h)); loP = minf(loP, prog(h))
+	if hs.is_empty(): hiP = 0; loP = 0
+	for r in R.racers:
+		if r.out: continue
+		var fm := Trk.fr(T, r.s); r.bob += dt * 4
+		if r.inv > 0: r.inv -= dt
+		if r.shield > 0: r.shield -= dt
+		if r.boost > 0: r.boost -= dt
+		if r.roll > 0:
+			r.roll -= dt
+			if r.roll <= 0 and r.human: Snd.sfx('itemReady')
+		if r.shake > 0: r.shake -= dt
+		if r.flash > 0: r.flash -= dt
+		if r.fall > 0:
+			r.fall -= dt; r.fv = r.fv + Vector3(0, -70 * dt, 0); r.fp = r.fp + r.fv * dt; r.fF = Trk.vnorm(Trk.vrot(r.fF, r.fU, dt * 3))
+			if r.fall <= 0: respawn(r)
+			continue
+		var auto: bool = not r.human or r.fin
+		var inp: Dictionary = aiInput(r) if auto else Inp.inputFor(r.pi)
+		if r.human:
+			var ci: int = Inp.inputFor(r.pi).cm if auto else inp.cm
+			if ci and not r.cmW: toggleCock(r.pi)
+			r.cmW = ci
+		if r.human and inp.fi and not r.prevFire: useItem(r)
+		if r.human: r.prevFire = inp.fi
+		if r.human and inp.tb and not r.prevTb: useLapTurbo(r)
+		if r.human: r.prevTb = inp.tb
+		if not r.human and r.lt and absf(Trk.fr(T, r.s + 40).k) < .004 and not Trk.fr(T, r.s + 30).gap and randf() < .02: useLapTurbo(r)
+		if auto and inp.fi: useItem(r)
+		# vácuo: colado atrás de outra nave
+		var slipOn := false
+		for o in R.racers:
+			if o == r or o.out or o.fall > 0: continue
+			var dd: float = o.s - r.s
+			if dd < -T.L / 2: dd += T.L
+			if dd > 4 and dd < 32 and absf(o.d - r.d) < 5: slipOn = true; break
+		r.slip = minf(1.8, r.slip + dt) if slipOn else maxf(0, r.slip - dt * 1.4); var slipA: bool = r.slip > 1
+		if slipA and r.human and not r.slipM:
+			r.slipM = 1; msg(r, 'Vácuo!', .8); Snd.sfx('slip')
+		if not slipA: r.slipM = 0
+		var laneL: bool = r.d < 0; var lgap: bool = (fm.fl & 2) and laneL; var rough: bool = (fm.fl & 4) and not laneL; var lboost: bool = (fm.fl & 32) and laneL
+		var maxV: float = 98 * (1.45 if r.boost > 0 else 1.0) * (1.12 if slipA else 1.0) * (.72 if rough else 1.0)
+		if auto and not R.demo:
+			var rb := 1.0; var p := prog(r)
+			if hs.size():
+				if p > hiP + 150: rb = .97 if r.pers == 'chefe' else .9
+				elif p < loP - 150: rb = 1.16 if r.pers == 'chefe' else 1.1
+			maxV *= r.skill * rb
+		elif auto: maxV *= r.skill
+		if (fm.boost or lboost) and not r.air:
+			r.boost = maxf(r.boost, 1.1)
+			if r.human and not r.bst: Snd.sfx('boostPad')
+			r.bst = 1
+		else: r.bst = 0
+		if rough and not r.air:
+			r.v -= r.v * .5 * dt
+			if randf() < .3: R.fx.append({p=Rd.shipBasis(r, T).pos, v=Vector3((randf() - .5) * 10, randf() * 8, (randf() - .5) * 10), l=.25, c='warn'})
+		# recarga de energia
+		if (fm.fl & 16) and r.d > fm.w / 2 - 17 and not r.air:
+			if r.en < EMAX:
+				r.en = minf(EMAX, r.en + 90 * dt)
+				if r.en >= 45: r.lowW = 0
+				if r.human and randf() < .15: Snd.sfx('charge')
+				if randf() < .5: R.fx.append({p=Rd.shipBasis(r, T).pos, v=Vector3((randf() - .5) * 6, 6 + randf() * 8, (randf() - .5) * 6), l=.4, c='charge'})
+		# drift com turbo (jogadores): freio + curva
+		var canDrift: bool = r.human and not auto and inp.br and absf(inp.st) > .35 and r.v > 38 and not r.air and r.spin <= 0
+		if canDrift:
+			if not r.drift: r.drift = int(signf(inp.st)); r.dc = 0.0
+			r.dc += dt * (.55 + absf(inp.st) * .75)
+			var lv := 3 if r.dc > 3.4 else (2 if r.dc > 2 else (1 if r.dc > .9 else 0))
+			if lv and randf() < .7:
+				var B := Rd.shipBasis(r, T)
+				R.fx.append({p=B.pos + B.F * -2, v=B.R * (-r.drift * (6 + randf() * 8)) + Vector3(0, 4 + randf() * 6, 0), l=.3, c=['spark', 'driftB', 'driftO', 'driftP'][lv]})
+		elif r.drift:
+			var lv := 3 if r.dc > 3.4 else (2 if r.dc > 2 else (1 if r.dc > .9 else 0))
+			if lv:
+				r.boost = maxf(r.boost, [0, .7, 1.3, 2.1][lv]); r.v += [0, 6, 11, 17][lv]; Snd.sfx('turbo', .45 + lv * .15); msg(r, ['', 'Mini-turbo!', 'Super-turbo!', 'Ultra-turbo!'][lv], .9)
+			r.drift = 0; r.dc = 0.0
+		if r.spin > 0:
+			r.spin -= dt; r.spinA += dt * 14; r.v *= 1 - 1.2 * dt
+		else:
+			r.spinA = 0.0
+			if r.stun > 0: r.stun -= dt
+			else:
+				var acc := (150.0 if r.boost > 0 else 95.0) * (1.25 if slipA else 1.0)
+				if inp.ac and r.v < maxV: r.v += acc * dt * (1 - .55 * r.v / maxV)
+				if inp.br: r.v -= (12.0 if r.drift else 85.0) * dt
+				if r.drift and r.v < maxV: r.v += 30 * dt
+			var ab: float = inp.get("ab", 0.0); var tgtB := maxf(-1.3, minf(1.3, inp.st * (1.3 if r.drift else 1.0) + ab * .6)) * BANKMAX
+			r.bankA += (tgtB - r.bankA) * minf(1, (3.5 if r.air else 6.0) * dt); r.ab = ab
+			var kn: int = inp.get("kn", 0); r.knA = r.knA + (kn * PI / 2 - r.knA) * minf(1, 10 * dt)
+			if kn and not r.knW and r.human: Snd.sfx('slip')
+			r.knW = kn
+			if ab and not r.air: r.v -= r.v * .5 * dt
+		if r.spin > 0: r.bankA *= 1 - 3 * dt
+		if r.v > maxV: r.v -= 45 * dt
+		r.v -= r.v * .04 * dt
+		if not r.air: r.v -= fm.F.y * 30 * dt
+		r.v = maxf(0, r.v)
+		r.sv += ((0.0 if r.spin > 0 else inp.st) - r.sv) * minf(1, dt * 6)
+		# voo: o bico segue a pista; virar = inclinar as asas, e a inclinação empurra a nave para o lado. Nas curvas a nave é jogada para fora e é preciso inclinar para dentro.
+		var cen: float = -fm.k * r.v * r.v * CENT * (1 - minf(.3, absf(fm.b) / .45 * .3))
+		var aLat: float = (0.0 if r.spin > 0 else sin(r.bankA) * LAT * (.6 if r.air else 1.0) * (1 - .35 * absf(sin(r.knA)))) + cen
+		r.vd = r.vd + (aLat - r.vd * LDRAG) * dt; r.psi = atan2(r.vd, maxf(15, r.v))
+		var pd: float = r.d; r.d += r.vd * dt
+		# divisória da bifurcação
+		if (fm.fl & 1) and not r.air:
+			if absf(r.d) < 2 or signf(r.d) != signf(pd):
+				var sd := signf(pd)
+				if sd == 0: sd = signf(r.psi)
+				if sd == 0: sd = 1
+				r.d = sd * 2.1; r.vd = sd * absf(r.vd) * .3
+				if signf(r.psi) != sd:
+					r.v *= 1 - minf(.35, absf(sin(r.psi)) * 1.1); r.psi *= -.25
+					if absf(pd) < 2.5 and r.inv <= 0: damage(r, 6); r.inv = .4
+					if r.human: Snd.sfx('scrape'); r.shake = .2
+		# saltos e vãos (inclui o vão da pista da esquerda na bifurcação)
+		# salto calibrado: sobe só o bastante para cruzar UM vão e pousar logo depois dele
+		var jumpV := func() -> float:
+			var x := 0.0
+			while x < 220 and gapNow(T, r.s + x, r.d): x += 1.5
+			var tf: float = (x + 12) / maxf(35, r.v)
+			return maxf(7, minf(24, GRAV * maxf(.5, fm.U.y) * tf * .5))
+		var fa := Trk.fr(T, r.s - 3); var fb := Trk.fr(T, r.s + 3); var kv := (fb.F - fa.F).dot(fm.U) / 6
+		# aceleração relativa à pista: em lombadas e topos a pista cai e a nave segue no ar
+		var lift: float = -GRAV * maxf(.3, fm.U.y) - (0.0 if (r.gapK and r.air) else kv * r.v * r.v * (.55 if r.air else 1.0)) - (GRAV * .8 * minf(1, (r.h - 3) / 3) if (r.air and not r.gapK and r.h > 3) else 0.0)
+		if r.air and not r.gapK and (fm.gap or lgap):
+			r.gapK = 1; r.vh = maxf(minf(r.vh, 8), jumpV.call())
+		if r.air and r.vh < 0 and r.h < 14 and r.h > -2 and not gapNow(T, r.s + r.v * .12, r.d):
+			var fk: float = 1 - maxf(0, r.h) / 14; var tg: float = -(2 + maxf(0, r.h) * 1.6)
+			if r.vh < tg: r.vh += (tg - r.vh) * minf(1, (5 + fk * 25) * dt)
+			r.field = maxf(r.field, .25 + fk * .6)
+		if r.field > 0: r.field -= dt * 1.8
+		var cl := 7.0 if r.gapK else 3.0
+		if r.air and r.h > cl and r.vh > 0: r.vh -= r.vh * minf(1, (r.h - cl) * dt * 4)  # teto: não se afasta demais da pista
+		if r.air:
+			r.vh += lift * dt; r.h += r.vh * dt; var g := gapNow(T, r.s, r.d)
+			if not g: r.gapK = 0
+			if not g and (r.h <= 0 or (r.h < 1.2 and r.vh < 0)):
+				var imp: float = -r.vh; r.h = 0.0; r.air = 0; r.vh = 0.0
+				if imp > 4: landHit(r, imp, fm)
+				else: r.v *= .995
+			elif r.h < -2.5 and g:
+				startFall(r); continue
+		elif fm.gap or lgap:
+			r.air = 1; r.gapK = 1; r.h = 0.0; r.vh = jumpV.call()
+		elif lift > 25 and fm.U.y > .7 and r.v > 55:
+			r.air = 1; r.h = 0.0; r.vh = minf(5, lift * .04)
+		# suspensão antigravidade: quique suave e nariz que sobe/desce
+		r.hbv = r.hbv + (-38 * r.hb - 5 * r.hbv - (0.0 if r.air else minf(0, kv) * r.v * r.v * .02)) * dt; r.hb = maxf(-2.3, minf(2.2, r.hb + r.hbv * dt))
+		if r.wob > 0: r.wobT += dt; r.wob = maxf(0, r.wob - dt * .9)
+		r.thrL = r.thrL + ((1.0 if inp.ac else 0.0) + (.4 if r.boost > 0 else 0.0) - r.thrL) * minf(1, dt * 5)
+		r.pit = r.pit + ((.07 if (inp.ac and r.v < maxV * .9) else 0.0) + (.06 if r.boost > 0 else 0.0) - (.09 if inp.br else 0.0) + (maxf(-.25, minf(.25, r.vh * .012)) if r.air else 0.0) - r.pit) * minf(1, dt * 4)
+		if not r.air and fm.U.y < -.15 and r.v < 30:
+			startFall(r); continue
+		# paredes (ou queda na ponte sem grade)
+		var half := fm.w / 2 - 1.6
+		if not (fm.fl & 8) and not r.air:
+			var zone := 3.5; var ex: float = absf(r.d) - (half - zone)
+			if ex > 0:
+				var sd := signf(r.d); var f := ex / zone
+				if signf(r.vd) == sd: r.vd = r.vd - sd * f * f * (22.0 if r.human else 40.0) * dt
+				r.wallF = f
+			else: r.wallF = 0.0
+		if (fm.fl & 8) and not r.air and absf(r.d) > fm.w / 2:
+			startFall(r); continue
+		if not (fm.fl & 8) and absf(r.d) > half and not r.air:
+			r.d = signf(r.d) * half
+			if signf(r.vd) == signf(r.d): r.vd *= -.3
+			if signf(r.psi) == signf(r.d):
+				var imp := absf(sin(r.psi))
+				if imp > .15: r.wh += 1
+				r.v *= 1 - minf(.22, imp * .6); r.psi *= -.2
+				if imp > .2:
+					damage(r, imp * 20)
+					if r.human: Snd.boom(.22); r.shake = .15
+			r.v *= 1 - .5 * dt
+			if r.human and randf() < .12: Snd.sfx('scrape')
+			if randf() < .4: R.fx.append({p=Rd.shipBasis(r, T).pos, v=Vector3((randf() - .5) * 20, randf() * 15, (randf() - .5) * 20), l=.3, c='spark'})
+		elif absf(r.d) > fm.w / 2 + 1 and r.air: r.d = signf(r.d) * (fm.w / 2 + 1)
+		if r.fall > 0: continue
+		# obstáculos móveis
+		if r.slotOk:
+			var near := false
+			for ob in T.obs:
+				var dd: float = ob.s - r.s
+				if dd < -T.L / 2: dd += T.L
+				if absf(dd) < 4: near = true; break
+			if not near: r.slotOk = 0
+		for ob in T.obs:
+			var dd: float = ob.s - r.s
+			if dd < -T.L / 2: dd += T.L
+			if absf(dd) > 2.6: continue
+			var o := Trk.obsState(ob, R.time, fm.w)
+			var kf := absf(sin(r.knA)); var mg := 1.2 - 2.4 * kf
+			if ob.type == 'slot':
+				if not (kf > .8 and absf(r.d - o.c) < o.hw) and r.h < 14: crashObs(r, 'Errou a fenda!' if kf > .8 else 'Passe de lado!')
+				elif not r.slotOk:
+					r.slotOk = 1
+					if r.human: msg(r, 'Passou!', .7); Snd.sfx('slip')
+			elif ob.type == 'gate' and absf(r.d - o.c) < o.hw + mg and r.h < 5: crashObs(r, 'Portão!')
+			elif ob.type == 'pend' and absf(r.d - o.c) < 3.6 - 2 * kf and r.h < 4: crashObs(r, 'Pêndulo!')
+			elif ob.type == 'piston' and ((ob.side > 0 and r.d > o.face - mg) or (ob.side < 0 and r.d < o.face + mg)) and r.h < 4: crashObs(r, 'Pistão!')
+		advance(r, r.v * dt)
+		# fantasma: gravação da volta (jogador 1)
+		if r.human and r.pi == 0 and R.humans == 1 and r.lap >= 0:
+			r.ghT += dt
+			while r.ghT >= .1:
+				r.ghT -= .1; r.gh.append([round(r.s * 10) / 10, round(r.d * 10) / 10, round(r.h * 10) / 10])
+		# contra o relógio
+		if R.gm == 'tt' and r.human and not r.fin:
+			r.tl -= dt
+			if r.cpi < R.cps.size():
+				var nc: float = R.cps[r.cpi]
+				if r.lap >= 0 and r.s >= nc and r.s < nc + 200:
+					r.cpi += 1; var bonus: float = T.L / 6 / 58 + 2; r.tl += bonus; msg(r, 'Checkpoint +' + ("%.1f" % bonus).replace(".", ".") + ' s', 1.2); Snd.sfx('lap')
+			if r.tl <= 0:
+				r.tl = 0.0; r.fin = 1; r.dnf = 1; r.ft = R.time; msg(r, 'Tempo esgotado!', 3); Snd.boom(.5)
+		# caixas
+		if not r.air:
+			for b in R.boxes:
+				if b.t > 0: continue
+				var dd: float = absf(b.s - r.s); dd = minf(dd, T.L - dd)
+				if dd < 4.2 and absf(b.d - r.d) < 4.6:
+					b.t = 4.0
+					if r.item == null:
+						r.item = pickItem(r); r.roll = .8 if r.human else .3
+						if r.human: Snd.sfx('pickup')
+	# colisão entre naves
+	var rs: Array = R.racers
+	for i in rs.size():
+		for j in range(i + 1, rs.size()):
+			var a: Dictionary = rs[i]; var b: Dictionary = rs[j]
+			if a.out or b.out or a.fall > 0 or b.fall > 0 or a.air or b.air: continue
+			var ds: float = b.s - a.s
+			if ds > T.L / 2: ds -= T.L
+			if ds < -T.L / 2: ds += T.L
+			var cw := 2.4 - 1.4 * maxf(absf(sin(a.knA)), absf(sin(b.knA)))
+			if absf(ds) < 3.4 and absf(a.d - b.d) < cw:
+				var push: float = (cw - absf(a.d - b.d)) / 2 * (-1 if a.d < b.d else 1); a.d += push; b.d -= push
+				var back: Dictionary = a if ds > 0 else b; back.v *= .97
+	# mísseis
+	for m in R.missiles:
+		m.life -= dt; m.v = minf(190, m.v + 90 * dt); m.s = fmod(m.s + m.v * dt, T.L)
+		if m.t != null and m.t.fall <= 0:
+			m.d += maxf(-1, minf(1, m.t.d - m.d)) * 18 * dt; var dd: float = m.t.s - m.s
+			if dd < -T.L / 2: dd += T.L
+			if dd > T.L / 2: dd -= T.L
+			if absf(dd) < 3 and absf(m.t.d - m.d) < 3: hit(m.t, 1, m.own); m.life = 0.0
+		else:
+			for o in rs:
+				if o == m.own or o.fall > 0 or o.out: continue
+				var dd: float = absf(o.s - m.s); dd = minf(dd, T.L - dd)
+				if dd < 2.5 and absf(o.d - m.d) < 2.6: hit(o, 1, m.own); m.life = 0.0; break
+		if m.life <= 0:
+			var f := Trk.fr(T, m.s); var mp = f.p + f.R * m.d; boom(mp, 'missile', 16); R.blasts.append({p=mp, t=0.0, c='missile'})
+	R.missiles = R.missiles.filter(func(m): return m.life > 0)
+	for m in R.mines:
+		m.arm -= dt; m.life -= dt; m.a += dt * 3
+		if m.arm > 0: continue
+		for o in rs:
+			if o.fall > 0 or o.air or o.out: continue
+			var dd: float = absf(o.s - m.s); dd = minf(dd, T.L - dd)
+			if dd < 2.3 and absf(o.d - m.d) < 2.7:
+				hit(o, 0, m.own); m.life = 0.0; var f := Trk.fr(T, m.s); boom(f.p + f.R * m.d, 'mine', 20); break
+	R.mines = R.mines.filter(func(m): return m.life > 0)
+	for b in R.boxes:
+		b.a += dt * 2
+		if b.t > 0: b.t -= dt
+	for f in R.fx:
+		f.l -= dt; f.v.y -= 30 * dt; f.p = f.p + f.v * dt
+	R.fx = R.fx.filter(func(f): return f.l > 0)
+	for b in R.beams: b.t -= dt
+	R.beams = R.beams.filter(func(b): return b.t > 0)
+	for g in R.rings: g.t += dt
+	R.rings = R.rings.filter(func(g): return g.t < .7)
+	for b in R.blasts: b.t += dt
+	R.blasts = R.blasts.filter(func(b): return b.t < .7)
+	for l in R.lands: l.t += dt
+	R.lands = R.lands.filter(func(l): return l.t < .5)
+	R.trT += dt
+	if R.trT > .035:
+		R.trT = 0.0
+		for r in R.racers:
+			if r.fall > 0 or r.out: continue
+			var B := Rd.shipBasis(r, T); r.trail.append(B.pos + B.F * -2.2); var ml := 14 if r.boost > 0 else 7
+			while r.trail.size() > ml: r.trail.pop_front()
+	for m in R.msgs:
+		if m.d > 0: m.d -= dt
+	# alarme de quem vem atrás e mensagens dos rivais
+	for h in R.racers:
+		if not h.human or h.out or h.fin: continue
+		h.alT -= dt; h.colT -= dt; h.behind = 0
+		for o in R.racers:
+			if o == h or o.out or o.fall > 0: continue
+			var dd: float = h.s - o.s
+			if dd < -T.L / 2: dd += T.L
+			if dd > T.L / 2: dd -= T.L
+			if dd > 2 and dd < 16:
+				h.behind = 1 if o.d > h.d + 2 else (-1 if o.d < h.d - 2 else 2)
+				if o.v > h.v + 2 and h.alT <= 0: h.alT = 3.0; Snd.sfx('alert')
+				if not o.human and dd < 10 and h.colT <= 0: h.colT = 9.0; msg(h, o.name + ' está colado em você!', 1.4)
+		if h.prank and h.rank > h.prank:
+			for o in R.racers:
+				if o.rank == h.rank - 1:
+					if o.pers == 'chefe': msg(h, o.name + ' passou você!', 1.4)
+					break
+		h.prank = h.rank
+	# fim por modo
+	if not R.demo and not R.end:
+		var act = R.racers.filter(func(o): return not o.out)
+		if (R.gm == 'elim' or R.gm == 'battle') and (act.size() <= 1 or not act.any(func(o): return o.human)): R.end = R.time + 2.5
+		if R.gm == 'battle' and R.time >= 180: R.end = R.time + .5
+	# fim
+	if R.demo:
+		if R.racers.any(func(r): return r.lap >= 2): demoNext(); return
+	elif not R.end and R.gm != 'elim' and R.gm != 'battle' and R.racers.filter(func(r): return r.human).all(func(r): return r.fin):
+		R.end = R.time + 2.5
+	if R.end and R.time > R.end and G.mode == 'race': Ui.showResults()
+	# motor
+	for i in Snd.engines.size():
+		for r in R.racers:
+			if r.human and r.pi == i: Snd.engineUpd(Snd.engines[i], r, R); break
+
+static func camFor(r: Dictionary, vx: float, vy: float, vw: float, vh: float, idx: int) -> Rd.Cam:
+	var R: Dictionary = G.race; var T: Trk.TrackT = R.T; var cam = R.cams[idx]
+	var tgtP: Vector3; var look: Vector3; var up: Vector3
+	if r.fall > 0 or r.out:
+		tgtP = cam.p if cam != null else (r.fp if r.fall > 0 else Trk.fr(T, r.s).p); look = Trk.fr(T, r.s).p if r.out else r.fp; up = cam.u if cam != null else Vector3(0, 1, 0)
+	else:
+		var B := Rd.shipBasis(r, T); var fm: Trk.Fm = B.fm; var back := Trk.fr(T, r.s - 19)
+		tgtP = back.p + back.U * (8.6 + r.h * .6) + back.R * (r.d * .85)
+		if r.shake > 0: tgtP = tgtP + Vector3((randf() - .5) * r.shake * 5, (randf() - .5) * r.shake * 5, (randf() - .5) * r.shake * 5)
+		look = B.pos + fm.F * 12 + fm.U * 1; up = Trk.vrot(fm.U, fm.F, r.bank * .18)
+	if r.human and G.cfg.get("cock") is Array and G.cfg.cock[r.pi] and not (r.fall > 0 or r.out):
+		var B := Rd.shipBasis(r, T); var sc: float = r.sc * 1.45; var M: Dictionary = Rd.models()[r.model % 5]; var cz: float = M.cz
+		var p: Vector3 = B.pos + B.U * ((cz * .85 + .35) * sc) + B.F * (.6 * sc); var sh: float = r.shake * 1.2 + minf(.06, r.v / 2500)
+		if sh > 0: p = p + B.U * ((randf() - .5) * sh) + B.R * ((randf() - .5) * sh)
+		var cu := Trk.vrot(B.fm.U, B.F, r.bankA * .45 + r.knA); cam = {p=p, u=cu}; R.cams[idx] = cam
+		var c := Rd.mkCam(p, p + B.F * 40, cu, vx, vy, vw, vh, 1.18 + (.2 if r.boost > 0 else 0.0) + minf(.1, r.v / 1000)); c.far = 760; c.cock = 1; return c
+	if cam == null:
+		cam = {p=tgtP, u=up}; R.cams[idx] = cam
+	var k := 1 - exp(-G.dt_ * 9); cam.p = cam.p.lerp(tgtP, k); cam.u = Trk.vnorm(cam.u.lerp(up, 1 - exp(-G.dt_ * 6)))
+	var fov: float = 1.05 + (.18 if r.boost > 0 else 0.0) + minf(.12, r.v / 900)
+	var c := Rd.mkCam(cam.p, look, cam.u, vx, vy, vw, vh, fov); c.far = 760; return c
+
+## drawRace: monta as vistas e tudo o que é desenhado em 3D; a camada 2D de cima vai em drawOverlay
+static func drawRace() -> void:
+	var R: Dictionary = G.race; var T: Trk.TrackT = R.T; var views := []
+	var W := G.W; var H := G.H
+	if R.demo:
+		var lead: Dictionary = R.racers[0]
+		for r in R.racers:
+			if prog(r) > prog(lead): lead = r
+		views.append({r=lead, x=0.0, y=0.0, w=W, h=H, i=0})
+	elif R.humans == 2:
+		var hs = R.racers.filter(func(r): return r.human); hs.sort_custom(func(a, b): return a.pi < b.pi)
+		if W > H * 1.9: views.append_array([{r=hs[0], x=0.0, y=0.0, w=W / 2, h=H, i=0}, {r=hs[1], x=W / 2, y=0.0, w=W / 2, h=H, i=1}])
+		else: views.append_array([{r=hs[0], x=0.0, y=0.0, w=W, h=H / 2, i=0}, {r=hs[1], x=0.0, y=H / 2, w=W, h=H / 2, i=1}])
+	else:
+		for r in R.racers:
+			if r.human: views.append({r=r, x=0.0, y=0.0, w=W, h=H, i=0}); break
+	Scene.set_views(views.size())
+	for v in views:
+		var view = Scene.views[v.i]
+		view.data = v; view.builder = false
+		view.set_rect(Rect2(v.x, v.y, v.w, v.h))
+		var c := camFor(v.r, v.x, v.y, v.w, v.h, v.i)
+		view.set_cam(c); view.begin()
+		for b in R.boxes:
+			if b.t > 0: continue
+			var f := Trk.fr(T, b.s); var bp = f.p + f.R * b.d + f.U * (3.6 + sin(b.a * 1.3) * .4)
+			Rd.drawOct(c, bp, f.F, f.U, f.R, b.a, 'item', 2.4); Rd.drawOct(c, bp, f.F, f.U, f.R, -b.a * 1.7, 'core', 1.05); var pr = null
+			for q in 17:
+				var a := q / 16.0 * PI * 2; var pt = f.p + f.R * b.d + f.F * (cos(a) * 3.4) + f.R * (sin(a) * 3.4) + f.U * .15
+				if pr != null: Rd.wseg(c, pr, pt, 'item', 2)
+				pr = pt
+		for m in R.mines:
+			var f := Trk.fr(T, m.s); var p = f.p + f.R * m.d + f.U * .8; Rd.drawOct(c, p, f.F, f.U, f.R, m.a, 'mine', .8)
+			if m.arm <= 0 and sin(m.a * 4) > 0: Rd.wseg(c, p, p + f.U * 2, 'mine')
+		for m in R.missiles:
+			var f := Trk.fr(T, m.s); var p = f.p + f.R * m.d + f.U * 1.4
+			Rd.wseg(c, p - f.F * 1.8, p + f.F * 1.8, 'missile'); Rd.wseg(c, p - f.F * 1.8, p - f.F * (4 + randf() * 2), 'flame')
+		for l in R.lands:
+			var rr: float = 2 + l.t * (18 + l.k * 30); var pr = null
+			for q in 21:
+				var a := q / 20.0 * PI * 2; var pt: Vector3 = l.p + l.F * (cos(a) * rr * 1.3) + l.R * (sin(a) * rr)
+				if pr != null: Rd.wseg(c, pr, pt, l.col, 0 if l.t < .2 else (1 if l.t < .35 else 2))
+				pr = pt
+		Rd.drawObs(c, T, R.time)
+		for cp in R.cps: Rd.drawArchAt(c, T, cp, 'cp')
+		var vr: Dictionary = v.r
+		if R.ghost != null and vr.human and vr.lap >= 0 and not vr.fin:
+			var gt: float = (R.time - vr.lapT) / .1; var gi := int(floor(gt)); var g: Array = R.ghost.p
+			if gi < g.size() - 1:
+				var a: Array = g[gi]; var b: Array = g[gi + 1]; var f2 := gt - gi
+				var gs: float = a[0] + (fmod(fmod(b[0] - a[0], T.L) + T.L * 1.5, T.L) - T.L / 2) * f2
+				var gd: float = a[1] + (b[1] - a[1]) * f2; var gh: float = a[2] + (b[2] - a[2]) * f2
+				var f := Trk.fr(T, gs); var pos := f.p + f.R * gd + f.U * (Rd.HOVER + gh); var Vv := []
+				for q in Rd.SHIP: Vv.append(pos + f.F * q.x + f.U * q.y + f.R * q.z)
+				for e in Rd.SHIPE: Rd.wseg(c, Vv[e[0]], Vv[e[1]], 'ghost', 1)
+				var dd: float = vr.s - gs
+				if dd > T.L / 2: dd -= T.L
+				if dd < -T.L / 2: dd += T.L
+				vr.ghd = -dd / maxf(30, vr.v)
+			else: vr.ghd = null
+		for r in R.racers:
+			if r.out or (c.cock and r == vr): continue
+			Rd.drawTrail(c, r); Rd.drawShip(c, r, T)
+		for b in R.blasts:
+			var rr: float = 4 + b.t * 40
+			for AB in [[Vector3(1, 0, 0), Vector3(0, 0, 1)], [Vector3(1, 0, 0), Vector3(0, 1, 0)], [Vector3(0, 1, 0), Vector3(0, 0, 1)]]:
+				var pr = null
+				for q in 17:
+					var a := q / 16.0 * PI * 2; var pt: Vector3 = b.p + AB[0] * (cos(a) * rr) + AB[1] * (sin(a) * rr)
+					if pr != null: Rd.wseg(c, pr, pt, b.c, 0 if b.t < .25 else (1 if b.t < .5 else 2))
+					pr = pt
+		for f in R.fx: Rd.wseg(c, f.p, f.p - f.v * .04, f.c)
+		for b in R.beams: Rd.wseg(c, b.a, b.b, 'laser')
+		for g in R.rings:
+			var rr: float = g.t * 110; var pr = null
+			for q in 25:
+				var a := q / 24.0 * PI * 2; var pt: Vector3 = g.p + g.F * (cos(a) * rr) + g.R * (sin(a) * rr)
+				if pr != null: Rd.wseg(c, pr, pt, 'emp')
+				pr = pt
+		view.submit()
+
+## parte 2D de cada vista (depois do flush no original): nomes, linhas de velocidade, cockpit, flash e HUD
+static func drawOverlay(view) -> void:
+	var R: Dictionary = G.race; var v: Dictionary = view.data; var c: Rd.Cam = view.cam
+	if not R.demo: Rd.nameTags(c, v.r)
+	var rr: Dictionary = v.r; var sp: float = 0.0 if rr.fall > 0 else (1.0 if rr.boost > 0 else maxf(0, (rr.v - 75) / 45))
+	if sp > 0:
+		Cv.stroke_style = Color(235 / 255.0, 225 / 255.0, 1, .22 * sp); Cv.line_width = 1.2; Cv.begin_path()
+		var cx: float = v.x + v.w / 2; var cy: float = v.y + v.h * .46; var D := Vector2(v.w, v.h).length() / 2
+		for k in 26:
+			var a := randf() * 6.283; var r1 := D * (.42 + randf() * .35); var r2 := r1 + D * (.06 + .16 * sp)
+			Cv.move_to(cx + cos(a) * r1, cy + sin(a) * r1); Cv.line_to(cx + cos(a) * r2, cy + sin(a) * r2)
+		Cv.stroke()
+	if c.cock: Hud.cockpit(rr, v)
+	if rr.flash > 0:
+		Cv.fill_style = Color(1, 70 / 255.0, 110 / 255.0, rr.flash * .45); Cv.fill_rect(v.x, v.y, v.w, v.h)
+	if not R.demo: Hud.hud(rr, v)
+
+static func startChamp() -> void:
+	G.champ = {i=0, pts={}, done=0}; G.raceDef = Trk.PRESETS[0]; startRace(G.raceDef, {from='champ'})
+
+static func demoNext() -> void:
+	G.demoI = (G.demoI + 1) % Trk.PRESETS.size(); startRace(Trk.PRESETS[G.demoI], {demo=1})

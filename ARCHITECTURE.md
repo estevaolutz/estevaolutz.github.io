@@ -31,6 +31,7 @@ Aqui cada bloco do original virou um módulo com `class_name` e funções `stati
 | `Touch` | `ui/touch.gd` | `#touch` (botões de toque) com multitoque e inclinação proporcional |
 | `Inp` | `ui/inp.gd` | "ENTRADAS" + "CONTROLES DO JOYSTICK": `KEYS`, `TOUCH`, `inputFor`, `pads`, `padFor`, `bVal`, `aVal`, `bLabel`, `ACTS`, `DEFMAP`, `BN`, `padCfg`, `pollPads` |
 | `Snd` (autoload) | `audio/snd.gd` | "SOM": `S.*` → `sfx`, `boom`; `engineOn/engineOff/engineUpd`; trilha (`TEMPO`, `musicLevel`) |
+| `Efx` | `audio/efx.gd` | efeitos: vozes, equilíbrio (MIX), pan/distância/Doppler, motores em camadas, túnel, ambiência |
 | `Loja` | `core/loja.gd` | (novo) ponto previsto para o desbloqueio por compra única |
 | laço | `core/main.gd` | `loop`: lê controles, atualiza a corrida (2 passos se o quadro for longo; câmera lenta na foto-chegada) ou o construtor, desenha |
 

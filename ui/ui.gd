@@ -40,6 +40,7 @@ static func btn(text: String, kind := "", fs := 15, minh := 44.0, cb = null) -> 
 	b.custom_minimum_size.y = minh
 	var s = SKIN.new(); s.kind = kind; b.add_child(s); b.set_meta("skin", s)
 	if cb != null: b.pressed.connect(func(): gpf_from_pointer(); cb.call())
+	b.pressed.connect(func(): Snd.sfx('uiOk'))
 	b.mouse_entered.connect(func(): pass)
 	return b
 
@@ -779,7 +780,7 @@ static func navMove(dx: int, dy: int) -> void:
 		var sc := along + absf(vx * dy - vy * dx) * 2.4
 		if sc < bs: bs = sc; best = e
 	if best != null:
-		focusEl(best); Snd.sfx('click')
+		focusEl(best); Snd.sfx('uiMove')
 
 static func navFix() -> void:
 	var t := navTargets(); var f := root.get_viewport().gui_get_focus_owner()
@@ -792,11 +793,12 @@ static func navOk() -> void:
 		return
 	gpf = true
 	if e is OptionButton:
-		var o := e as OptionButton; o.select((o.selected + 1) % o.item_count); o.item_selected.emit(o.selected)
+		var o := e as OptionButton; o.select((o.selected + 1) % o.item_count); o.item_selected.emit(o.selected); Snd.sfx('uiOk')
 	elif e is Button: (e as Button).pressed.emit()
 	(func(): navFix()).call_deferred()
 
 static func navBack() -> void:
+	Snd.sfx('uiBack')
 	if CT.open: closeCtl()
 	elif cur == 'codeM': showScreen('')
 	elif cur == 'pause': pause(false); return

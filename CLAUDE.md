@@ -28,7 +28,7 @@ Leia também `tools/original_CLAUDE.md` (notas de design do original — é a es
 7. **Desenho 2D** (céu, HUD, cockpit, nomes, ícones): `Cv.*` imita o `ctx.*` do canvas (ver `core/cv.gd`).
    Coordenadas em px "CSS": `G.W × G.H` = tela física ÷ devicePixelRatio (no Android, densidade/160), como no navegador.
 8. **Som**: `S.nome(a,b)` → `Snd.sfx('nome', a, b)`; `S.boom(v,big)` → `Snd.boom(v, big)`; engineOn/Off/Upd iguais.
-   Os sons são AMOSTRAS renderizadas do próprio código Web Audio do original (`python3 tools/audio/render.py`).
+   Os efeitos são síntese própria (ver "Efeitos sonoros"); `tools/audio/render.py` só interessa à trilha antiga (não rode: sobrescreve assets/sfx).
 9. **Entrada**: `Inp.inputFor(pi)` (teclado, toque, joystick) e `Race.aiInput(r)` devolvem o mesmo formato
    `{st, ac, br, fi, ab, tb, kn, cm}`. Joystick com os nomes do Estevão: X = baixo (0), Círculo = direita (1),
    Quadrado = esquerda (2), Triângulo = cima (3), LB, RB, LT, RT, Select, Start, L3, R3, Direcional, Home.
@@ -54,6 +54,19 @@ Leia também `tools/original_CLAUDE.md` (notas de design do original — é a es
   `godot --headless --path . -- --test=modo_race --shot=/tmp/x.png --frames=40000` (também modo_elim, modo_tt,
   modo_battle, modo_champ, modo_2j) — termina na tela de resultado e imprime o resultado.
 - Pista idêntica à web: `node tools/track_test.cjs` × `godot --headless --path . -s res://tools/track_test.gd`.
+
+## Efeitos sonoros
+- **Timbre**: `python3 tools/audio/sfx.py [nome...]` sintetiza tudo do zero (numpy/scipy + gcc; sem amostras) → `assets/sfx`. One-shots a
+  -16 LUFS (400 ms), pico real ≤ -1,5 dBTP; laços a -20 LUFS, calculados em domínio circular (sem emenda) e sem nada útil acima de ~5 kHz,
+  para aguentar pitch alto sem serrilhar. Depois rode `--import`. Medir: `python3 tools/audio/sfx_check.py [--sheet pasta]`.
+- **Equilíbrio e lógica**: `audio/efx.gd` (Efx); `Snd` é só a porta de entrada. `MIX` = dB por evento; `PRIO` = quem perde a voz (14 vozes centrais
+  + 8 com pan). Vácuo, giro de 90° e fenda chegam todos como `sfx('slip')`: o Efx separa pelo estado da nave. Eventos de rivais: o pan sai de
+  quem tem aquela proximidade (`Race.nearS`), por isso não mude a conta do volume em `nearR` sem olhar `Efx._from`.
+- **Barramentos**: Eng0/Eng1, World (rivais, mísseis, ambiência), Shots (Far = longe, abafado) → Fx (reverb só no túnel + compressor) → Master
+  (limitador -1,5 dB). No navegador os efeitos de barramento não rodam; volume, pan dos rivais e altura são feitos no player.
+- **Referências medidas** (volume 7): motor em cruzeiro ≈ -27 LUFS, rivais ≈ -32, trilha antiga ≈ -30, corrida inteira ≈ -22; música cede 3 dB na explosão grande.
+- **Gravar o som real**: `godot --headless --audio-driver Dummy --max-fps 60 --path . res://tools/audio/rec.tscn -- --test=clip0 --wav=/tmp/x.wav --seg=12
+  [--mudo=Music,World] [--estresse]`.
 
 ## APK de teste (no Mac)
 Dois cliques em `tools/Gerar APK Circuito Fantasma.command`: baixa/atualiza a branch em ~/Projetos/circuito-fantasma-godot

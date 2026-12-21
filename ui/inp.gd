@@ -68,7 +68,12 @@ static func padFor(pi: int) -> int:
 
 static func K(c: String) -> bool: return KEYS.get(c, 0) == 1
 
+static var autopilot := false   # testes: o humano pilota com a IA do original (aiInput)
 static func inputFor(pi: int) -> Dictionary:
+	if autopilot:
+		for r in G.race.racers:
+			if r.human and r.pi == pi:
+				var a := Race.aiInput(r); a.cm = 0; a.tb = 1 if randf() < .01 else 0; return a
 	var one: bool = G.race.humans == 1
 	var st := 0.0; var ac := 0; var br := 0; var fi := 0; var ab := 0.0; var tb := 0; var kn := 0; var cm := 0
 	if pi == 0 or one:

@@ -17,7 +17,7 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	G.main = self
-	G.ISTOUCH = OS.has_feature("mobile")
+	G.ISTOUCH = OS.has_feature("mobile") or OS.get_cmdline_user_args().has("--touch")
 	get_tree().set_auto_accept_quit(false)
 	get_tree().set_quit_on_go_back(false)
 	G.load_all(); Inp.load_pad()

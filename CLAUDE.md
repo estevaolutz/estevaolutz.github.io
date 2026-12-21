@@ -1,0 +1,65 @@
+# Circuito Fantasma — versão Godot (port do jogo web)
+
+Port fiel do `tools/original_index.html` (o jogo publicado em https://estevaolutz.github.io/circuito-fantasma/)
+para Godot 4.8, rumo à Google Play. Modelo comercial previsto (pode mudar): **grátis com desbloqueio por compra
+única, sem anúncios** — a cobrança ainda NÃO está integrada; o ponto previsto é `core/loja.gd` (Loja).
+Leia também `tools/original_CLAUDE.md` (notas de design do original — é a especificação) e `ARCHITECTURE.md`.
+
+## Regras do port (valem para todos os módulos)
+1. **Fidelidade primeiro.** Mesmo comportamento, mesmos números, mesmos nomes do JS (startRace, updRace, aiInput,
+   shipBasis, drawWorld/buildStatic, obsState, fr, rawPath, buildTrack, hud, cockpit...). Parâmetros na mesma ordem.
+2. **Visual idêntico ao da web é prioridade máxima** (o Estevão rejeitou um port do Pixel Maze que mudou o visual).
+   Antes de mexer em qualquer coisa que apareça na tela, compare lado a lado com a web:
+   `python3 tools/web_shots.py /tmp/cmp` (Playwright + Chromium, tempo e Math.random fixos) e
+   `bash tools/godot_shots.sh /tmp/cmp` → `/tmp/cmp/lado_<cena>.png` (web à esquerda, Godot à direita).
+   Cenas: menu, largada, reta, loop, tubo, cockpit, espiral, select, help, ctl, builder, builder0, pause, results.
+3. **Módulos** (`class_name`, só funções/variáveis `static`): ver tabela em `ARCHITECTURE.md`.
+   Estado global com os nomes do original em `G` (autoload `core/g.gd`): race, mode, cfg, paused, champ, demoI,
+   selIdx, saved, records, NOW, dt_, W, H, LEVE, ISTOUCH...
+4. **Entidades são Dictionary** (como os objetos JS) e TODOS os campos da nave são criados em `Race.startRace`
+   (no JS vários nasciam `undefined`; aqui começam em 0). Ler chave inexistente dá erro: crie o campo lá.
+5. **Vetores**: `[x,y,z]` do JS = `Vector3`; `vadd/vsub/vmul` = operadores; `vrot`, `vnorm`, `vlerp` estão em `Trk`.
+   Os Float32Array da pista viram PackedVector3Array: `T.P[i*3]` do JS = `T.P[i]`.
+6. **Desenho 3D**: `wseg(c, p, q, key, bk)` recebe pontos NO MUNDO (no JS `seg` recebia pontos já na câmera);
+   a GPU projeta (`shaders/lines.gdshader`, mesma conta do `tc` + corte no plano próximo + faixas de distância +
+   brilho ×4 / alfa 0,16 + núcleo, composição aditiva). A parte fixa do mundo é montada UMA vez por pista em
+   `Rd.buildStatic` (o que no JS acontecia a cada quadro dentro de drawWorld); o que muda com o tempo (luzes que
+   piscam, pulso rosa nos trilhos, faróis das torres, recorte da grade) é feito no shader pelo campo "anim".
+   Naves: moldes prontos no espaço do modelo (`Rd._tmpl`) + base da nave por quadro (`Rd.SHIPS`, uniform `ships`).
+7. **Desenho 2D** (céu, HUD, cockpit, nomes, ícones): `Cv.*` imita o `ctx.*` do canvas (ver `core/cv.gd`).
+   Coordenadas em px "CSS": `G.W × G.H` = tela física ÷ devicePixelRatio (no Android, densidade/160), como no navegador.
+8. **Som**: `S.nome(a,b)` → `Snd.sfx('nome', a, b)`; `S.boom(v,big)` → `Snd.boom(v, big)`; engineOn/Off/Upd iguais.
+   Os sons são AMOSTRAS renderizadas do próprio código Web Audio do original (`python3 tools/audio/render.py`).
+9. **Entrada**: `Inp.inputFor(pi)` (teclado, toque, joystick) e `Race.aiInput(r)` devolvem o mesmo formato
+   `{st, ac, br, fi, ab, tb, kn, cm}`. Joystick com os nomes do Estevão: X = baixo (0), Círculo = direita (1),
+   Quadrado = esquerda (2), Triângulo = cima (3), LB, RB, LT, RT, Select, Start, L3, R3, Direcional, Home.
+   Mapas salvos no mesmo formato do original (`cf_pad`).
+10. **Desempenho**: alvo 60 fps em Android fraco. Medir com `--bench` (ver abaixo). Nada de laço por segmento em
+   GDScript quando der para fazer na GPU ou com moldes.
+
+## Telas e plataforma
+- Android em **paisagem** (sensor). Tecla **F** = tela cheia (regra do Estevão em todos os projetos; nunca usar F
+  para outra coisa). Botão **Voltar do Android** = pausar na corrida; nos menus, volta uma tela.
+- Controles de toque (`ui/touch.gd`): os mesmos botões redondos do original (◀ ▶ 90◀ ▶90 FREIO ITEM TURBO ACEL),
+  multitoque, e arrastar o dedo entre ◀ e ▶ dá inclinação proporcional (como um analógico).
+- Modo gráfico: Gráficos automático/completo/leve (menu e pausa; `cfg.perf`). Leve = sem faces translúcidas das
+  naves, brilho só na faixa de perto, metade das estrelas, halos 2D mais simples — continua colorido e brilhante.
+- Renderizador **gl_compatibility** em tudo (Android sem Vulkan também roda; é o mesmo que os testes usam).
+
+## Testes
+- Capturas: ver regra 2. Uma cena só: `bash tools/godot_shots.sh /tmp/cmp loop`.
+- Desempenho: `xvfb-run -a godot --rendering-method gl_compatibility --path . --resolution 1600x900 -- --test=reta --bench --shot=/tmp/x.png --frames=910`
+- Modos completos com piloto automático (a IA do original pilota o jogador):
+  `godot --headless --path . -- --test=modo_race --shot=/tmp/x.png --frames=40000` (também modo_elim, modo_tt,
+  modo_battle, modo_champ, modo_2j) — termina na tela de resultado e imprime o resultado.
+- Pista idêntica à web: `node tools/track_test.cjs` × `godot --headless --path . -s res://tools/track_test.gd`.
+
+## APK de teste (no Mac)
+Dois cliques em `tools/Gerar APK Circuito Fantasma.command`: baixa/atualiza a branch em ~/Projetos/circuito-fantasma-godot
+e roda `tools/build_apk_mac.sh` (Godot 4.8 + templates + JDK 17 baixados sozinhos se faltarem; usa o Android SDK do Mac).
+Saída: `build/CircuitoFantasma.apk` (pacote `io.github.estevaolutz.circuitofantasma`, assinado com a chave de depuração).
+Obs.: a Godot 4.8 pede o pacote `build-tools;36.1.0` do Android SDK.
+
+## Commits
+Só nesta branch (`circuito-fantasma-godot`, órfã). NUNCA mexer no `main` a partir daqui.
+Push: `git -c push.negotiate=true push -u origin circuito-fantasma-godot`.

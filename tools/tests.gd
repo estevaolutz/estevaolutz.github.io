@@ -6,6 +6,7 @@ class_name Tests
 static var name := ""
 static var f := 0
 const SC := {
+	'modo_race': [0, 0], 'modo_elim': [1, 0], 'modo_tt': [3, 0], 'modo_battle': [2, 0], 'modo_champ': [0, 0], 'modo_2j': [4, 0],
 	'pause': [0, 200], 'results': [2, 10],
 	'largada': [0, 140], 'reta': [0, 600], 'loop': [1, 150], 'tubo': [2, 90], 'cockpit': [0, 400], 'espiral': [3, 120],
 }
@@ -21,6 +22,13 @@ static func start(n: String) -> void:
 		'builder0': Bld.openBuilder(); return
 	var sc: Array = SC.get(n, [0, 100]); var tr: int = sc[0]
 	G.cfg.players = 1; G.cfg.gm = 'race'; G.cfg.ai = 5; G.cfg.cock = [0, 0]; G.cfg.auto = 0
+	if n.begins_with('modo_'):
+		Inp.autopilot = true; G.cfg.laps = 1
+		var gm := n.substr(5)
+		if gm == '2j': G.cfg.players = 2
+		elif gm == 'champ':
+			Race.startChamp(); return
+		else: G.cfg.gm = gm
 	Race.startRace({name=Trk.PRESETS[tr].name, pieces=Trk.PRESETS[tr].pieces}, {from='select'})
 	var R: Dictionary = G.race
 	var h: Dictionary = {}
@@ -38,6 +46,16 @@ static func start(n: String) -> void:
 
 static func tick() -> void:
 	f += 1
+	if name.begins_with('modo_') and f % 600 == 0:
+		var R = G.race
+		var hs := []
+		for r in R.racers:
+			if r.human: hs.append("%s lap=%d s=%.0f fin=%d out=%d en=%.0f falls=%d" % [r.name, r.lap, r.s, r.fin, r.out, r.en, r.falls])
+		print("t=%.1f modo=%s tela=%s %s" % [R.time, R.gm, Ui.cur, hs])
+		if Ui.cur == 'results':
+			print("RESULTADO: ", Ui.W.resT.text, " | ", Ui.W.resRec.text)
+			if name == 'modo_champ' and G.champ != null and not G.champ.done: Ui.W.rAgain.pressed.emit()
+			elif name != 'modo_champ' or G.champ.done: G.main.get_tree().quit()
 	if f == 200 and name == 'pause': Ui.pause(true)
 	if f == 30 and name == 'results':
 		for r in G.race.racers:

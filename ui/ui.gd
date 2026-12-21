@@ -111,7 +111,7 @@ static func setup(parent: Node) -> void:
 	var hr := RichTextLabel.new(); hr.bbcode_enabled = true; hr.fit_content = true; hr.autowrap_mode = TextServer.AUTOWRAP_OFF; hr.scroll_active = false
 	hr.add_theme_font_override("normal_font", font(400)); hr.add_theme_font_override("bold_font", font(700)); hr.add_theme_font_size_override("normal_font_size", 13); hr.add_theme_font_size_override("bold_font_size", 13)
 	hr.add_theme_color_override("default_color", SOFT)
-	hr.text = "Controle: direcional navega · [b][color=#ff6bff]atirar[/color][/b] seleciona · [b][color=#7df9ff]botão de cima[/color][/b] volta"
+	hr.text = "Controle: direcional navega · [b][color=#ff6bff]X[/color][/b] confirma · [b][color=#7df9ff]Triângulo[/color][/b] volta"
 	hr.mouse_filter = Control.MOUSE_FILTER_IGNORE; hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint.add_child(hr); root.add_child(hint); hint.visible = false
 	toast_lbl = PanelContainer.new(); var ts := StyleBoxFlat.new(); ts.bg_color = Color(12 / 255.0, 6 / 255.0, 32 / 255.0, .86); ts.border_color = PINK; ts.set_border_width_all(1); ts.set_corner_radius_all(10)
@@ -380,7 +380,7 @@ const HELP := [['Jogador 1', 'A / D inclina · Z / C gira 90° · V cockpit · W
 	['Toque', '◀ ▶ viram (arraste entre eles para dosar a inclinação) · ACEL acelera · FREIO · ITEM · TURBO · 90◀ ▶90 giram de lado · CAM troca a câmera'],
 	['Pausa', 'Esc, P, Start ou o botão Voltar do Android'],
 	['Tela cheia', 'Tecla F (ou o botão no menu principal e na pausa)'],
-	['Menus', 'Com o controle: direcional ou analógico navega, o Quadrado (botão de atirar) seleciona e o Triângulo volta. No construtor, o analógico direito gira a vista e os gatilhos dão zoom.'],
+	['Menus', 'Com o controle: direcional ou analógico navega, o X confirma (como o clique do mouse) e o Triângulo volta. No construtor, o analógico direito gira a vista e os gatilhos dão zoom.'],
 	['Giro de 90°', 'Segure para deixar a nave de lado (asas na vertical): ela fica fina e passa entre portões, pêndulos e naves. Nas Fendas é o único jeito de passar.'],
 	['Turbo da volta', 'A cada volta completa, cada nave ganha um turbo para a volta seguinte (se não usar, perde na próxima volta).'],
 	['Freio aerodinâmico', 'Inclina a nave e faz a curva bem mais fechada, perdendo um pouco de velocidade — ideal para grampos.'],
@@ -787,9 +787,10 @@ static func navFix() -> void:
 
 static func navOk() -> void:
 	var e := root.get_viewport().gui_get_focus_owner(); var t := navTargets()
-	if not t.has(e) or not gpf:
+	if not t.has(e):
 		if t.size(): focusEl(t[0])
 		return
+	gpf = true
 	if e is OptionButton:
 		var o := e as OptionButton; o.select((o.selected + 1) % o.item_count); o.item_selected.emit(o.selected)
 	elif e is Button: (e as Button).pressed.emit()

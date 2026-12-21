@@ -220,8 +220,8 @@ static func pollPads() -> void:
 		if pressed(p, 15) or ax > .55 or aVal(p, 'right', pc) > .6: dx = 1
 		if pressed(p, 12) or ay < -.55: dy = -1
 		if pressed(p, 13) or ay > .55: dy = 1
-		# menus: o botão de atirar (Quadrado, índice 2), Start ou "Usar item" seleciona; Triângulo volta
-		if pressed(p, 2) or pressed(p, 9) or aVal(p, 'item', pc) > .5: ok = 1
+		# menus (21/12/2026): X (índice 0) é o clique do mouse no que está em foco; Start também; Triângulo volta
+		if pressed(p, 0) or pressed(p, 9): ok = 1
 		if pressed(p, 3): back = 1
 		if G.mode == 'builder':
 			var rx := axis(p, 2); var ry := axis(p, 3)

@@ -107,13 +107,15 @@ class M3 extends RefCounted:
 			for e in [[2, 3], [6, 7], [2, 6], [3, 7]]: line(v[e[0]], v[e[1]], lv)
 
 	func done() -> Dictionary:
+		var span := 0.0; var keel := 0.0         # meia-envergadura e quanto a barriga desce: usados para a nave inclinada não furar a pista
+		for v in P: span = maxf(span, absf(v.z)); keel = maxf(keel, .45 - v.y)
 		var o := Vector3(0, -.45, 0)
 		for i in P.size(): P[i] += o
 		for l in L: l[0] += o; l[1] += o
 		var ar := []; ar.resize(Mesh.ARRAY_MAX)
 		ar[Mesh.ARRAY_VERTEX] = P; ar[Mesh.ARRAY_NORMAL] = N; ar[Mesh.ARRAY_TEX_UV] = UV
 		var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar)
-		return {mesh=am, L=L, eng=eng, nav=nav, strobe=strobe, cz=cz}
+		return {mesh=am, L=L, eng=eng, nav=nav, strobe=strobe, cz=cz, span=span, keel=keel}
 
 static func flecha() -> Dictionary:
 	var m := M3.new(); m.cz = 2.1

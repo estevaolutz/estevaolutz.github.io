@@ -8,7 +8,7 @@ static var f := 0
 const SC := {
 	'modo_race': [0, 0], 'modo_elim': [1, 0], 'modo_tt': [3, 0], 'modo_battle': [2, 0], 'modo_champ': [0, 0], 'modo_2j': [4, 0],
 	'pause': [0, 200], 'results': [2, 10],
-	'fx': [2, 0], 'portoes': [0, 60], 'fendas': [4, 60], 'pendulos': [1, 60], 'pista0': [0, 0], 'pista1': [1, 0], 'pista2': [2, 0], 'pista3': [3, 0], 'pista4': [4, 0],
+	'fx': [2, 0], 'giro90': [0, 90], 'asa': [0, 3], 'portoes': [0, 60], 'fendas': [4, 60], 'pendulos': [1, 60], 'pista0': [0, 0], 'pista1': [1, 0], 'pista2': [2, 0], 'pista3': [3, 0], 'pista4': [4, 0],
 	'largada': [0, 140], 'reta': [0, 600], 'loop': [1, 150], 'tubo': [2, 90], 'cockpit': [0, 400], 'espiral': [3, 120],
 }
 
@@ -46,7 +46,7 @@ static func start(n: String) -> void:
 			r.lap = 0; r.v = 88.0; r.s = s0 + (-16.0 if r.human else r.id * 9.0 - 8.0); r.d = 0.0 if r.human else [-19.0, 14.0, -10.0, 20.0, -4.0, 9.0][r.id % 6]
 		return
 	match n:
-		'reta': Inp.KEYS['KeyW'] = 1
+		'reta', 'giro90': Inp.KEYS['KeyW'] = 1
 		'cockpit':
 			Inp.KEYS['KeyW'] = 1; G.cfg.cock = [1, 0]
 		'loop', 'tubo', 'espiral', 'portoes', 'fendas', 'pendulos':
@@ -55,8 +55,21 @@ static func start(n: String) -> void:
 			var off := {loop=-60.0, tubo=-30.0, espiral=60.0, portoes=-30.0, fendas=-60.0, pendulos=-30.0}[n] as float
 			h.s = R.T.pieceS[Trk.PRESETS[tr].pieces.find(piece)] + off; h.lap = 0; h.v = {loop=90.0, tubo=80.0, espiral=80.0, portoes=60.0, fendas=60.0, pendulos=60.0}[n]; R.time = 0.5
 
+## nenhuma nave pode furar o piso, em nenhuma inclinação (--test=asa imprime a menor folga de cada uma)
+static func _asa() -> void:
+	var r: Dictionary = G.race.racers[0].duplicate(); r.sc = 1.35; r.drift = 0; r.spin = 0.0
+	for m in 5:
+		r.model = m; var lo := 1e9
+		for q in range(-24, 25):
+			r.knA = 0.0; r.bankA = q * PI / 48; var B := Rd.shipBasis(r, G.race.T); var X := Transform3D(Basis(B.F, B.U, B.R) * 1.45 * r.sc, B.pos)
+			var V: PackedVector3Array = X * (Ships.models()[m].mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+			for v in V: lo = minf(lo, (v - B.fm.p).dot(B.fm.U))
+		print("%s: folga minima %.2f m" % [Rd.MNAMES[m], lo])
+
 static func tick() -> void:
 	f += 1
+	if name == 'giro90' and f > 20: Inp.KEYS['KeyC'] = 1
+	if name == 'asa' and f == 2: _asa()
 	if name == 'fx' and f in [230, 234, 238]:       # explosão, pulso e pouso, todos à vista
 		var R: Dictionary = G.race; var h: Dictionary
 		for r in R.racers: if r.human: h = r

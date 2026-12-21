@@ -331,7 +331,11 @@ static func shipBasis(r: Dictionary, T: Trk.TrackT) -> Dictionary:
 	if roll: U = Trk.vrot(U, F, roll); R = Trk.vrot(R, F, roll)
 	var pit: float = r.pit
 	if pit: F = Trk.vrot(F, R, pit); U = Trk.vrot(U, R, pit)
-	var pos = fm.p + fm.R * r.d + fm.U * (hoverOf(r) + r.h + r.hb + sin(r.bob * .6) * .38 + sin(r.bob * 1.7) * .12)
+	# inclinada (curva ou giro de 90°) a nave sobe o bastante para a ponta da asa passar acima do piso
+	var M: Dictionary = Ships.models()[r.model % 5]; var sc: float = r.sc * 1.45
+	var y: float = hoverOf(r) + r.h + r.hb + sin(r.bob * .6) * .38 + sin(r.bob * 1.7) * .12
+	y = maxf(y, (M.span * absf(sin(roll)) + M.keel * absf(cos(roll))) * sc + .7)
+	var pos = fm.p + fm.R * r.d + fm.U * y
 	return {pos=pos, F=F, U=U, R=R, fm=fm}
 
 static func drawTrail(c: Cam, r: Dictionary) -> void:

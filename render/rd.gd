@@ -228,8 +228,14 @@ static func buildStatic(T: Trk.TrackT, o := {}, ridge := PackedVector3Array(), t
 					b.add(p - Ri * (wi / 2), t - Ri * (wi / 2), sty('start'), C); b.add(p + Ri * (wi / 2), t + Ri * (wi / 2), sty('start'), C); b.add(t - Ri * (wi / 2), t + Ri * (wi / 2), sty('start'), C)
 			if i % 24 == 0 and Ui.y > .6 and p.y - gy > 4:
 				var hw4 := T.W[i] * .42
-				b.add(p - Ri * hw4, Vector3(p.x - Ri.x * hw4, gy, p.z - Ri.z * hw4), sty('pylon'), C)
-				b.add(p + Ri * hw4, Vector3(p.x + Ri.x * hw4, gy, p.z + Ri.z * hw4), sty('pylon'), C)
+				for sd in [-1, 1]:
+					var tp3 := p + Ri * (hw4 * sd); var free := true
+					for k in range(0, N, 8):       # pilar não atravessa a pista que passa embaixo
+						var dy := tp3.y - P[k].y
+						if dy < 5: continue
+						var dx := P[k].x - tp3.x; var dz := P[k].z - tp3.z; var lim := T.W[k] / 2 + 7
+						if dx * dx + dz * dz < lim * lim: free = false; break
+					if free: b.add(tp3, Vector3(tp3.x, gy, tp3.z), sty('pylon'), C)
 			if builder: continue
 			var hw2 := T.W[i] / 2
 			if i % 36 == 18 and Ui.y > .5 and not T.gap[i] and not T.tunnel[i]:

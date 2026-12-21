@@ -46,10 +46,9 @@ Aqui cada bloco do original virou um módulo com `class_name` e funções `stati
 5. CPU de desenho por quadro: ~3,8 ms antes → 1,6 a 2,0 ms (medido com `--bench` no Linux).
 
 ## Áudio
-`tools/audio/render.py` copia o bloco de som do original e o roda num OfflineAudioContext (Chromium) gerando
-`assets/sfx/*.ogg` (efeitos, 3 variações para os que sorteiam frequência), `assets/sfx/eng_*.ogg` (laços das
-camadas do motor) e a trilha em `assets/music/` (`audio/musica.gd`, gerada por `tools/audio/musica.py`; ver CLAUDE.md).
-Barramentos: Master (compressor −16 dB 4:1 como o original) ← Fx (volume de efeitos) ← Eng0/Eng1 (pan ±0,35 no 2J); Music.
+Tudo é sintetizado por código em `tools/audio/` (`sfx.py` efeitos e motores, `musica.py` trilha). No jogo: `audio/efx.gd` (Efx:
+efeitos, motores, rivais, ambiência, prioridade de vozes) e `audio/musica.gd` (Musica: temas por lugar e camada da última
+volta); `audio/snd.gd` mantém as chamadas de sempre. Limitador no Master.
 
 ## Testes e ferramentas (`tools/`)
 - `web_shots.py` / `godot_shots.sh` / `tests.gd`: capturas lado a lado web × Godot nas mesmas cenas.

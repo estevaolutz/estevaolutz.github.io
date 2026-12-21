@@ -13,7 +13,7 @@ Leia também `tools/original_CLAUDE.md` (notas de design do original — é a es
    mundo 3D com profundidade, superfícies escuras e contornos em neon. Preferências dele a respeitar: naves vazadas/
    contornadas em luz, tela sem excesso de elementos, modo leve colorido e com brilho, completo sem exagero de brilho.
    Cores com significado (turbo amarelo, recarga verde, item verde-água, obstáculo vermelho) não mudam entre pistas.
-   Antes de publicar, capture: `bash tools/shot.sh CENA QUADROS saida.png [--q=0|1|2]` (cenas em `tools/tests.gd`).
+   Antes de publicar, capture: `bash tools/shot.sh CENA QUADROS saida.png [--q=0|1|2]` (cenas em `core/tests.gd`).
 3. **Módulos** (`class_name`, só funções/variáveis `static`): ver tabela em `ARCHITECTURE.md`.
    Estado global com os nomes do original em `G` (autoload `core/g.gd`): race, mode, cfg, paused, champ, demoI,
    selIdx, saved, records, NOW, dt_, W, H, LEVE, ISTOUCH...
@@ -60,6 +60,10 @@ Dois cliques em `tools/Gerar APK Circuito Fantasma.command`: baixa/atualiza a br
 e roda `tools/build_apk_mac.sh` (Godot 4.8 + templates + JDK 17 baixados sozinhos se faltarem; usa o Android SDK do Mac).
 Saída: `build/CircuitoFantasma.apk` (pacote `io.github.estevaolutz.circuitofantasma`, assinado com a chave de depuração).
 Obs.: a Godot 4.8 pede o pacote `build-tools;36.1.0` do Android SDK.
+
+## Versão de navegador
+`bash tools/web/build.sh` gera `build/web/` (WebGL 2, sem threads; página de entrada em `tools/web/index.html`). `tools/` não
+entra em nenhum pacote exportado: nada que o jogo use pode morar lá (por isso `core/tests.gd`).
 
 ## Commits
 Só nesta branch (`circuito-fantasma-godot`, órfã). NUNCA mexer no `main` a partir daqui.

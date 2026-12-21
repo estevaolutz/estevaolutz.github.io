@@ -27,7 +27,7 @@ static func level() -> int:
 	return _auto
 
 static func apply() -> void:
-	_auto = 1 if OS.has_feature("mobile") else 2
+	_auto = 1 if OS.has_feature("mobile") or OS.has_feature("web") else 2
 	_acc = 0.0; _n = 0; _car = 4.0
 	G.LEVE = level() == 0
 

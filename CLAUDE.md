@@ -36,6 +36,31 @@ Leia também `tools/original_CLAUDE.md` (notas de design do original — é a es
 10. **Desempenho**: alvo 60 fps em Android fraco. Medir com `--bench` (ver abaixo). Nada de laço por segmento em
    GDScript quando der para fazer na GPU ou com moldes.
 
+## Física e jogabilidade (21/12/2026)
+A pedido do Estevão a física deixou de ser cópia da web. O que NÃO pode regredir continua em `tools/original_CLAUDE.md`
+(voa como avião, bico alinhado; sem comando sai para fora na curva; controlável com 0,2 s de reação; pouso sem pancada).
+Constantes no topo de `game/race.gd`:
+- **Resposta**: `LAT` 100, `LDRAG` 3,2, `CENT` .95 sobem JUNTOS (eram 75 / 2,4 / .75): a velocidade lateral final (22 m/s) e a
+  inclinação que cada curva pede ficam iguais; só o atraso diminui. Mexer em um só muda a dificuldade: aumentar `CENT` sozinho
+  joga mais para fora, diminuir faz a nave "dirigir sozinha".
+- **Asas**: mola `ROLLW`/`ROLLA` (chão/ar) e `ROLLZ` .7 (passa ~2% do ponto). O comando sobe em rampa (`STUP`, `STDN`): toque
+  curto no teclado vira correção fina. O analógico tem curva `Inp.expo`; o piloto simulado compensa essa curva.
+- **Velocidade**: ladeira ±12% (`SLOPE`), asa inclinada até −7% (`BANKDRAG`, menos no drift), vácuo gradual até +12%.
+- **Drift** (freio + curva): se a curva é mais fechada do que o drift aguenta (`vh`), ele freia de verdade. Antes acelerava e
+  jogava na mureta. Carrega mais rápido em curva de verdade, avisa cada nível (som e vibração), tolera 0,2 s de dedo solto.
+- **No ar**: segurar o freio levanta o bico e plana (gravidade 75%, quase sem perder velocidade).
+- **Largada**: apertar acelerar nos últimos 0,6 s da contagem = `Largada perfeita!`. Segurar desde antes não dá nada nem pune.
+- **Contato entre naves**: largura real da asa (`r.hw`), troca de velocidade lateral e de frente/trás; de lado a nave é fina.
+- **Itens**: primeiros `CALM` = 10 s só turbo/escudo; `r.inv` depois de um tiro; `MERCY` = trégua dos rivais por dificuldade.
+- **IA**: `DIFF`, `AICURVE` (aderência usada), `RBFRONT`/`RBBACK` (elástico gradual, zero perto do jogador), linha própria `off`
+  que muda a cada 4–9 s, caixa mais próxima, ultrapassa pelo lado livre, escolhe o lado da bifurcação de longe (antes ficava
+  presa esfregando na divisória a 29 m/s e perdia 400 m).
+- **Câmera**: presa à pista, com recuo/aproximação por aceleração, olhar para dentro da curva e folga mínima de 5 m do piso.
+- **Vibração**: `Race.rumble` → `Inp.rumble`, só se o jogador usou o joystick nos últimos 6 s.
+- **Medir antes de mexer**: `tools/piloto.gd` é um piloto simulado (0,18–0,22 s de reação, teclado ou analógico, com erros):
+  `godot --headless --audio-driver Dummy --path . -- --test=fis_solo` (também `fis_corrida`, `fis_solta`, `fis_resp`,
+  `fis_camera`, `fis_ia`; opções `--pistas=0,2 --pil=tecl,anal --dif=0,1,2 --sem=2 --voltas=2 --v=1`).
+
 ## Telas e plataforma
 - Android em **paisagem** (sensor). Tecla **F** = tela cheia (regra do Estevão em todos os projetos; nunca usar F
   para outra coisa). Botão **Voltar do Android** = pausar na corrida; nos menus, volta uma tela.

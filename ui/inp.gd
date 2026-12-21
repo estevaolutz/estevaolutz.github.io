@@ -29,7 +29,8 @@ static func load_pad() -> void:
 static func savePad() -> void: Save.set_v('cf_pad', padCfg)
 
 ## controles conectados (como navigator.getGamepads(): só os que existem)
-static func pads() -> Array: return Input.get_connected_joypads()
+static var SIM = null   # testes: eixos de um analógico simulado [x, y, x2, y2]
+static func pads() -> Array: return Input.get_connected_joypads() if SIM == null else [0]
 
 static func btn(dev: int, n: int) -> float:
 	if n == 6: return Input.get_joy_axis(dev, JOY_AXIS_TRIGGER_LEFT)
@@ -37,7 +38,9 @@ static func btn(dev: int, n: int) -> float:
 	if n < 0 or n >= WEB2JOY.size(): return 0.0
 	return 1.0 if Input.is_joy_button_pressed(dev, WEB2JOY[n]) else 0.0
 static func pressed(dev: int, n: int) -> bool: return btn(dev, n) > .12
-static func axis(dev: int, n: int) -> float: return Input.get_joy_axis(dev, n) if n < 4 else 0.0
+static func axis(dev: int, n: int) -> float:
+	if SIM != null: return SIM[n] if n < 4 else 0.0
+	return Input.get_joy_axis(dev, n) if n < 4 else 0.0
 
 static func bLabel(b: String) -> String:
 	if b == '': return '—'
@@ -65,6 +68,16 @@ static func padFor(pi: int) -> int:
 	if pc.pad >= 0: return pc.pad if all.has(int(pc.pad)) else -1
 	if G.race != null and G.race.humans == 1 and pi == 0: return all[0] if all.size() else -1
 	return all[pi] if pi < all.size() else -1
+
+## curva do analógico na direção: fina no centro, cheia na ponta (botões e direcional dão 1 e não mudam)
+static func expo(x: float) -> float: return x * (.6 + .4 * x * x)
+
+## vibração (21/12/2026): só se este jogador mexeu no joystick nos últimos 6 s; sem suporte, o Godot simplesmente ignora
+static var padT := [-1e9, -1e9]
+static func rumble(pi: int, weak: float, strong: float, dur: float) -> void:
+	if pi < 0 or pi > 1 or autopilot or SIM != null or G.NOW - padT[pi] > 6: return
+	var gp := padFor(pi)
+	if gp >= 0: Input.start_joy_vibration(gp, clampf(weak, 0, 1), clampf(strong, 0, 1), dur)
 
 static func K(c: String) -> bool: return KEYS.get(c, 0) == 1
 
@@ -114,9 +127,10 @@ static func inputFor(pi: int) -> Dictionary:
 		st += Touch.steer
 	var gp := padFor(pi); var pc: Dictionary = padCfg.p[pi]
 	if gp >= 0:
-		st += aVal(gp, 'right', pc) - aVal(gp, 'left', pc)
-		if aVal(gp, 'acc', pc) > .3: ac = 1
+		var sx := expo(aVal(gp, 'right', pc)) - expo(aVal(gp, 'left', pc)); st += sx
+		if aVal(gp, 'acc', pc) > .3: ac = 1; padT[pi] = G.NOW
 		if aVal(gp, 'brake', pc) > .3: br = 1
+		if absf(sx) > .1: padT[pi] = G.NOW
 		if aVal(gp, 'item', pc) > .5: fi = 1
 		ab += aVal(gp, 'abR', pc) - aVal(gp, 'abL', pc)
 		if aVal(gp, 'turbo', pc) > .5: tb = 1

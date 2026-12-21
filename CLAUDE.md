@@ -8,11 +8,12 @@ Leia também `tools/original_CLAUDE.md` (notas de design do original — é a es
 ## Regras do port (valem para todos os módulos)
 1. **Fidelidade primeiro.** Mesmo comportamento, mesmos números, mesmos nomes do JS (startRace, updRace, aiInput,
    shipBasis, drawWorld/buildStatic, obsState, fr, rawPath, buildTrack, hud, cockpit...). Parâmetros na mesma ordem.
-2. **Visual idêntico ao da web é prioridade máxima** (o Estevão rejeitou um port do Pixel Maze que mudou o visual).
-   Antes de mexer em qualquer coisa que apareça na tela, compare lado a lado com a web:
-   `python3 tools/web_shots.py /tmp/cmp` (Playwright + Chromium, tempo e Math.random fixos) e
-   `bash tools/godot_shots.sh /tmp/cmp` → `/tmp/cmp/lado_<cena>.png` (web à esquerda, Godot à direita).
-   Cenas: menu, largada, reta, loop, tubo, cockpit, espiral, select, help, ctl, builder, builder0, pause, results.
+2. **Visual próprio desde 21/12/2026** (pedido do Estevão: o mesmo aprimoramento gráfico do Patrulha Neon). A regra
+   antiga de "visual idêntico ao da web" vale só para regras, física, textos e telas; a corrida tem renderizador novo:
+   mundo 3D com profundidade, superfícies escuras e contornos em neon. Preferências dele a respeitar: naves vazadas/
+   contornadas em luz, tela sem excesso de elementos, modo leve colorido e com brilho, completo sem exagero de brilho.
+   Cores com significado (turbo amarelo, recarga verde, item verde-água, obstáculo vermelho) não mudam entre pistas.
+   Antes de publicar, capture: `bash tools/shot.sh CENA QUADROS saida.png [--q=0|1|2]` (cenas em `tools/tests.gd`).
 3. **Módulos** (`class_name`, só funções/variáveis `static`): ver tabela em `ARCHITECTURE.md`.
    Estado global com os nomes do original em `G` (autoload `core/g.gd`): race, mode, cfg, paused, champ, demoI,
    selIdx, saved, records, NOW, dt_, W, H, LEVE, ISTOUCH...
@@ -20,12 +21,10 @@ Leia também `tools/original_CLAUDE.md` (notas de design do original — é a es
    (no JS vários nasciam `undefined`; aqui começam em 0). Ler chave inexistente dá erro: crie o campo lá.
 5. **Vetores**: `[x,y,z]` do JS = `Vector3`; `vadd/vsub/vmul` = operadores; `vrot`, `vnorm`, `vlerp` estão em `Trk`.
    Os Float32Array da pista viram PackedVector3Array: `T.P[i*3]` do JS = `T.P[i]`.
-6. **Desenho 3D**: `wseg(c, p, q, key, bk)` recebe pontos NO MUNDO (no JS `seg` recebia pontos já na câmera);
-   a GPU projeta (`shaders/lines.gdshader`, mesma conta do `tc` + corte no plano próximo + faixas de distância +
-   brilho ×4 / alfa 0,16 + núcleo, composição aditiva). A parte fixa do mundo é montada UMA vez por pista em
-   `Rd.buildStatic` (o que no JS acontecia a cada quadro dentro de drawWorld); o que muda com o tempo (luzes que
-   piscam, pulso rosa nos trilhos, faróis das torres, recorte da grade) é feito no shader pelo campo "anim".
-   Naves: moldes prontos no espaço do modelo (`Rd._tmpl`) + base da nave por quadro (`Rd.SHIPS`, uniform `ships`).
+6. **Desenho 3D**: o que muda por quadro é escrito em buffers da vista: `Rd.wseg` (traço), `Rd.glow` (luz com corpo, em
+   metros), `Rd.panel` (película) e `Fx.part/add` (partícula, escrita uma vez só). O que é fixo na pista é malha
+   (`render/solid.gd`) ou traço fixo (`Rd.buildStatic`). Cor em sRGB direto: no gl_compatibility os shaders `unshaded`
+   não convertem gama — nunca aplicar `pow(2.2)`. Céu/estrelas/astro calculam o z do fundo pela PROJECTION_MATRIX.
 7. **Desenho 2D** (céu, HUD, cockpit, nomes, ícones): `Cv.*` imita o `ctx.*` do canvas (ver `core/cv.gd`).
    Coordenadas em px "CSS": `G.W × G.H` = tela física ÷ devicePixelRatio (no Android, densidade/160), como no navegador.
 8. **Som**: `S.nome(a,b)` → `Snd.sfx('nome', a, b)`; `S.boom(v,big)` → `Snd.boom(v, big)`; engineOn/Off/Upd iguais.
@@ -42,12 +41,14 @@ Leia também `tools/original_CLAUDE.md` (notas de design do original — é a es
   para outra coisa). Botão **Voltar do Android** = pausar na corrida; nos menus, volta uma tela.
 - Controles de toque (`ui/touch.gd`): os mesmos botões redondos do original (◀ ▶ 90◀ ▶90 FREIO ITEM TURBO ACEL),
   multitoque, e arrastar o dedo entre ◀ e ▶ dá inclinação proporcional (como um analógico).
-- Modo gráfico: Gráficos automático/completo/leve (menu e pausa; `cfg.perf`). Leve = sem faces translúcidas das
-  naves, brilho só na faixa de perto, metade das estrelas, halos 2D mais simples — continua colorido e brilhante.
+- Gráficos automático/completo/médio/leve (menu e pausa; `cfg.perf`, `core/quality.gd`). Muda o custo, não a cor: resolução
+  do 3D (640/1000/1440 linhas), alcance da vista, prédios extras, partículas, distorção e borrão do turbo. O automático
+  começa em médio no celular e desce sozinho se o quadro passar de 24 ms.
 - Renderizador **gl_compatibility** em tudo (Android sem Vulkan também roda; é o mesmo que os testes usam).
 
 ## Testes
-- Capturas: ver regra 2. Uma cena só: `bash tools/godot_shots.sh /tmp/cmp loop`.
+- Capturas: `tools/shot.sh` (só desenha os últimos quadros: rápido). Telas lado a lado com a web: `tools/godot_shots.sh`.
+- Vídeo: `godot --write-movie x.avi --fixed-fps 60 ... -- --test=clip0` (clip0 a clip4, um por pista).
 - Desempenho: `xvfb-run -a godot --rendering-method gl_compatibility --path . --resolution 1600x900 -- --test=reta --bench --shot=/tmp/x.png --frames=910`
 - Modos completos com piloto automático (a IA do original pilota o jogador):
   `godot --headless --path . -- --test=modo_race --shot=/tmp/x.png --frames=40000` (também modo_elim, modo_tt,

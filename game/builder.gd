@@ -183,7 +183,7 @@ static func drawBuilder() -> void:
 	var p: Vector3 = E.p + E.U * 2; var R := Trk.vnorm(E.F.cross(E.U)); var t := Time.get_ticks_msec() / 300.0; var o := sin(t) * 2
 	var tip: Vector3 = p + E.F * (10 + o)
 	Rd.wseg(c, p + E.F * o, tip, 'end', 0); Rd.wseg(c, tip, p + E.F * (5 + o) + R * -4, 'end', 0); Rd.wseg(c, tip, p + E.F * (5 + o) + R * 4, 'end', 0)
-	view.submit()
+	view.submit(); Scene.frame([c], c.far)
 
 static func _area_input(ev: InputEvent) -> void:
 	if ev is InputEventScreenTouch:

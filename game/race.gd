@@ -127,7 +127,7 @@ static func msg(r: Dictionary, t: String, d: float) -> void:
 	G.race.msgs[r.pi] = {t=t, d=d}
 
 static func boom(p: Vector3, col := 'spark', n := 18) -> void:
-	for i in n: G.race.fx.append({p=p, v=Vector3((randf() - .5) * 40, (randf() - .3) * 30, (randf() - .5) * 40), l=.6 + randf() * .5, c=col})
+	for i in n: Fx.add({p=p, v=Vector3((randf() - .5) * 40, (randf() - .3) * 30, (randf() - .5) * 40), l=.6 + randf() * .5, c=col})
 
 static func nearS(s: float) -> float:
 	var R = G.race
@@ -186,7 +186,7 @@ static func landHit(r: Dictionary, imp: float, fm: Trk.Fm) -> void:
 	G.race.lands.append({p=c0, F=fm.F, R=fm.R, t=0.0, col='field', k=.3 + k * .5})
 	for i in 8:
 		var a := randf() * PI * 2
-		G.race.fx.append({p=c0, v=fm.F * (cos(a) * 8 + r.v * .5) + fm.R * (sin(a) * 8) + fm.U * (1 + randf() * 3), l=.3, c='field'})
+		Fx.add({p=c0, v=fm.F * (cos(a) * 8 + r.v * .5) + fm.R * (sin(a) * 8) + fm.U * (1 + randf() * 3), l=.3, c='field'})
 	Snd.sfx('field', nearR(r) * (.4 + k * .6))
 
 static func crashObs(r: Dictionary, t: String) -> void:
@@ -459,14 +459,14 @@ static func updRace(dt: float) -> void:
 		else: r.bst = 0
 		if rough and not r.air:
 			r.v -= r.v * .5 * dt
-			if randf() < .3: R.fx.append({p=Rd.shipBasis(r, T).pos, v=Vector3((randf() - .5) * 10, randf() * 8, (randf() - .5) * 10), l=.25, c='warn'})
+			if randf() < .3: Fx.add({p=Rd.shipBasis(r, T).pos, v=Vector3((randf() - .5) * 10, randf() * 8, (randf() - .5) * 10), l=.25, c='warn'})
 		# recarga de energia
 		if (fm.fl & 16) and r.d > fm.w / 2 - 17 and not r.air:
 			if r.en < EMAX:
 				r.en = minf(EMAX, r.en + 90 * dt)
 				if r.en >= 45: r.lowW = 0
 				if r.human and randf() < .15: Snd.sfx('charge')
-				if randf() < .5: R.fx.append({p=Rd.shipBasis(r, T).pos, v=Vector3((randf() - .5) * 6, 6 + randf() * 8, (randf() - .5) * 6), l=.4, c='charge'})
+				if randf() < .5: Fx.add({p=Rd.shipBasis(r, T).pos, v=Vector3((randf() - .5) * 6, 6 + randf() * 8, (randf() - .5) * 6), l=.4, c='charge'})
 		# drift com turbo (jogadores): freio + curva
 		var canDrift: bool = r.human and not auto and inp.br and absf(inp.st) > .35 and r.v > 38 and not r.air and r.spin <= 0
 		if canDrift:
@@ -475,7 +475,7 @@ static func updRace(dt: float) -> void:
 			var lv := 3 if r.dc > 3.4 else (2 if r.dc > 2 else (1 if r.dc > .9 else 0))
 			if lv and randf() < .7:
 				var B := Rd.shipBasis(r, T)
-				R.fx.append({p=B.pos + B.F * -2, v=B.R * (-r.drift * (6 + randf() * 8)) + Vector3(0, 4 + randf() * 6, 0), l=.3, c=['spark', 'driftB', 'driftO', 'driftP'][lv]})
+				Fx.add({p=B.pos + B.F * -2, v=B.R * (-r.drift * (6 + randf() * 8)) + Vector3(0, 4 + randf() * 6, 0), l=.3, c=['spark', 'driftB', 'driftO', 'driftP'][lv]})
 		elif r.drift:
 			var lv := 3 if r.dc > 3.4 else (2 if r.dc > 2 else (1 if r.dc > .9 else 0))
 			if lv:
@@ -581,7 +581,7 @@ static func updRace(dt: float) -> void:
 					if r.human: Snd.boom(.22); r.shake = .15
 			r.v *= 1 - .5 * dt
 			if r.human and randf() < .12: Snd.sfx('scrape')
-			if randf() < .4: R.fx.append({p=Rd.shipBasis(r, T).pos, v=Vector3((randf() - .5) * 20, randf() * 15, (randf() - .5) * 20), l=.3, c='spark'})
+			if randf() < .4: Fx.add({p=Rd.shipBasis(r, T).pos, v=Vector3((randf() - .5) * 20, randf() * 15, (randf() - .5) * 20), l=.3, c='spark'})
 		elif absf(r.d) > fm.w / 2 + 1 and r.air: r.d = signf(r.d) * (fm.w / 2 + 1)
 		if r.fall > 0: continue
 		# obstáculos móveis
@@ -672,9 +672,7 @@ static func updRace(dt: float) -> void:
 	for b in R.boxes:
 		b.a += dt * 2
 		if b.t > 0: b.t -= dt
-	for f in R.fx:
-		f.l -= dt; f.v.y -= 30 * dt; f.p = f.p + f.v * dt
-	R.fx = R.fx.filter(func(f): return f.l > 0)
+	Fx.tick(dt)
 	for b in R.beams: b.t -= dt
 	R.beams = R.beams.filter(func(b): return b.t > 0)
 	for g in R.rings: g.t += dt
@@ -742,12 +740,15 @@ static func camFor(r: Dictionary, vx: float, vy: float, vw: float, vh: float, id
 		var p: Vector3 = B.pos + B.U * ((cz * .85 + .35) * sc) + B.F * (.6 * sc); var sh: float = r.shake * 1.2 + minf(.06, r.v / 2500)
 		if sh > 0: p = p + B.U * ((randf() - .5) * sh) + B.R * ((randf() - .5) * sh)
 		var cu := Trk.vrot(B.fm.U, B.F, r.bankA * .45 + r.knA); cam = {p=p, u=cu}; R.cams[idx] = cam
-		var c := Rd.mkCam(p, p + B.F * 40, cu, vx, vy, vw, vh, 1.18 + (.2 if r.boost > 0 else 0.0) + minf(.1, r.v / 1000)); c.far = 760; c.cock = 1; return c
+		var c := Rd.mkCam(p, p + B.F * 40, cu, vx, vy, vw, vh, 1.18 + (.2 if r.boost > 0 else 0.0) + minf(.1, r.v / 1000)); c.far = farOf(); c.cock = 1; return c
 	if cam == null:
 		cam = {p=tgtP, u=up}; R.cams[idx] = cam
 	var k := 1 - exp(-G.dt_ * 9); cam.p = cam.p.lerp(tgtP, k); cam.u = Trk.vnorm(cam.u.lerp(up, 1 - exp(-G.dt_ * 6)))
 	var fov: float = 1.05 + (.18 if r.boost > 0 else 0.0) + minf(.12, r.v / 900)
-	var c := Rd.mkCam(cam.p, look, cam.u, vx, vy, vw, vh, fov); c.far = 760; return c
+	var c := Rd.mkCam(cam.p, look, cam.u, vx, vy, vw, vh, fov); c.far = farOf(); return c
+
+## alcance da vista por nível de qualidade (era 760 fixo)
+static func farOf() -> float: return [720.0, 900.0, 1150.0][Q.level()]
 
 ## drawRace: monta as vistas e tudo o que é desenhado em 3D; a camada 2D de cima vai em drawOverlay
 static func drawRace() -> void:
@@ -766,33 +767,39 @@ static func drawRace() -> void:
 		for r in R.racers:
 			if r.human: views.append({r=r, x=0.0, y=0.0, w=W, h=H, i=0}); break
 	Scene.set_views(views.size())
+	# explosões novas: partículas e onda de choque (uma vez só)
+	for b in R.blasts:
+		if b.has("fx") or b.t < 0: continue
+		b.fx = 1; var big: bool = b.c == 'missile' or b.c == 'flame'
+		if b.c != 'boost': Fx.explosion(b.p, Rd.sty(b.c)[0], big)
+		Post.shock(b.p, .9 if big else .45)
+	for g in R.rings:
+		if not g.has("fx"): g.fx = 1; Post.shock(g.p, 1.1)
+	var cams := []
 	for v in views:
 		var view = Scene.views[v.i]
 		view.data = v; view.builder = false
 		view.set_rect(Rect2(v.x, v.y, v.w, v.h))
 		var c := camFor(v.r, v.x, v.y, v.w, v.h, v.i)
-		view.set_cam(c); view.begin()
+		view.set_cam(c); view.begin(); cams.append(c)
 		var _t0 := Time.get_ticks_usec()
+		var ci: Color = Rd.sty('item')[0]
 		for b in R.boxes:
 			if b.t > 0: continue
 			var f := Trk.fr(T, b.s); var bp = f.p + f.R * b.d + f.U * (3.6 + sin(b.a * 1.3) * .4)
-			Rd.drawOct(c, bp, f.F, f.U, f.R, b.a, 'item', 2.4); Rd.drawOct(c, bp, f.F, f.U, f.R, -b.a * 1.7, 'core', 1.05); var pr = null
-			for q in 17:
-				var a := q / 16.0 * PI * 2; var pt = f.p + f.R * b.d + f.F * (cos(a) * 3.4) + f.R * (sin(a) * 3.4) + f.U * .15
-				if pr != null: Rd.wseg(c, pr, pt, 'item', 2)
-				pr = pt
+			var dz: float = (bp - c.pos).length()
+			if dz > c.far * .8: continue
+			Rd.drawOct(c, bp, f.F, f.U, f.R, b.a, 'item', 2.2); Rd.glow(bp, bp, 4.6, 2, ci, .55, .25)
+			if dz < 260:
+				Rd.drawOct(c, bp, f.F, f.U, f.R, -b.a * 1.7, 'core', .95); Rd.ring(f.p + f.R * b.d + f.U * .2, f.F, f.R, 3.4, 20, 'item', 1)
 		for m in R.mines:
 			var f := Trk.fr(T, m.s); var p = f.p + f.R * m.d + f.U * .8; Rd.drawOct(c, p, f.F, f.U, f.R, m.a, 'mine', .8)
-			if m.arm <= 0 and sin(m.a * 4) > 0: Rd.wseg(c, p, p + f.U * 2, 'mine')
+			Rd.glow(p, p, 2.6 if m.arm > 0 or sin(m.a * 4) <= 0 else 4.2, 2, Rd.sty('mine')[0], .8, .5)
 		for m in R.missiles:
 			var f := Trk.fr(T, m.s); var p = f.p + f.R * m.d + f.U * 1.4
-			Rd.wseg(c, p - f.F * 1.8, p + f.F * 1.8, 'missile'); Rd.wseg(c, p - f.F * 1.8, p - f.F * (4 + randf() * 2), 'flame')
-		for l in R.lands:
-			var rr: float = 2 + l.t * (18 + l.k * 30); var pr = null
-			for q in 21:
-				var a := q / 20.0 * PI * 2; var pt: Vector3 = l.p + l.F * (cos(a) * rr * 1.3) + l.R * (sin(a) * rr)
-				if pr != null: Rd.wseg(c, pr, pt, l.col, 0 if l.t < .2 else (1 if l.t < .35 else 2))
-				pr = pt
+			Rd.wseg(c, p - f.F * 1.8, p + f.F * 1.8, 'missile'); Rd.glow(p - f.F * 1.6, p - f.F * 9, .9, 0, Rd.sty('flame')[0], 1.0, .9); Rd.glow(p, p, 3.2, 3, Rd.sty('missile')[0], .8, .7)
+			if randf() < .5: Fx.add({p=p - f.F * 2, v=Vector3((randf() - .5) * 6, randf() * 5, (randf() - .5) * 6), l=.4, c='flame'})
+		for l in R.lands: Rd.ring(l.p, l.F * 1.3, l.R, 2 + l.t * (18 + l.k * 30), 28, l.col, 0 if l.t < .2 else (1 if l.t < .35 else 2))
 		PROF.boxes += Time.get_ticks_usec() - _t0; _t0 = Time.get_ticks_usec()
 		Rd.drawObs(c, T, R.time)
 		PROF.obs += Time.get_ticks_usec() - _t0
@@ -818,38 +825,27 @@ static func drawRace() -> void:
 			Rd.drawTrail(c, r); Rd.drawShip(c, r, T)
 		PROF.ship += Time.get_ticks_usec() - _ts
 		for b in R.blasts:
-			var rr: float = 4 + b.t * 40
-			for AB in [[Vector3(1, 0, 0), Vector3(0, 0, 1)], [Vector3(1, 0, 0), Vector3(0, 1, 0)], [Vector3(0, 1, 0), Vector3(0, 0, 1)]]:
-				var pr = null
-				for q in 17:
-					var a := q / 16.0 * PI * 2; var pt: Vector3 = b.p + AB[0] * (cos(a) * rr) + AB[1] * (sin(a) * rr)
-					if pr != null: Rd.wseg(c, pr, pt, b.c, 0 if b.t < .25 else (1 if b.t < .5 else 2))
-					pr = pt
-		for f in R.fx: Rd.wseg(c, f.p, f.p - f.v * .04, f.c)
-		for b in R.beams: Rd.wseg(c, b.a, b.b, 'laser')
+			if b.t < 0: continue
+			var k: Color = Rd.sty(b.c)[0]; var u: float = b.t / .7
+			var bg := 1.0 if (b.c == 'missile' or b.c == 'flame') else .5
+			Rd.glow(b.p, b.p, (7 + 26 * u) * bg, 3 if u < .3 else 2, k, pow(1 - u, 2.0) * 1.1, .8 - u)
+			Rd.glow(b.p, b.p, (9 + 16 * u) * bg, 4, k.lerp(Color(1, .5, .2), .4), (1 - u) * .9, 0.0, 0.0, b.p.x)
+			Rd.ring(b.p, Vector3(1, 0, 0), Vector3(0, 0, 1), 4 + b.t * 60, 36, b.c, 0 if b.t < .25 else (1 if b.t < .5 else 2))
+		for b in R.beams:
+			Rd.wseg(c, b.a, b.b, 'laser', 0); Rd.glow(b.a, b.b, 1.5 * b.t / .25, 1, Rd.sty('laser')[0], 1.0, 1.0, 1.5 * b.t / .25); Rd.glow(b.b, b.b, 6, 3, Rd.sty('laser')[0], b.t * 4, 1)
 		for g in R.rings:
-			var rr: float = g.t * 110; var pr = null
-			for q in 25:
-				var a := q / 24.0 * PI * 2; var pt: Vector3 = g.p + g.F * (cos(a) * rr) + g.R * (sin(a) * rr)
-				if pr != null: Rd.wseg(c, pr, pt, 'emp')
-				pr = pt
+			Rd.ring(g.p, g.F, g.R, g.t * 110, 40, 'emp', 0 if g.t < .4 else 1); Rd.ring(g.p + Vector3(0, 1.5, 0), g.F, g.R, g.t * 98, 40, 'emp', 2)
 		var _t2 := Time.get_ticks_usec(); view.submit(); PROF.submit += Time.get_ticks_usec() - _t2
+	Scene.frame(cams, farOf())
 
 ## parte 2D de cada vista (depois do flush no original): nomes, linhas de velocidade, cockpit, flash e HUD
 static func drawOverlay(view) -> void:
 	var R: Dictionary = G.race; var v: Dictionary = view.data; var c: Rd.Cam = view.cam
 	if not R.demo: Rd.nameTags(c, v.r)
-	var rr: Dictionary = v.r; var sp: float = 0.0 if rr.fall > 0 else (1.0 if rr.boost > 0 else maxf(0, (rr.v - 75) / 45))
-	if sp > 0:
-		Cv.stroke_style = Color(235 / 255.0, 225 / 255.0, 1, .22 * sp); Cv.line_width = 1.2; Cv.begin_path()
-		var cx: float = v.x + v.w / 2; var cy: float = v.y + v.h * .46; var D := Vector2(v.w, v.h).length() / 2
-		for k in 26:
-			var a := randf() * 6.283; var r1 := D * (.42 + randf() * .35); var r2 := r1 + D * (.06 + .16 * sp)
-			Cv.move_to(cx + cos(a) * r1, cy + sin(a) * r1); Cv.line_to(cx + cos(a) * r2, cy + sin(a) * r2)
-		Cv.stroke()
+	var rr: Dictionary = v.r
 	if c.cock: Hud.cockpit(rr, v)
-	if rr.flash > 0:
-		Cv.fill_style = Color(1, 70 / 255.0, 110 / 255.0, rr.flash * .45); Cv.fill_rect(v.x, v.y, v.w, v.h)
+	if rr.flash > 0 and R.humans > 1:       # com uma vista só, o clarão é do Post
+		Cv.fill_style = Color(1, 70 / 255.0, 110 / 255.0, rr.flash * .22); Cv.fill_rect(v.x, v.y, v.w, v.h)
 	if not R.demo: Hud.hud(rr, v)
 
 static func startChamp() -> void:

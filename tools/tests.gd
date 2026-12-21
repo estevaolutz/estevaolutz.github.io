@@ -8,6 +8,7 @@ static var f := 0
 const SC := {
 	'modo_race': [0, 0], 'modo_elim': [1, 0], 'modo_tt': [3, 0], 'modo_battle': [2, 0], 'modo_champ': [0, 0], 'modo_2j': [4, 0],
 	'pause': [0, 200], 'results': [2, 10],
+	'fx': [2, 0], 'portoes': [0, 60], 'fendas': [4, 60], 'pendulos': [1, 60], 'pista0': [0, 0], 'pista1': [1, 0], 'pista2': [2, 0], 'pista3': [3, 0], 'pista4': [4, 0],
 	'largada': [0, 140], 'reta': [0, 600], 'loop': [1, 150], 'tubo': [2, 90], 'cockpit': [0, 400], 'espiral': [3, 120],
 }
 
@@ -15,13 +16,16 @@ static func start(n: String) -> void:
 	name = n; seed(12345); Save.no_disk = true
 	if n == 'menu': return
 	match n:
-		'select': G.mode = 'select'; Ui.renderSelect(); Ui.showScreen('select'); return
+		'select', 'select2':
+			if n == 'select2': G.cfg.players = 2; G.cfg.ship1 = 1; G.cfg.ship2 = 4
+			G.mode = 'select'; Ui.renderSelect(); Ui.showScreen('select'); return
 		'help': Ui.showScreen('help'); return
 		'ctl': Ui.openCtl('menu'); return
 		'builder': Bld.openBuilder({name='Cópia de Vale dos Loopings', pieces=Trk.PRESETS[1].pieces}); return
 		'builder0': Bld.openBuilder(); return
 	var sc: Array = SC.get(n, [0, 100]); var tr: int = sc[0]
 	G.cfg.players = 1; G.cfg.gm = 'race'; G.cfg.ai = 5; G.cfg.cock = [0, 0]; G.cfg.auto = 0
+	if n.begins_with('pista') or n == 'fx': Inp.autopilot = true        # lugar de cada pista, com o piloto automático
 	if n.begins_with('modo_'):
 		Inp.autopilot = true; G.cfg.laps = 1
 		var gm := n.substr(5)
@@ -34,18 +38,33 @@ static func start(n: String) -> void:
 	var h: Dictionary = {}
 	for r in R.racers:
 		if r.human: h = r
+	if n.begins_with('clip'):          # clipes para vídeo (--write-movie): todas as naves já em velocidade num trecho bonito
+		Inp.autopilot = true; tr = int(n.substr(4)); var T2: Dictionary = Trk.PRESETS[tr]
+		Race.startRace({name=T2.name, pieces=T2.pieces}, {from='select'}); R = G.race; R.time = 1.0
+		var s0: float = R.T.pieceS[T2.pieces.find(['serpentina', 'loopG', 'chicane', 'curvaLD', 'mergulho'][tr])] + [-120.0, -230.0, -120.0, -40.0, -60.0][tr]
+		for r in R.racers:
+			r.lap = 0; r.v = 88.0; r.s = s0 + (-16.0 if r.human else r.id * 9.0 - 8.0); r.d = 0.0 if r.human else [-19.0, 14.0, -10.0, 20.0, -4.0, 9.0][r.id % 6]
+		return
 	match n:
 		'reta': Inp.KEYS['KeyW'] = 1
 		'cockpit':
 			Inp.KEYS['KeyW'] = 1; G.cfg.cock = [1, 0]
-		'loop', 'tubo', 'espiral':
+		'loop', 'tubo', 'espiral', 'portoes', 'fendas', 'pendulos':
 			Inp.KEYS['KeyW'] = 1
-			var piece := {loop='loopG', tubo='tubo', espiral='espiralS'}[n] as String
-			var off := {loop=-60.0, tubo=-30.0, espiral=60.0}[n] as float
-			h.s = R.T.pieceS[Trk.PRESETS[tr].pieces.find(piece)] + off; h.lap = 0; h.v = {loop=90.0, tubo=80.0, espiral=80.0}[n]; R.time = 0.5
+			var piece := {loop='loopG', tubo='tubo', espiral='espiralS', portoes='portoes', fendas='fendas', pendulos='pendulos'}[n] as String
+			var off := {loop=-60.0, tubo=-30.0, espiral=60.0, portoes=-30.0, fendas=-60.0, pendulos=-30.0}[n] as float
+			h.s = R.T.pieceS[Trk.PRESETS[tr].pieces.find(piece)] + off; h.lap = 0; h.v = {loop=90.0, tubo=80.0, espiral=80.0, portoes=60.0, fendas=60.0, pendulos=60.0}[n]; R.time = 0.5
 
 static func tick() -> void:
 	f += 1
+	if name == 'fx' and f in [230, 234, 238]:       # explosão, pulso e pouso, todos à vista
+		var R: Dictionary = G.race; var h: Dictionary
+		for r in R.racers: if r.human: h = r
+		if f == 230:
+			var o: Dictionary = R.racers[0]; o.s = fmod(h.s + 55, R.T.L); o.d = -8.0; Race.explode(o); h.shield = 5.0; h.boost = 1.0
+		elif f == 234: h.item = 'pulso'; h.roll = 0.0; Race.useItem(h)
+		else:
+			var o: Dictionary = R.racers[1]; o.s = fmod(h.s + 40, R.T.L); o.d = 9.0; h.item = 'laser'; Race.useItem(h)
 	if name.begins_with('modo_') and f % 600 == 0:
 		var R = G.race
 		var hs := []

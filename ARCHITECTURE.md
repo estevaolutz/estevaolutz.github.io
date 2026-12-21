@@ -11,14 +11,20 @@ Aqui cada bloco do original virou um módulo com `class_name` e funções `stati
 | `G` (autoload) | `core/g.gd` | variáveis globais do script principal: `race`, `mode`, `cfg`, `paused`, `champ`, `demoI`, `selIdx`, `saved`, `records`, `NOW`, `dt_`, `W`, `H` + `LEVE`/`ISTOUCH` |
 | `Save` | `core/save.gd` | `store.get/set` (localStorage) com as MESMAS chaves (`cf_pistas`, `cf_cfg`, `cf_rec`, `cf_pad`, `cf_snd`, `cf_vm`, `cf_vf`, `cf_g_<hash>`), em `user://circuito.cfg` |
 | `Trk` | `core/track.gd` | `<script id="core">`: `vrot/vnorm/vlerp`, `PIECES`, `GS`, `YAWSMOOTH`, `rawPath`, `buildTrack`, `lastPieceRaw`, `PRESETS` + `trackDecor`, `fr`, `obsState`, `thash` |
-| `Rd` | `render/rd.gd` | "RENDERIZADOR WIREFRAME" e "NAVES E OBJETOS": `STY`, `ALPHA`, `mkCam`, `tc`, `dproj`, `wseg/seg`, `face`, `sky`, `drawWorld` (→ `buildStatic`), `drawObs`, `drawArchAt`, `drawOct`, `MODELS/mkModel` (`m_loft`, `m_poly`, `m_ring`, `m_line`), `HOVER`, `hoverOf`, `shipBasis`, `drawTrail`, `drawShip`, `nameTags` |
-| vista | `render/view.gd` | uma vista (tela toda ou metade no 2 jogadores): céu, faces, traços fixos/dinâmicos, camada 2D de cima |
-| shader | `shaders/lines.gdshader` | `tc` + `seg` (corte NR=0,4 e faixas de distância) + `flush` (brilho ×4 a 16% e núcleo, aditivo) |
+| `Rd` | `render/rd.gd` | estilos `STY`, câmera `mkCam`/`tc`, buffers por quadro (`wseg`, `glow`, `panel`), traços fixos (`buildStatic`), `drawObs`, `shipBasis`, `drawTrail`, `drawShip`, `nameTags` |
+| `Tema` | `render/tema.gd` | (novo) direção de arte: Metrópole, Cânion em Brasa, Selva de Aurora, Abismo, Tempestade — paleta, céu, astro, prédios, ar |
+| `Solid` | `render/solid.gd` | (novo) malhas do mundo: piso, muretas, túneis, prédios, cordilheira, chão, estrelas |
+| `Ships` | `render/ships.gd` | (novo) as 5 naves como malha sólida + linhas (`loft`, `plate`, `nozzle`) |
+| `Fx` | `render/fx.gd` | (novo) partículas na GPU (substitui `race.fx`) |
+| `Post` | `render/post.gd` | (novo) bloom, ondas de choque, separação de cores, borrão do turbo, vinheta, clarão |
+| `Q` | `core/quality.gd` | (novo) níveis de qualidade e modo automático |
+| vista | `render/view.gd` | uma vista = SubViewport 3D + camada 2D (HUD); no 2 jogadores são duas olhando o mesmo mundo |
+| shaders | `shaders/*.gdshader` | `lines3d` traços, `glow3d` chamas/luzes, `deck` piso com grade que se deforma, `wall`, `tube`, `ground`, `tower`, `mount`, `ship`, `hazard`, `sky_bake`+`sky`, `stars`, `astro`, `dust`, `parts3d`, `post_*` |
 | `Cv` | `core/cv.gd` | o `ctx` do canvas 2D (caminhos, traço, preenchimento, texto com Chakra Petch, sombra aproximada) |
 | `Race` | `game/race.gd` | "CORRIDA": `startRace`, `prog`, `advance`, `onLap`, `toggleCock`, `msg`, `boom`, `hit`, `damage`, `explode`, `knockOut`, `eliminate`, `landHit`, `crashObs`, `ahead`, `pickItem`, `useLapTurbo`, `useItem`, `startFall`, `respawn`, `aiInput`, `updRace`, `camFor`, `drawRace`, `startChamp`, `demoNext`, `nearS/nearR` + constantes (`AIN`, `AIC`, `HC`, `ITEMS`, `DIFF`, `BANKMAX`, `LAT`, `LDRAG`, `CENT`, `GRAV`, `EMAX`, `PTS`) |
 | `Hud` | `game/hud.gd` | `hud`, `cockpit`, `itemIcon`, `fmt` |
 | `Bld` | `game/builder.gd` | "CONSTRUTOR": `B`, `bRebuild`, `bPush`, `bAdd`, `renderSeq`, `iconFor`, paleta, `openBuilder`, `drawBuilder`, gestos, `bSave`, código `CF1:` (compatível com o da web) |
-| `Scene` | `game/scene.gd` | nós de desenho: as 2 vistas, a malha fixa da pista atual, a linha do 2 jogadores e o véu dos menus |
+| `Scene` | `game/scene.gd` | nós de desenho: as 2 vistas, o mundo da pista atual, a linha do 2 jogadores e o véu dos menus |
 | `Ui` | `ui/ui.gd` | "TELAS" (HTML/CSS do original refeito em Control): menu, select, help, pause, results (`showResults`), ctl (`renderCtl`, `startCap`, `capPoll`, `ctlLive`), codeM, toast, gpHint, `navMove/navOk/navBack`, `pause`, `goMenu`, `leaveRace`, `setTouch`, `toggleFs` |
 | skin | `ui/skin.gd` | o visual dos `button` do CSS (fundo, borda, degradê do `.main`, `.on`, `.gpf`...) |
 | título | `ui/title.gd` | o `h1` com contorno e brilho |
@@ -28,16 +34,15 @@ Aqui cada bloco do original virou um módulo com `class_name` e funções `stati
 | `Loja` | `core/loja.gd` | (novo) ponto previsto para o desbloqueio por compra única |
 | laço | `core/main.gd` | `loop`: lê controles, atualiza a corrida (2 passos se o quadro for longo; câmera lenta na foto-chegada) ou o construtor, desenha |
 
-## Desenho (por que fica igual à web)
-1. O original projeta cada traço na CPU (`tc`), agrupa por estilo (`LB`) e no `flush` faz duas passadas por grupo em
-   modo `lighter`: brilho (largura ×4, alfa ×0,16) e núcleo; a alfa depende da faixa de distância (1 · 0,55 · 0,25).
-2. Aqui cada traço é uma instância de MultiMesh (16 floats: A, B, largura, código, cor, anim, parâmetro, vaga de nave)
-   e o shader faz exatamente essa conta, com a câmera do `mkCam` em uniforms. As duas passadas são dois
-   MultiMeshInstance2D com o mesmo MultiMesh e materiais diferentes (`pass_glow`). Sem bloom extra, sem HDR:
-   a mistura aditiva acontece no mesmo espaço de cor do canvas do navegador.
-3. Malha fixa por pista (`Rd.buildStatic`, em pedaços de 256 amostras ligados pela distância da câmera);
-   buffer dinâmico por quadro (naves por moldes, obstáculos, caixas, faíscas, explosões, anéis).
-4. Céu (degradê, estrelas, nebulosa, planeta com anéis, lua), HUD e cockpit: CPU com `Cv`, iguais ao canvas.
+## Desenho (21/12/2026)
+1. `Scene` monta um mundo 3D (`Scene.world`) por pista; cada vista é uma SubViewport com a sua Camera3D. Ordem na tela:
+   vistas 3D → `Post` (camada 1) → HUD e cockpit (camada 2) → telas (camada 10).
+2. Traços e luzes são MultiMesh com 16 floats por instância (formato 2D: A.xyz, B.xyz, largura, código | cor | extras) e
+   viram faixas viradas para a câmera no vertex shader, com teste de profundidade contra as superfícies.
+3. O piso é opaco e desenha a grade por pixel; ela afunda sob as naves (`lp`) e ondula com explosões (`wv`). Quando a laje
+   fica entre a câmera e a nave (tubos), `Scene._hidden` abre uma janela em que só a grade aparece.
+4. O céu é pintado uma única vez numa textura panorâmica quando a pista carrega (`sky_bake`); o astro é um quad à parte.
+5. CPU de desenho por quadro: ~3,8 ms antes → 1,6 a 2,0 ms (medido com `--bench` no Linux).
 
 ## Áudio
 `tools/audio/render.py` copia o bloco de som do original e o roda num OfflineAudioContext (Chromium) gerando

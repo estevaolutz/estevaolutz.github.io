@@ -6,7 +6,7 @@ extends Control
 var kind := ""
 var sel := false
 var border_col = null    # borda especial (botões do toque: TURBO/ACEL/ITEM)
-var radius := 10.0
+var radius := 10.0       # 21/12/2026: botões comuns em pílula de vidro escuro (como no Patrulha Neon); brilho só no foco
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -29,15 +29,15 @@ func _draw() -> void:
 	var down := b != null and b.is_pressed() and b.action_mode == BaseButton.ACTION_MODE_BUTTON_RELEASE and kind == 'touch'
 	var r := Rect2(Vector2.ZERO, size)
 	var rad := radius
-	if kind == 'touch': rad = minf(size.x, size.y) / 2
+	if kind == 'touch' or ((kind == '' or kind == 'main' or kind == 'ghost' or kind == 'vb') and size.y <= 60): rad = minf(size.x, size.y) / 2
 	elif kind == 'chip' or kind == 'end' or kind == 'on' or kind == 'cap': rad = 8 if kind != 'on' else radius
 	var pink := Color.html('#ff3d7f')
 	var line := Color(138 / 255.0, 92 / 255.0, 1, .45)
-	var bg := Color(30 / 255.0, 14 / 255.0, 70 / 255.0, .8)
+	var bg := Color(.035, .025, .09, .66)
 	var bc := line
 	match kind:
 		'ghost': bg = Color(0, 0, 0, 0)
-		'tc': bg = Color(20 / 255.0, 10 / 255.0, 50 / 255.0, .7)
+		'tc': bg = Color(.035, .025, .09, .6)
 		'chip': bg = Color(40 / 255.0, 20 / 255.0, 90 / 255.0, .7)
 		'end': bg = Color(40 / 255.0, 20 / 255.0, 90 / 255.0, .7)
 		'touch': bg = Color(30 / 255.0, 14 / 255.0, 70 / 255.0, .45 if not down else .8)

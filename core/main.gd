@@ -5,15 +5,18 @@ var _shot := ""
 var _shot_frames := 120
 var _nf := 0
 var _test := ""
+var _fast := false
 var us_upd := 0
 var us_draw := 0
 var nb := 0
+var _fl0 := 0.0
 
 func _enter_tree() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shot="): _shot = a.substr(7)
 		elif a.begins_with("--frames="): _shot_frames = int(a.substr(9))
 		elif a.begins_with("--test="): _test = a.substr(7)
+		elif a == "--rapido": _fast = true
 
 func _ready() -> void:
 	G.main = self
@@ -66,10 +69,21 @@ func _process(delta: float) -> void:
 		if nb % 300 == 0 and OS.get_cmdline_user_args().has("--bench"):
 			print("bench: atualizar %.2f ms, desenhar %.2f ms, traços %d" % [us_upd / 300000.0, us_draw / 300000.0, Scene.views[0].buf.n]); us_upd = 0; us_draw = 0
 			print(Race.PROF); for k in Race.PROF: Race.PROF[k] = 0
+	Q.tick(delta)
+	var one = Scene.views[0].cam if (G.mode != 'builder' and not Scene.views[1].visible) else null
+	var bo := 0.0
+	if one != null and G.race != null and G.mode == 'race' and not G.paused:
+		var r: Dictionary = Scene.views[0].data.r
+		if r.boost > 0 and r.fall <= 0: bo = 1.0
+		if r.flash > _fl0 + .05: Post.aberr(1.1); Post.flash(Color(1, .28, .42), .16)
+		_fl0 = r.flash
+	Post.update(dt if not G.paused else 0.0, one, bo)
 	Scene.post.queue_redraw()
 	if _test != "": Tests.tick()
 	if _shot != "":
 		_nf += 1
+		if _fast:       # captura rápida: só desenha os últimos quadros
+			RenderingServer.render_loop_enabled = _nf >= _shot_frames - 3
 		if _nf == _shot_frames:
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(_shot)

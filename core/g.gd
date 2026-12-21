@@ -44,8 +44,4 @@ static func load_all() -> void:
 	demoI = randi() % 5
 	_apply_perf()
 
-static func _apply_perf() -> void:
-	var p: String = str(cfg.get("perf", "auto"))
-	if p == "leve": LEVE = true
-	elif p == "completo": LEVE = false
-	else: LEVE = OS.has_feature("mobile")
+static func _apply_perf() -> void: Q.apply()

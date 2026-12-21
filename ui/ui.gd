@@ -60,8 +60,8 @@ static func lbl(text: String, fs := 16, col := INK, w := 400, wrap := false) -> 
 
 static func panel_box(maxw: float, pad := 22.0) -> PanelContainer:
 	var p := PanelContainer.new()
-	var s := StyleBoxFlat.new(); s.bg_color = Color(12 / 255.0, 6 / 255.0, 32 / 255.0, .86); s.border_color = Color(138 / 255.0, 92 / 255.0, 1, .45)
-	s.set_border_width_all(1); s.set_corner_radius_all(16); s.shadow_color = Color(138 / 255.0, 92 / 255.0, 1, .25); s.shadow_size = 20; s.anti_aliasing = true
+	var s := StyleBoxFlat.new(); s.bg_color = Color(.028, .018, .075, .80); s.border_color = Color(.65, .55, 1, .28)
+	s.set_border_width_all(1); s.set_corner_radius_all(22); s.corner_detail = 12; s.shadow_color = Color(0, 0, 0, .5); s.shadow_size = 34; s.anti_aliasing = true
 	s.content_margin_left = pad; s.content_margin_right = pad; s.content_margin_top = pad; s.content_margin_bottom = pad
 	p.add_theme_stylebox_override("panel", s)
 	p.custom_minimum_size.x = 0; p.set_meta("maxw", maxw)
@@ -166,7 +166,7 @@ static func _menu() -> void:
 static func _labels() -> void:
 	W.sndBtn.text = 'Som: ' + ('ligado' if G.sound else 'desligado')
 	var p: String = str(G.cfg.get("perf", "auto"))
-	W.gfxBtn.text = 'Gráficos: ' + ({auto='automático', leve='leve', completo='completo'}.get(p, 'automático')) + (' (leve)' if p == 'auto' and G.LEVE else '')
+	W.gfxBtn.text = 'Gráficos: ' + ({auto='automático', leve='leve', medio='médio', completo='completo'}.get(p, 'automático')) + ((' (' + Q.nome() + ')') if p == 'auto' else '')
 	fsLabel()
 
 static func _toggle_snd() -> void:
@@ -175,8 +175,8 @@ static func _toggle_snd() -> void:
 	Snd.musicLevel()
 
 static func _toggle_gfx() -> void:
-	var order := ['auto', 'completo', 'leve']; var p: String = str(G.cfg.get("perf", "auto"))
-	G.cfg.perf = order[(order.find(p) + 1) % 3]; Save.set_v('cf_cfg', G.cfg); G._apply_perf(); _labels()
+	var order := ['auto', 'completo', 'medio', 'leve']; var p: String = str(G.cfg.get("perf", "auto"))
+	G.cfg.perf = order[(order.find(p) + 1) % 4]; Save.set_v('cf_cfg', G.cfg); G._apply_perf(); _labels()
 	if W.has("pGfx"): W.pGfx.text = W.gfxBtn.text
 
 ## .vol: "Música − ▮▮▮▮▮▮▮▯▯▯ +"
@@ -330,27 +330,40 @@ static func renderCfg() -> void:
 			var sk = skin(b); sk.radius = 8; sk.kind = ''; sk.sel = str(G.cfg.get(k)) == str(v)
 			s.add_child(b)
 
+## vitrine das naves: a própria malha da corrida girando num mundo 3D separado
+static var _pv := {}
 static func _drawShipPrev(cv: Control) -> void:
 	if cur != 'select': return
+	if _pv.is_empty():
+		var sv := SubViewport.new(); sv.own_world_3d = true; sv.transparent_bg = true; sv.msaa_3d = Viewport.MSAA_4X; cv.add_child(sv)
+		var c3 := Camera3D.new(); sv.add_child(c3); c3.fov = 30; c3.look_at_from_position(Vector3(0, 5.2, 15), Vector3(0, .1, 0)); c3.current = true
+		var sh := []
+		for p in 2:
+			var mi := MeshInstance3D.new(); mi.material_override = Solid._mat("ship"); sv.add_child(mi)
+			mi.material_override.set_shader_parameter("key_dir", Vector3(.4, .8, .6)); mi.material_override.set_shader_parameter("key_col", Color(1, .75, .85)); mi.material_override.set_shader_parameter("sky_col", Color.html('#4a1470'))
+			var lm := MeshInstance3D.new(); var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_color = Color.html(Race.HC[p]); lm.material_override = m; mi.add_child(lm); sh.append(mi)
+		_pv = {sv=sv, sh=sh}
+		var tr := TextureRect.new(); tr.texture = sv.get_texture(); tr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; tr.stretch_mode = TextureRect.STRETCH_SCALE; tr.mouse_filter = Control.MOUSE_FILTER_IGNORE; tr.show_behind_parent = true; cv.add_child(tr)
 	var w := cv.size.x; var h := cv.size.y; var n := int(G.cfg.players)
-	for p in n:
-		# o original desenha num canvas 520x150 esticado para o tamanho do elemento
-		var kx := w / 520.0; var ky := h / 150.0
-		var M: Dictionary = Rd.models()[int(G.cfg.get('ship' + str(p + 1), 0)) % 5]; var cx := 520.0 * ((.75 if p else .25) if n > 1 else .5); var cy := 150.0 * .5
-		var a := Time.get_ticks_msec() / 1500.0 + p * 1.3; var ca := cos(a); var sa := sin(a); var S := 22.0
-		var P := []
-		for v in M.V:
-			var rx: float = v.x * ca - v.z * sa; var rz: float = v.x * sa + v.z * ca
-			P.append(Vector2((cx + rz * S) * kx, (cy + (-v.y * .95 + rx * .38) * S) * ky))
-		var hc := Color.html(Race.HC[p])
-		for e in M.E:
-			var col := Color.html('#bff6ff') if e[2] == 2 else hc
-			col.a = .45 if e[2] == 1 else .95
-			cv.draw_line(P[e[0]], P[e[1]], Color(col.r, col.g, col.b, col.a * .2), 4.0, true)
-			cv.draw_line(P[e[0]], P[e[1]], col, 1.2, true)
-		var t = (('J' + str(p + 1) + ' · ') if n > 1 else '') + Rd.MNAMES[int(G.cfg.get('ship' + str(p + 1), 0)) % 5]
-		var f := font(600); var tw := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-		cv.draw_string(f, Vector2(cx * kx - tw * kx / 2, h - 6 * ky), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, hc)
+	var k := float(cv.get_window().size.y) / maxf(1, G.H); var sz := Vector2i(maxi(16, int(w * k)), maxi(16, int(h * k)))
+	if _pv.sv.size != sz: _pv.sv.size = sz
+	_pv.sv.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var half := tan(deg_to_rad(15)) * 15.9 * w / maxf(1, h)
+	for p in 2:
+		var mi: MeshInstance3D = _pv.sh[p]; mi.visible = p < n
+		if p >= n: continue
+		var idx := int(G.cfg.get('ship' + str(p + 1), 0)) % 5; var M: Dictionary = Rd.models()[idx]
+		if mi.mesh != M.mesh:
+			mi.mesh = M.mesh; var V := PackedVector3Array()
+			for l in M.L:
+				if l[2] != 1: V.append(l[0]); V.append(l[1])
+			var ar := []; ar.resize(Mesh.ARRAY_MAX); ar[Mesh.ARRAY_VERTEX] = V; var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_LINES, ar); (mi.get_child(0) as MeshInstance3D).mesh = am
+		mi.material_override.set_shader_parameter("col", Color.html(Race.HC[p]))
+		var x := 0.0 if n == 1 else (half * .5 if p else -half * .5); var s := minf(1.0, half / n / 5.4)
+		mi.transform = Transform3D(Basis(Vector3.UP, Time.get_ticks_msec() / 1700.0 + p * 1.3).scaled(Vector3.ONE * s), Vector3(x, .5, 0))
+		var t = (('J' + str(p + 1) + ' · ') if n > 1 else '') + Rd.MNAMES[idx]
+		var f := font(600); var tw := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x; var cx := w * (.5 if n == 1 else (.75 if p else .25))
+		cv.draw_string(f, Vector2(cx - tw / 2, h - 5), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.html(Race.HC[p]))
 
 static func _short() -> bool: return G.H <= 560
 static func _narrow() -> bool: return G.W <= 700

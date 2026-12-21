@@ -28,7 +28,8 @@ func _line(t: String, y: float, col: Color, glow: Color) -> void:
 			xx += f.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, s).x + sp
 	var xx := x
 	for ch in t:
-		draw_string_outline(f, Vector2(xx, base), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, s, 3, col)
+		draw_string_outline(f, Vector2(xx, base), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, s, 5, col)
+		draw_string(f, Vector2(xx, base), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, s, Color(.03, .015, .07).lerp(col, .10))
 		xx += f.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, s).x + sp
 
 func _draw() -> void:

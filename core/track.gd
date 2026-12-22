@@ -46,11 +46,11 @@ const PIECES := [
  {id='grampoD',n='Grampo dir.',g='Curvas',s=[{L=94,yaw=-180}]},
  {id='grampoLE',n='Grampo largo esq.',g='Curvas',s=[{L=188,yaw=180}]},
  {id='grampoLD',n='Grampo largo dir.',g='Curvas',s=[{L=188,yaw=-180}]},
- {id='serpentina',n='Serpentina',g='Curvas',s=[{L=40,yaw=40},{L=80,yaw=-80},{L=80,yaw=80},{L=40,yaw=-40}]},
- {id='curvaoE',n='Curvão inclinado esq.',g='Curvas',s=[{L=240,yaw=90,bk=2}]},
- {id='curvaoD',n='Curvão inclinado dir.',g='Curvas',s=[{L=240,yaw=-90,bk=2}]},
- {id='sE',n='S esquerda',g='Curvas',s=[{L=31.4,yaw=45},{L=31.4,yaw=-45}]},
- {id='sD',n='S direita',g='Curvas',s=[{L=31.4,yaw=-45},{L=31.4,yaw=45}]},
+ {id='serpentina',n='Serpentina',g='Curvas',s=[{L=40,yaw=30},{L=80,yaw=-60},{L=80,yaw=60},{L=40,yaw=-30}]},
+ {id='curvaoE',n='Curvão 60° esq.',g='Curvas',s=[{L=125,yaw=60,bk=2}]},
+ {id='curvaoD',n='Curvão 60° dir.',g='Curvas',s=[{L=125,yaw=-60,bk=2}]},
+ {id='sE',n='S esquerda',g='Curvas',s=[{L=31.4,yaw=42},{L=31.4,yaw=-42}]},
+ {id='sD',n='S direita',g='Curvas',s=[{L=31.4,yaw=-42},{L=31.4,yaw=42}]},
  {id='chicane',n='Chicane',g='Curvas',s=[{L=14,yaw=30},{L=28,yaw=-60},{L=28,yaw=60},{L=14,yaw=-30}]},
  {id='subida',n='Subida',g='Relevo',s=[{L=20,pitch=14},{L=30},{L=20,pitch=-14}]},
  {id='descida',n='Descida',g='Relevo',s=[{L=20,pitch=-14},{L=30},{L=20,pitch=14}]},
@@ -58,11 +58,14 @@ const PIECES := [
  {id='ponte',n='Ponte alta',g='Relevo',s=[{L=40,pitch=20},{L=60},{L=40,pitch=-20},{L=100},{L=40,pitch=-20},{L=60},{L=40,pitch=20}]},
  {id='mergulho',n='Mergulho',g='Relevo',s=[{L=30,pitch=-25},{L=40},{L=30,pitch=25}]},
  {id='cascata',n='Cascata',g='Relevo',s=[{L=22,pitch=-20},{L=16},{L=22,pitch=20},{L=26},{L=22,pitch=-20},{L=16},{L=22,pitch=20},{L=26},{L=22,pitch=-20},{L=16},{L=22,pitch=20}]},
- {id='espiralS',n='Espiral subindo',g='Relevo',s=[{L=240,yaw=360,rise=42,ez=.2}]},
- {id='espiralD',n='Espiral descendo',g='Relevo',s=[{L=240,yaw=-360,rise=-42,ez=.2}]},
+ {id='mare',n='Maré',g='Relevo',s=[{L=30,pitch=9,yaw=9},{L=60,pitch=-18,yaw=9},{L=60,pitch=18,yaw=-18},{L=60,pitch=-18,yaw=-18},{L=60,pitch=18,yaw=9},{L=30,pitch=-9,yaw=9}]},
+ {id='crista',n='Crista',g='Relevo',s=[{L=30,w=34,pitch=11},{L=36,w=32,yaw=26,pitch=-11},{L=72,w=32,yaw=-52,pitch=-9},{L=36,w=32,yaw=26,pitch=9},{L=30,w=34}]},
+ {id='espiralS',n='Espiral subindo',g='Relevo',s=[{L=205,yaw=360,rise=42,ez=.2}]},
+ {id='espiralD',n='Espiral descendo',g='Relevo',s=[{L=205,yaw=-360,rise=-42,ez=.2}]},
  {id='looping',n='Looping',g='Radicais',s=[{L=10,w=36},{L=185,pitch=360,shift=54,w=36,ez=.22},{L=10,w=36}]},
  {id='loopG',n='Looping gigante',g='Radicais',s=[{L=15,w=38},{L=290,pitch=360,shift=60,w=38,ez=.22},{L=15,w=38}]},
  {id='loop2',n='Looping duplo',g='Radicais',s=[{L=10,w=36},{L=345,pitch=720,shift=106,w=36,ez=.12},{L=10,w=36}]},
+ {id='oitava',n='Oitava no ar',g='Radicais',s=[{L=15,w=38},{L=245,pitch=215,shift=62,w=38,ez=.2},{L=130,roll=180,rise=10.6,w=38,ez=.2},{L=70,pitch=35,w=38,ez=.3},{L=15,w=44}]},
  {id='tubo',n='Tubo saca-rolha',g='Radicais',s=[{L=15,tunnel=1},{L=260,roll=360,tunnel=1,ez=.2},{L=15,tunnel=1}]},
  {id='parafuso',n='Saca-rolha',g='Radicais',s=[{L=10},{L=240,roll=360,ez=.2},{L=10}]},
  {id='parafusoC',n='Saca-rolha em curva',g='Radicais',s=[{L=260,roll=360,yaw=90,wy=1,ez=.2}]},
@@ -142,7 +145,7 @@ static func rawPath(ids: Array, noSmooth := false) -> Dictionary:
 		var dy: float = t.sdy if t.sdy != null else t.dy
 		var dp := pit[i]; var dr: float = float(g.get("roll", 0)) * D / n * ez
 		if dy:
-			if g.get("wy"):
+			if g.get("wy") or g.has("roll"):      # torcida, a pista vira em torno da vertical (senão a curva vizinha viraria subida)
 				F = vrot(F, Vector3(0, 1, 0), dy); R = vrot(R, Vector3(0, 1, 0), dy); U = vrot(U, Vector3(0, 1, 0), dy)
 			else:
 				F = vrot(F, U, dy); R = vrot(R, U, dy)
@@ -248,7 +251,11 @@ static func buildTrack(ids: Array) -> TrackT:
 			var t := float(i + 1) / (pts.size() + 1)
 			var Ui := vlerp(E.U, Vector3(0, 1, 0), t * t * (3 - 2 * t))
 			if Ui.length() < .1: Ui = Vector3(0, 1, 0)
-			raw.append({p=pts[i], U=vnorm(Ui), bank=0.0, w=65.0, gap=0, boost=0, tunnel=0, arch=0, fl=0, piece=-1})
+			# a ligação também se inclina nas curvas, como as peças
+			var a: Vector3 = pts[maxi(0, i - 5)]; var c: Vector3 = pts[mini(pts.size() - 1, i + 5)]; var m := pts[i]; var bk := 0.0
+			var v1 := Vector2(m.x - a.x, m.z - a.z); var v2 := Vector2(c.x - m.x, c.z - m.z); var vl := (v1.length() + v2.length()) / 2
+			if v1.length() > .5 and v2.length() > .5: bk = _autobank(-v1.angle_to(v2) / vl, 1.0)
+			raw.append({p=m, U=vnorm(Ui), bank=bk, w=65.0, gap=0, boost=0, tunnel=0, arch=0, fl=0, piece=-1})
 	raw.append({p=S, U=Vector3(0, 1, 0), bank=0.0, w=65.0, gap=0, boost=0, tunnel=0, arch=0, fl=0, piece=-1})
 	var cum := PackedFloat64Array(); cum.resize(raw.size()); cum[0] = 0.0
 	for i in range(1, raw.size()): cum[i] = cum[i - 1] + (raw[i].p - raw[i - 1].p).length()
@@ -330,12 +337,13 @@ static func lastPieceRaw(raw: Array, _n0 := 0) -> int:
 	return i
 
 ## Pistas prontas
+const WORLDS := ["Fronteira Neon", "Profundezas", "Coroa de Gelo", "Órbita"]
 const PRESETS := [
- {name="Anel de Partida",desc="Avenidas largas, curvões inclinados e um viaduto que cruza a própria pista. Boa para pegar o jeito.",pieces=["reta", "itens", "acel", "retaL", "arcos", "curvaLE", "curvaLE", "arcos", "bifurca", "reta", "arcos", "curvaLD", "itens", "reta", "curva45E", "ponte", "reta", "arcos", "recarga", "retaL", "curvaLE", "itens", "reta", "acel", "retaL", "serpentina", "curva45E", "retaL", "portoes", "itens", "curvaLE", "curvaLE", "tunel", "tunel", "tunel", "curvaLD", "retaL", "itens", "retaL", "fendaE", "reta", "arcos", "curvaLD", "recarga", "reta", "retaL", "pendulos", "itens", "curvaLE", "retaL"]},
- {name="Vale dos Loopings",desc="Três loopings, saltos sobre o vazio e uma ponte sem grade entre os paredões do cânion.",pieces=["reta", "itens", "acel", "retaL", "loopG", "retaL", "reta", "curva45E", "salto", "retaL", "reta", "itens", "curva45D", "lombadas", "arcos", "curvaD", "recarga", "arcos", "saltoD", "retaL", "itens", "curvaLE", "ponteSG", "retaL", "pendulos", "curvaLD", "subida", "itens", "reta", "acel", "retaL", "looping", "retaL", "curvaD", "bifurca", "retaL", "itens", "recarga", "retaXL", "curvaoD", "itens", "reta", "acel", "retaL", "saltoG", "retaXL", "curvaLE", "curvaLE", "retaL", "fendas", "itens", "curvaD", "recarga", "reta", "arcos", "itens", "acel", "retaL", "loopG", "retaL", "curvaLD", "subida", "subida", "retaL", "pistoes", "itens", "arcos", "curvaLD", "reta"]},
- {name="Serpente de Neon",desc="Serpentinas, chicanes, grampos, túneis e saca-rolhas no meio da mata: ganha quem acerta o traçado.",pieces=["reta", "itens", "acel", "retaL", "reta", "serpentina", "curva45D", "curvaE", "tunel", "tunel", "itens", "grampoLE", "chicane", "curvaLD", "descida", "acel", "retaL", "tubo", "curvaE", "recarga", "arcos", "itens", "reta", "grampoLE", "grampoLD", "retaL", "portoes", "reta", "curvaE", "reta", "itens", "arcos", "estreito", "serpentina", "sE", "retaL", "ponteSG", "reta", "curvaD", "recarga", "arcos", "itens", "bifurca", "retaL", "curvaD", "descida", "parafusoC", "curvaD", "itens", "retaL", "pendulos", "reta", "sD", "chicane", "retaL", "reta", "recarga", "curvaLD", "itens", "reta", "acel", "retaL", "arcos", "sD", "retaL", "fendas", "reta", "curva45D", "sE", "retaL"]},
- {name="Espiral do Abismo",desc="Sobe em espiral, gruda na parede, salta sobre o vazio e despenca em cascata.",pieces=["reta", "itens", "acel", "retaL", "reta", "espiralS", "espiralS", "curva45E", "pareda", "retaL", "itens", "curvaLD", "acel", "retaL", "saltoG", "retaXL", "reta", "curvaD", "recarga", "reta", "itens", "tubo", "retaL", "curvaD", "mergulho", "curvaLD", "itens", "reta", "espiralD", "curvaE", "ponte", "acel", "retaL", "parafuso", "itens", "curvaE", "recarga", "reta", "reta", "espiralS", "curvaLD", "cascata", "retaL", "pendulos", "itens", "reta", "curvaLD", "reta", "bifurca", "retaL", "fendas", "arcos", "curvaD", "recarga", "itens", "acel", "retaL", "salto", "retaL", "curva45E", "espiralD", "curvaD", "retaL"]},
- {name="Caos Total",desc="Quase 11 km com tudo: looping duplo, curva na parede, saltos, saca-rolha e todos os obstáculos.",pieces=["reta", "itens", "acel", "retaL", "loop2", "retaL", "curvaLE", "serpentina", "itens", "arcos", "curvaD", "espiralS", "curvaLD", "acel", "retaL", "saltoG", "retaL", "itens", "reta", "grampoLD", "recarga", "reta", "arcos", "curvaE", "retaL", "pistoes", "retaL", "itens", "reta", "curvaD", "pareda", "arcos", "itens", "mergulho", "curvaE", "retaL", "acel", "tubo", "curva45D", "descida", "chicane", "reta", "curvaE", "recarga", "itens", "retaL", "pendulos", "reta", "curvaE", "mergulho", "acel", "retaL", "loopG", "retaL", "curva45D", "itens", "ponteSG", "recarga", "curvaE", "itens", "arcos", "lombadas", "saltoD", "retaL", "itens", "reta", "grampoLE", "bifurca", "retaL", "fendas", "reta", "arcos", "curvaD", "mergulho", "itens", "reta", "recarga", "retaL", "portoes", "retaL", "curvaD", "itens", "acel", "arcos", "curvaLD", "retaL"]}
+ {name="Anel de Partida",world=0,desc="Avenidas largas, curvas inclinadas e um viaduto que cruza a própria pista. Para pegar o jeito.",pieces=["reta", "itens", "acel", "retaL", "curvaLD", "arcos", "bifurca", "curvaLD", "recarga", "reta", "itens", "retaL", "reta", "curvaoD", "ponte", "itens", "reta", "curvaoE", "recarga", "reta", "retaL", "portoes", "itens", "reta", "curvaLE", "tunel", "tunel", "reta", "itens", "curvaLE", "retaL", "serpentina", "retaL", "fendaE", "itens", "curvaLE", "acel", "retaL", "curvaLD", "retaL"]},
+ {name="Vale dos Loopings",world=0,desc="Dois loopings gigantes, salto sobre o vazio e uma ponte sem grade entre os paredões do cânion.",pieces=["reta", "itens", "acel", "retaL", "loopG", "retaL", "itens", "reta", "curva45D", "salto", "retaL", "curva45E", "recarga", "itens", "retaL", "reta", "curva45E", "ponteSG", "reta", "curvaLE", "subida", "retaL", "pendulos", "reta", "curva45E", "itens", "reta", "acel", "retaL", "saltoG", "retaL", "reta", "curvaoD", "lombadas", "itens", "curvaoE", "retaL", "fendas", "recarga", "curvaLE", "itens", "acel", "retaL", "loopG", "retaL", "curvaLE", "retaL"]},
+ {name="Serpente de Neon",world=0,desc="Serpentinas, chicanes, dois grampos e um saca-rolha em curva: ganha quem acerta o traçado.",pieces=["reta", "itens", "acel", "retaL", "reta", "serpentina", "curva45E", "retaL", "reta", "grampoE", "retaL", "reta", "grampoD", "arcos", "itens", "curvaoE", "chicane", "curvaoD", "recarga", "subida", "subida", "tubo", "curvaE", "retaL", "pendulos", "itens", "curva45E", "reta", "parafusoC", "curvaoD", "descida", "itens", "estreito", "serpentina", "reta", "sD", "reta", "descida", "recarga", "retaL", "fendas", "curvaoE", "chicane", "itens", "curva45E", "acel", "retaL", "arcos", "curva45E", "retaL"]},
+ {name="Espiral do Abismo",world=0,desc="Sobe em espiral, gruda na parede, salta sobre o vazio e despenca em cascata.",pieces=["reta", "itens", "acel", "retaL", "curvaLD", "retaL", "reta", "espiralS", "curvaoD", "pareda", "itens", "curva45E", "acel", "retaL", "saltoG", "retaL", "curvaoD", "recarga", "itens", "cascata", "curvaoD", "retaL", "pendulos", "reta", "curvaLD", "itens", "reta", "acel", "retaL", "parafuso", "curva45D", "descida", "bifurca", "curvaLE", "mergulho", "curvaoD", "itens", "recarga", "retaL", "fendas", "curvaoD", "subida", "subida", "itens", "curvaoD", "retaL"]},
+ {name="Caos Total",world=0,desc="Looping duplo logo de cara, parede, saltos e todos os obstáculos numa pista que se cruza.",pieces=["reta", "itens", "acel", "retaL", "loop2", "retaL", "curvaE", "reta", "acel", "retaL", "saltoG", "retaL", "itens", "curva45E", "recarga", "reta", "retaL", "pistoes", "reta", "curvaLE", "pareda", "reta", "curva45E", "itens", "reta", "mergulho", "reta", "arcos", "curvaE", "arcos", "chicane", "itens", "curva45E", "subida", "subida", "retaL", "pendulos", "retaL", "reta", "curva45E", "serpentina", "itens", "recarga", "curva45E", "ponteSG", "curvaE", "saltoD", "retaL", "curvaoD", "retaL", "fendas", "itens", "curvaoE", "subida", "subida", "curva45E", "retaL"]}
 ]
 
 # ---------- cenário (trackDecor), quadro da pista (fr), obstáculos (obsState), hash ----------

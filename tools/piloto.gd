@@ -283,7 +283,7 @@ func unid() -> void:
 		print(caso, ": ", l)
 	for br in [0, 1]:
 		var r := setup(1, 0, 1, 1, 1); var R: Dictionary = G.race; var T: Trk.TrackT = R.T; R.time = 1.0; r.lap = 0; r.v = 90.0
-		r.s = T.pieceS[Trk.PRESETS[1].pieces.find('saltoD')] - 30.0; var s0 := 0.0; var hm := 0.0; var n := 0; var v0 := 0.0
+		r.s = T.pieceS[Trk.PRESETS[1].pieces.find('salto')] - 30.0; var s0 := 0.0; var hm := 0.0; var n := 0; var v0 := 0.0
 		while n < 400:
 			n += 1; Inp.KEYS['KeyW'] = 1 if not (br and r.air) else 0; Inp.KEYS['KeyS'] = 1 if (br and r.air) else 0; Race.updRace(DT); hm = maxf(hm, r.h)
 			if r.air and s0 == 0.0: s0 = r.s; v0 = r.v

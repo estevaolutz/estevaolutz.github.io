@@ -19,7 +19,10 @@ function save(){ if(G&&G.phase!=="end"||G&&G.kind==="net") { G.at=Date.now(); st
 
 /* ---------- telas ---------- */
 let SCREEN="s-home";
-function show(id){ SCREEN=id; document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on",s.id===id)); layout(); }
+function music(){ // a trilha acompanha a tela e o rumo da partida
+  if(SCREEN==="s-home"||SCREEN==="s-lobby"){ MUS.cut(); MUS.scene("menu"); return; } if(!G) return; if(SCREEN==="s-place"){ MUS.cut(); MUS.get&&MUS.scene("posicionar"); return; }
+  if(G.phase!=="battle") return; const n=G.me.ships.length, lost=mine.snap?mine.snap.ships.filter(s=>s.hits>=TYPES[s.t].s).length:0, sunk=sea.snap?sea.snap.found.length:0, m=Math.max(lost,sunk); MUS.scene("batalha",n-m<=2||m/n>=.6?2:G.rounds>=3||m>0?1:0); }
+function show(id){ SCREEN=id; music(); document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on",s.id===id)); layout(); }
 function layout(){
   const W=innerWidth,H=innerHeight; document.body.classList.toggle("wide",W/H>1.12&&W>=560); document.body.classList.toggle("short",H<470); const wide=document.body.classList.contains("wide");
   if(!G) return; const m=M(), B=$("s-battle");
@@ -37,7 +40,10 @@ if(window.ResizeObserver){ const ro=new ResizeObserver(es=>{ if(es.some(e=>{ con
 const ICON={};
 function shipIcon(t,u){ const id=t+u; if(ICON[id]) return ICON[id]; if(!IMG[t+"0"]) return ""; const [h,w]=box(t,0), c=document.createElement("canvas"); c.width=(w*u+4)*2; c.height=(h*u+2)*2; const g=c.getContext("2d"); g.scale(2,2); drawShip(g,t,0,2,1,u,false); return ICON[id]=`<img src="${c.toDataURL()}" width="${w*u+4}" height="${h*u+2}" alt="${TYPES[t].n}">`; }
 const IC_ON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12"/></svg>', IC_OFF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="m17 9 5 6m0-6-5 6"/></svg>';
-function muteUI(){ document.querySelectorAll(".snd,#h-snd").forEach(b=>{ b.innerHTML=SOM.mute?IC_OFF:IC_ON; b.setAttribute("aria-label",SOM.mute?"Ligar o som":"Desligar o som"); }); }
+function soundSheet(){ SOM.wake(); const row=(k,t)=>`<label class="vol"><span>${t}</span><input type="range" min="0" max="100" step="5" value="${Math.round(SOM.vol[k]*100)}" data-k="${k}"><output>${Math.round(SOM.vol[k]*100)}</output></label>`;
+  sheet_(`<h2>Som</h2>${row("m","Música")}${row("e","Efeitos")}`,[["Fechar","red"]]); $("sheet-in").querySelectorAll("input").forEach(i=>{ i.oninput=()=>{ SOM.setVol(i.dataset.k,i.value/100); i.nextElementSibling.textContent=i.value; muteUI(); }; i.onchange=()=>{ if(i.dataset.k==="e") SOM.water(0); }; }); }
+let volOld=null; function muteAll(){ SOM.wake(); if(!SOM.mute){ volOld={...SOM.vol}; SOM.setVol("m",0); SOM.setVol("e",0); } else { const v=volOld||{m:.7,e:1}; SOM.setVol("m",v.m); SOM.setVol("e",v.e); } muteUI(); }
+function muteUI(){ document.querySelectorAll(".snd,#h-snd").forEach(b=>{ b.innerHTML=SOM.mute?IC_OFF:IC_ON; b.setAttribute("aria-label","Volume da música e dos efeitos"); }); }
 function sheet_(html,btns){ const s=$("sheet-in"); s.innerHTML=html; btns.forEach(([t,cls,f])=>{ const b=document.createElement("button"); b.className="btn wide "+cls; b.textContent=t; b.onclick=()=>{ if(f&&f(b)===false) return; $("sheet").hidden=true; }; s.append(b); }); $("sheet").hidden=false; const b=s.querySelector(".btn"); b&&b.focus({preventScroll:true}); $("sheet").scrollTop=0; }
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const cleanName=(s,d)=>(String(s||"").trim()||d).slice(0,12);
@@ -156,7 +162,7 @@ function text(x,far){ const n=h=>TYPES[h.ship.t].n, bot=G.kind==="solo"?BOTS[G.l
   return h.ship?`Você afundou o ${n(h)}!`+(bot?` “${pick(bot.lost)}”`:""):h.res==="hit"?`Acertou em ${at}!`+q(bot?bot.hurt:[]):`Água em ${at}.`; }
 function log(x,name){ if(G.kind!=="local") return; if(!G.log||G.log.by!==name||G.log.n>=3) G.log={by:name,n:0,t:[]}; G.log.n++; const h=x.a==="torp"?x.hit:x; G.log.t.push(x.a==="sonar"||x.a==="plane"?POWERS[x.a].n:!h?"torpedo na água":coord(h.r,h.c)+": "+(h.ship?"afundou "+TYPES[h.ship.t].n:h.res==="hit"?"acertou":"água")); }
 function idle(){
-  if(!G||SCREEN!=="s-battle") return; if(G.phase==="end"){ if(!G.done) finish(); return; } if(G.phase!=="battle") return;
+  if(!G||SCREEN!=="s-battle") return; music(); if(G.phase==="end"){ if(!G.done) finish(); return; } if(G.phase!=="battle") return;
   const me=G.turn==="me"; $("turn").className="msg"+(me?" me":""); shells(G.left); fireUI(); fleetUI(); powersUI();
   $("t-title").textContent=me?(G.kind==="local"?`Sua vez, ${G.me.name}`:"Sua vez"):`Vez ${G.kind==="solo"?"do":"de"} ${foe()}`;
   if(lastTurn!==G.turn){ const f=lastTurn===null; lastTurn=G.turn; if(me){ if(f) sub(G.kind==="solo"||G.kind==="net"?"Toque no mar para mirar e depois em Fogo.":G.log&&G.log.by!==G.me.name?"Toque no mar para mirar.":"Toque no mar para mirar e depois em Fogo."); if(!f||G.kind==="local") SOM.play("sonar",{gain:.35}); } else if(f) sub("Espere os tiros dele."); }
@@ -188,7 +194,7 @@ function drawLoupe(){ const e=loupe.e; if(!e||!AIM) return; const L=$("loupe"), 
   let y=e.y-S-46; const x=Math.max(4,Math.min(innerWidth-S-10,e.x-S/2)); if(y<2) y=e.y+40; L.style.left=x+"px"; L.style.top=y+"px"; const cx=(sea.pad+(AIM.c+.5)*sea.u)*sea.d, cy=(sea.pad+(AIM.r+.5)*sea.u)*sea.d, w=Math.min(S*2,3.6*sea.u*sea.d); g.fillStyle="#fbf5e4"; g.fillRect(0,0,S*2,S*2); g.drawImage(sea.cv,cx-w/2,cy-w/2,w,w,0,0,S*2,S*2);
   g.fillStyle="#14324a"; g.fillRect(0,S*2-56,S*2,56); g.fillStyle="#fff"; g.font="700 38px Barlow, sans-serif"; g.textAlign="center"; g.textBaseline="middle"; g.fillText($("aim-t").textContent,S,S*2-32); }
 $("w-mine").onclick=()=>{ if(document.body.classList.contains("wide")||SCREEN!=="s-battle") return; swapped=!swapped; layout(); };
-addEventListener("keydown",e=>{ if(!G||e.ctrlKey||e.metaKey||e.altKey||/INPUT/.test(e.target.tagName)||!$("sheet").hidden||!$("curtain").hidden) return; const K=e.key;
+addEventListener("keydown",e=>{ if(!G||e.ctrlKey||e.metaKey||e.altKey||/INPUT/.test(e.target.tagName)||!$("sheet").hidden||!$("curtain").hidden) return; const K=e.key; if(K==="m"||K==="M"){ muteAll(); return; }
   if(SCREEN==="s-place"){ if(K==="r"||K==="R") rotate(); return; } if(SCREEN!=="s-battle"||!canAim()) return; const m=M(), v={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[K];
   if(v){ e.preventDefault(); const a=AIM||{r:m.rows>>1,c:m.cols>>1}; setAim(AIM?{r:(a.r+v[0]+m.rows)%m.rows,c:(a.c+v[1]+m.cols)%m.cols}:a,true); }
   else if((K==="Enter"||K===" ")&&e.target.tagName!=="BUTTON"){ e.preventDefault(); fire(); } else if(G.pw&&"123".includes(K)) setTool(Object.keys(POWERS)[K-1]); });
@@ -214,7 +220,7 @@ function finish(){
   G.done=true; const won=G.winner==="me", R=recs(), got=[]; let rec=""; R.games++; if(won||G.kind==="local") R.wins+=won?1:0;
   if(G.kind==="solo"){ R.run=won?R.run+1:0; if(won){ const k=[G.mode,G.pw?"p":"",G.lvl].join("|"), b=R.best[k]; if(!b||G.me.st.shots<b){ R.best[k]=G.me.st.shots; rec=b?`Novo recorde: ${G.me.st.shots} tiros (era ${b}).`:`Seu primeiro recorde aqui: ${G.me.st.shots} tiros.`; } else rec=`Seu recorde é de ${b} tiros.`; } }
   MEDALS.forEach(m=>{ if(G.kind==="local"&&m[0]!=="amigos") return; if(!R.medals.includes(m[0])&&m[4](G,won,R)){ R.medals.push(m[0]); got.push(m); } }); store.set("bn2-recordes",R); save();
-  $("turn").className="msg"; $("t-title").textContent="Fim da batalha"; sub(won?"A frota inimiga está no fundo.":"Os navios em amarelo sobraram."); shells(0); fireUI(); powersUI(); revealShips(); sea.last=mine.last=null; SOM.end(won||G.kind==="local"); G.fim={rec,got:got.map(m=>m[0])}; wait(result,won?900:2600); $("b-result").onclick=result;
+  $("turn").className="msg"; $("t-title").textContent="Fim da batalha"; sub(won?"A frota inimiga está no fundo.":"Os navios em amarelo sobraram."); shells(0); fireUI(); powersUI(); revealShips(); sea.last=mine.last=null; MUS.end(won||G.kind==="local"); G.fim={rec,got:got.map(m=>m[0])}; wait(result,won?900:2600); $("b-result").onclick=result;
 }
 function result(){
   if(!G||G.phase!=="end") return; const won=G.winner==="me", a=sideStats(G.me.st), b=G.kind==="net"&&!G.op.st.shots?null:sideStats(G.op.st), bot=G.kind==="solo"?BOTS[G.lvl]:null, sec=Math.max(1,Math.round((G.t1-G.t0)/1000));
@@ -234,7 +240,7 @@ function help(){ sheet_(`<h2>Como jogar</h2><p>Esconda sua frota e afunde a do o
   <h3>Mirar</h3><p>Toque no mar ou arraste o dedo para mirar com a lupa. Aperte <b>Fogo!</b> ou toque de novo na mira para atirar.</p>
   <h3>Navios</h3><p>Nenhum navio encosta em outro, nem na diagonal. Por isso, quando um afunda, a água em volta dele aparece marcada.</p>
   <h3>Poderes</h3><p>Um de cada por partida, e cada uso vale um tiro.<br><b>Sonar:</b> ${POWERS.sonar.d}<br><b>Torpedo:</b> ${POWERS.torp.d}<br><b>Avião:</b> ${POWERS.plane.d}</p>
-  <h3>Teclado</h3><p>Setas movem a mira, Enter atira, 1 a 3 escolhem o poder, R gira o navio e F abre a tela cheia.</p>`,[["Entendi","red"]]); }
+  <h3>Teclado</h3><p>Setas movem a mira, Enter atira, 1 a 3 escolhem o poder, R gira o navio, M corta o som e F abre a tela cheia.</p>`,[["Entendi","red"]]); }
 
 /* ---------- sair e voltar ---------- */
 function leave(){ if(G&&G.kind==="net"||NET.room){ raw({t:"bye"}); } wipe(); NET.close(); G=null; store.del(SAVE); $("curtain").hidden=$("recon").hidden=$("b-result").hidden=$("sheet").hidden=true; try{ history.replaceState(null,"",location.pathname); }catch(e){} show("s-home"); home(); }
@@ -283,7 +289,7 @@ const NET={ peer:null, conn:null, room:null, up:false, seen:0, trying:0, timer:0
     if(!R.old&&!R.host){ if(Date.now()-this.born>20000) fail("Sala não encontrada","O outro aparelho não respondeu. Confira o código e a internet dos dois."); else if(this.trying===0) this.dial(); return; }
     if(!this.peer||this.peer.destroyed) this.mk(); else if(this.peer.disconnected){ try{ this.peer.reconnect(); }catch(e){} } else if(!R.host) this.dial(); },
 };
-document.addEventListener("visibilitychange",()=>{ if(!document.hidden){ if(NET.room) NET.beat(); if(SOM.ac&&!SOM.mute) SOM.ac.resume(); } else if(SOM.ac) SOM.ac.suspend(); });
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden){ if(NET.room) NET.beat(); if(SOM.ac) SOM.ac.resume(); } else if(SOM.ac) SOM.ac.suspend(); });
 const netUp=()=>!G||G.kind!=="net"||NET.up;
 function raw(m){ const c=NET.conn; if(c&&c.open) try{ c.send({...m,k:G&&G.net?G.net.got:0}); }catch(e){} }
 function send(m){ m.n=++G.net.n; G.net.out.push(m); save(); raw(m); }
@@ -299,7 +305,7 @@ const newCode=()=>Array.from({length:4},()=>"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[M
 const gid=()=>Math.random().toString(36).slice(2,12);
 
 /* ---------- botões ---------- */
-document.querySelectorAll("[data-quit]").forEach(b=>b.onclick=quit); document.querySelectorAll(".snd,#h-snd").forEach(b=>b.onclick=()=>{ SOM.wake(); SOM.setMute(!SOM.mute); muteUI(); if(!SOM.mute) SOM.play("sonar",{gain:.5}); });
+document.querySelectorAll("[data-quit]").forEach(b=>b.onclick=quit); document.querySelectorAll(".snd,#h-snd").forEach(b=>b.onclick=soundSheet);
 $("name").value=store.get("bn2-nome","")||(()=>{ try{ return localStorage.getItem("bn-name")||""; }catch(e){ return ""; } })(); $("name2").value=store.get("bn2-nome2","");
 $("seg-mode").onclick=e=>{ const b=e.target.closest("button"); if(b){ CFG.mode=b.dataset.m; cfgUI(); } }; $("pw").onclick=()=>{ CFG.pw=!CFG.pw; cfgUI(); };
 $("bots").innerHTML=Object.entries(BOTS).map(([k,b])=>`<button class="bot" data-l="${k}"><em>${b.f}</em><b>${b.n} <span>${b.tag}</span></b><p>${b.d}</p></button>`).join("");
@@ -320,9 +326,10 @@ const hero=$("hero"), HERO=[["pa",0,.10,.30,1.9],["de",0,-.35,.62,2.6],["en",0,-
 const hb=new Board(document.createElement("canvas"),"fleet"); let hNext=1500;
 function drawHero(t,dt){ const w=hero.clientWidth,h=hero.clientHeight,d=Math.min(2,devicePixelRatio||1); if(!w) return; if(hero.width!==Math.round(w*d)||hero.height!==Math.round(h*d)){ hero.width=Math.round(w*d); hero.height=Math.round(h*d); } const g=hero.getContext("2d"), u=Math.max(46,Math.min(92,w/11)); g.setTransform(d,0,0,d,0,0); drawSea(g,0,0,w,h,u*4.2,t);
   const L=w+u*7; HERO.forEach(([ty,r,x,y,v],i)=>{ const X=((x*w+(CALM?0:t/1000*v*u*.05)+u*6)%L+L)%L-u*6, Y=y*h, n=TYPES[ty].s; for(let k=0;k<7;k++){ g.globalAlpha=.30*(1-k/7); const s=u*(.5+k*.12); g.drawImage(SPR.foam,X-k*u*.34-s*.4,Y+u*.5-s/2+Math.sin(t/500+k)*2,s,s); } g.globalAlpha=1; drawShip(g,ty,0,X,Y+hb.bob(i,t,u),u,false); });
-  if(!CALM&&t>hNext&&IMG_READY){ hNext=t+2600+Math.random()*2500; hb.splash(Math.random()*h/u*.8,Math.random()*w/u); } hb.drawFx(g,u,t,dt,false);
+  if(!CALM&&t>hNext&&IMG_READY){ hNext=t+2600+Math.random()*2500; hb.splash(Math.random()*h/u*.8,Math.random()*w/u,false); } hb.drawFx(g,u,t,dt,false);
   const q=g.createLinearGradient(0,h*.35,0,h); q.addColorStop(0,"rgba(6,34,50,0)"); q.addColorStop(1,"rgba(6,34,50,.62)"); g.fillStyle=q; g.fillRect(0,0,w,h); }
 let T0=0;
 function frame(t){ requestAnimationFrame(frame); if(t-T0<22) return; const dt=Math.min(60,t-T0); T0=t; if(SCREEN==="s-home") drawHero(t,dt); else if(SCREEN==="s-place") plc.draw(t,dt); else if(SCREEN==="s-battle"&&$("curtain").hidden){ sea.draw(t,dt); mine.draw(t,dt); if(loupe.e) drawLoupe(); } }
-muteUI(); home(); loadArt().then(()=>{ if(G){ $("foe")._h=$("own")._h=null; SCREEN==="s-place"?placeUI():SCREEN==="s-battle"&&fleetUI(); } }); requestAnimationFrame(frame);
+["pointerdown","keydown"].forEach(k=>addEventListener(k,()=>SOM.wake(),{once:true,capture:true}));  // o navegador só libera som depois do primeiro toque
+music(); muteUI(); home(); loadArt().then(()=>{ if(G){ $("foe")._h=$("own")._h=null; SCREEN==="s-place"?placeUI():SCREEN==="s-battle"&&fleetUI(); } }); requestAnimationFrame(frame);
 const sala=new URLSearchParams(location.search).get("sala"); if(sala&&/^[A-Za-z0-9]{4}$/.test(sala)){ $("code").value=sala.toUpperCase(); $("resume").insertAdjacentHTML("beforebegin",'<button class="card resume" id="invite"><b>Entrar na sala '+sala.toUpperCase()+'</b><span>Você foi convidado para uma batalha</span></button>'); $("invite").onclick=()=>{ $("invite").remove(); $("b-join").click(); }; }

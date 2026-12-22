@@ -47,7 +47,7 @@ class Board{
   shell(r,c,dur){ const up=this.kind==="sea"; this.add("shell",dur,{r:r+.5,c:c+.5,r0:up?this.M.rows+.6:-.6,c0:c+.5+(this.M.cols/2-c)*.55}); }
   boom(r,c,big){ this.add("boom",big?1900:1500,{r:r+.5,c:c+.5,s:big?4.6:3.3,a:Math.floor(hash(r,c)*4)}); this.shake(big?12:7);
     if(!CALM) for(let i=0;i<(big?26:14);i++){ const a=Math.random()*6.28,v=1.5+Math.random()*5; this.parts.push({x:c+.5,y:r+.5,vx:Math.cos(a)*v,vy:Math.sin(a)*v,z:0,vz:2+Math.random()*4,t:0,life:.5+Math.random()*.7,k:Math.random()<.6?"spark":"scrap"}); } }
-  splash(r,c){ this.add("splash",1500,{r:r+.5,c:c+.5}); if(!CALM) for(let i=0;i<10;i++){ const a=Math.random()*6.28,v=.6+Math.random()*1.7; this.parts.push({x:c+.5,y:r+.5,vx:Math.cos(a)*v,vy:Math.sin(a)*v,z:0,vz:2+Math.random()*3,t:0,life:.5+Math.random()*.5,k:"drop"}); } }
+  splash(r,c,hit=true){ this.add("splash",1700,{r:r+.5,c:c+.5}); if(hit) this.shake(5); if(!CALM) for(let i=0;i<10;i++){ const a=Math.random()*6.28,v=.6+Math.random()*1.7; this.parts.push({x:c+.5,y:r+.5,vx:Math.cos(a)*v,vy:Math.sin(a)*v,z:0,vz:2+Math.random()*3,t:0,life:.5+Math.random()*.5,k:"drop"}); } }
   sink(s){ this.add("sink",2600,{s}); cellsOf(s).forEach(([r,c],i)=>setTimeout(()=>this.boom(r,c,i===0),i*170)); }
   draw(t,dt){
     if(!this.active) return; const {g,u,M,pad,d}=this, w=M.cols*u, h=M.rows*u, mini=u<13; g.setTransform(d,0,0,d,0,0); g.clearRect(0,0,this.W,this.H);
@@ -103,7 +103,7 @@ class Board{
       else if(f.type==="boom"){ const s=f.s*u; if(p<.16){ g.globalCompositeOperation="lighter"; g.globalAlpha=1-p/.16; const q=s*(1+p*3); g.drawImage(SPR.flash,x-q/2,y-q/2,q,q); g.globalAlpha=1; g.globalCompositeOperation="source-over"; }
         if(p<.35){ g.strokeStyle=`rgba(255,255,255,${.5*(1-p/.35)})`; g.lineWidth=u*.07; g.beginPath(); g.arc(x,y,s*.75*Math.sqrt(p/.35),0,7); g.stroke(); }
         g.save(); g.translate(x+p*p*u*.5,y-p*p*u*.5); g.rotate(f.a*Math.PI/2*0); if(f.a%2) g.scale(-1,1); sheet(g,"explosao",Math.min(39,Math.floor(p*40)),-s/2,-s/2,s); g.restore(); }
-      else if(f.type==="splash"){ const s=2.7*u; g.strokeStyle=`rgba(255,255,255,${.45*(1-p)})`; g.lineWidth=u*.05; for(const k of[0,.18]) if(p>k){ g.beginPath(); g.arc(x,y,u*1.25*Math.sqrt(p-k),0,7); g.stroke(); } sheet(g,"jorro",Math.min(29,Math.floor(p*30)),x-s/2,y-s/2,s); }
+      else if(f.type==="splash"){ const s=3.2*u; g.strokeStyle=`rgba(255,255,255,${.45*(1-p)})`; g.lineWidth=u*.05; for(const k of[0,.18]) if(p>k){ g.beginPath(); g.arc(x,y,u*1.25*Math.sqrt(p-k),0,7); g.stroke(); } sheet(g,"jorro",Math.min(29,Math.floor(p*30)),x-s/2,y-s/2,s); }
       else if(f.type==="sonar"){ for(let i=0;i<3;i++){ const q=p*1.6-i*.22; if(q>0&&q<1){ g.strokeStyle=`rgba(140,255,200,${1-q})`; g.lineWidth=u*.09; g.beginPath(); g.arc(x,y,q*u*2.1,0,7); g.stroke(); } } }
       else if(f.type==="torp"){ const up=this.kind==="sea", R=this.M.rows, yy=(R+(f.r1+.5-R)*p)*u; 
         for(let i=0;i<16;i++){ const q=yy+i*u*.34; if(q>R*u) break; g.globalAlpha=.55*(1-i/16); const s=u*(.35+i*.035); g.drawImage(SPR.foam,x-s/2+Math.sin(i*2+t/90)*u*.05,q-s/2,s,s); } g.globalAlpha=1;

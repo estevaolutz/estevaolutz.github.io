@@ -80,12 +80,18 @@ D=2.4; x=blast(.009,14,.012,.4); y=nz(cut(conv(x,ir(1.5,.25,D,echo=((.16,.4),(.3
 D=2.6; x=lp(blast(.016,20,.05,.6),420); y=nz(cut(conv(x,ir(2.4,.3,D,direct=.5)),D)); y=lp(y,700); add(y,nz(rumble(D,80,.05,.5)),0,.5); save('canhao_longe',y,.6,drive=1.4,kb=96)
 # projétil passando
 D=.8; t=T(D); e=(t/D)**2.2*np.minimum(1,(D-t)/.02); w=np.stack([wn(D),wn(D)]); y=sum(bp(w,f,f*1.35)*np.interp(t,[0,D],[g0,g1]) for f,g0,g1 in((2600,1,.2),(1700,.6,1),(1000,.1,1.1)))*e*(1+.35*np.sin(2*np.pi*31*t)); save('projetil',y,.5,kb=96,fade=.02)
-# tiro na água
+# bomba na água: baque, detonação submersa, coluna que sobe e massa de água que desaba
 for i in(1,2):
-    rng=np.random.default_rng(40+i); D=2.7; t=T(D); y=np.zeros((2,n(D)))
-    th=lp(blast(.013,10,.02,.4),380); add(y,nz(cut(conv(th,ir(.7,.2,D,echo=())),D)),0,.8)
-    col=np.stack([wn(D),wn(D)]); up=(1-np.exp(-t/.05))*np.exp(-t/.34); y+=nz(bp(col,350,2600)*up)*.75; y+=nz(hp(col,2600)*(1-np.exp(-t/.12))*np.exp(-t/.42))*.32
-    fall=np.exp(-((t-.95)/.33)**2); y+=nz(bp(np.stack([wn(D),wn(D)]),500,5200)*fall)*.34; y+=nz(drops(D,2600,.45,.75))*.34; y+=nz(bubbles(D,70,.15,1.3,250,1500))*.13; save(f'agua{i}',y,.85,drive=1.5)
+    rng=np.random.default_rng(60+i); D=3.6; t=T(D); y=np.zeros((2,n(D))); st=lambda:np.stack([wn(D),wn(D)])
+    slap=np.stack([bp(blast(.0035,16,.008,.2),160,2600)]*2); add(y,nz(slap),0,.55)
+    f=34+88*np.exp(-t/.075); sub=np.sin(2*np.pi*np.cumsum(f)/SR)*(1-np.exp(-t/.004))*np.exp(-t/.42); y+=np.tanh(sub*3.2)*.42           # saturado: aparece até em alto-falante pequeno
+    x=lp(blast(.021,30,.05,.7),950); add(y,nz(cut(conv(x,ir(1.7,.3,D,echo=((.17,.25),(.42,.18)))),D)),.045,1.)
+    y+=nz(rumble(D,210,.05,.75))*.5
+    y+=nz(bp(st(),110,1100)*(1-np.exp(-t/.07))*np.exp(-t/.46))*1.0                 # coluna subindo
+    y+=nz(bp(st(),700,3600)*(1-np.exp(-t/.09))*np.exp(-t/.38))*.24
+    fall=np.exp(-((t-1.12)/.30)**2)+.55*np.exp(-((t-1.62)/.34)**2); y+=nz(bp(st(),130,900)*fall*(1+.5*np.stack([lp(wn(D),14)*20]*2)))*.85   # a massa desaba
+    y+=nz(bp(st(),900,4200)*fall)*.17; y+=nz(bubbles(D,220,.25,2.6,70,520))*.26; y+=nz(drops(D,900,1.1,1.0,700,3800))*.09
+    save(f'agua{i}',y,.95,drive=2.3)
 # navio afundando
 rng=np.random.default_rng(77); D=6.4; y=np.zeros((2,n(D))); e=explosion(31,1.5); add(y,nz(e),0,1.); add(y,nz(explosion(32,1.1)),.62,.5)
 t=T(D); g=np.zeros(n(D)); ph=0; tt=1.1

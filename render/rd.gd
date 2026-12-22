@@ -229,11 +229,11 @@ static func buildStatic(T: Trk.TrackT, o := {}, ridge := PackedVector3Array(), t
 			if i % 24 == 0 and Ui.y > .6 and p.y - gy > 4:
 				var hw4 := T.W[i] * .42
 				for sd in [-1, 1]:
-					var tp3 := p + Ri * (hw4 * sd); var free := true
+					var tp3: Vector3 = p + Ri * (hw4 * sd); var free := true
 					for k in range(0, N, 8):       # pilar não atravessa a pista que passa embaixo
-						var dy := tp3.y - P[k].y
+						var dy: float = tp3.y - P[k].y
 						if dy < 5: continue
-						var dx := P[k].x - tp3.x; var dz := P[k].z - tp3.z; var lim := T.W[k] / 2 + 7
+						var dx: float = P[k].x - tp3.x; var dz: float = P[k].z - tp3.z; var lim := T.W[k] / 2 + 7
 						if dx * dx + dz * dz < lim * lim: free = false; break
 					if free: b.add(tp3, Vector3(tp3.x, gy, tp3.z), sty('pylon'), C)
 			if builder: continue

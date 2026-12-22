@@ -9,8 +9,8 @@ const AIC := ['#ff8a3d', '#ff4d4d', '#c86bff', '#f2f2f2', '#ffd23d', '#59ffb4', 
 const HC := ['#9dff3b', '#3de0ff']
 const ITEMS := {missil=['Míssil', '#ff4d6d'], mina=['Mina', '#ff9a2e'], escudo=['Escudo', '#7df9ff'], turbo=['Turbo', '#ffe14d'], pulso=['Pulso', '#7da8ff'], laser=['Laser', '#ff6bff']}
 const ITEMK := ['missil', 'mina', 'escudo', 'turbo', 'pulso', 'laser']
-const DIFF := [.9, .975, 1.04]
-const AICURVE := [.78, .86, .95]     # quanto da aderência a IA usa nas curvas
+const DIFF := [0.9, 0.975, 1.011]
+const AICURVE := [0.78, 0.86, 0.909]     # quanto da aderência a IA usa nas curvas
 static var TURN := 2.6
 static var ASSIST := .55
 static var BANKMAX := .8

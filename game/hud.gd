@@ -164,7 +164,7 @@ static func _intro(R: Dictionary, v: Dictionary, sc: float) -> void:
 	Cv.font(700, round(40 * sc)); Cv.fill_style = '#ffffff'; Cv.fill_text(str(R.def.name).to_upper(), cx, y)
 	var w := minf(v.w * .34, 330 * sc) * k; Cv.stroke_style = col; Cv.line_width = 2.5; Cv.begin_path(); Cv.move_to(cx - w, y + 52 * sc); Cv.line_to(cx + w, y + 52 * sc); Cv.stroke()
 	Cv.font(600, round(18 * sc)); Cv.fill_style = col; Cv.shadow_blur = 6; Cv.shadow_color = 'rgba(0,0,0,.8)'
-	Cv.fill_text(Tema.t.nome + '  ·  ' + ("%.1f" % (R.T.L / 1000.0)).replace('.', ',') + ' km', cx, y + 62 * sc); Cv.alpha = 1
+	Cv.fill_text((Tema.MUNDOS[Tema.cur / 5] if Tema.cur >= 5 else Tema.t.nome) + '  ·  ' + ("%.1f" % (R.T.L / 1000.0)).replace('.', ',') + ' km', cx, y + 62 * sc); Cv.alpha = 1
 
 static func itemIcon(k: String, x: float, y: float, s: float, c: String) -> void:
 	Cv.save(); Cv.stroke_style = c; Cv.fill_style = c; Cv.line_width = 2.5; Cv.shadow_color = c; Cv.shadow_blur = 10; Cv.begin_path()

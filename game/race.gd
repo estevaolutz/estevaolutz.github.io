@@ -972,8 +972,12 @@ static func drawOverlay(view) -> void:
 		Cv.fill_style = Color(1, 70 / 255.0, 110 / 255.0, rr.flash * .22); Cv.fill_rect(v.x, v.y, v.w, v.h)
 	if not R.demo: Hud.hud(rr, v)
 
-static func startChamp() -> void:
-	G.champ = {i=0, pts={}, done=0}; G.raceDef = Trk.PRESETS[0]; startRace(G.raceDef, {from='champ'})
+static func champTracks(w := -1) -> Array:
+	if w < 0: w = int(G.champ.w)
+	return Trk.PRESETS.filter(func(p): return Tema.mundo(p) == w)
+
+static func startChamp(w := 0) -> void:
+	G.champ = {w=w, i=0, pts={}, done=0}; G.raceDef = champTracks(w)[0]; startRace(G.raceDef, {from='champ'})
 
 static func demoNext() -> void:
 	G.demoI = (G.demoI + 1) % Trk.PRESETS.size(); startRace(Trk.PRESETS[G.demoI], {demo=1})

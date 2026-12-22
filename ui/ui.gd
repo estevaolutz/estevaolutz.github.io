@@ -100,7 +100,7 @@ static func setup(parent: Node) -> void:
 	layer.add_child(root)
 	touch = (load("res://ui/touch.gd") as GDScript).new(); root.add_child(touch)
 	Bld.build_ui(root)
-	_menu(); _select(); _help(); _pause(); _results(); _ctl(); _code()
+	_menu(); _champ(); _select(); _help(); _pause(); _results(); _ctl(); _code()
 	# botões de pausa e câmera (#pauseBtn, #camBtn)
 	pauseBtn = btn('II', '', 15, 36, func(): pause(not G.paused)); pad_btn(pauseBtn, 14, 4); root.add_child(pauseBtn); pauseBtn.visible = false
 	skin(pauseBtn).modulate.a = .62
@@ -149,7 +149,7 @@ static func _menu() -> void:
 	var pc := CenterContainer.new(); pc.add_child(pm); box.add_child(pc)
 	var col := vbox(12); col.custom_minimum_size.x = 320; W.menuCol = col
 	var bs := [btn('Correr', 'main', 18, 52, func(): G.mode = 'select'; renderSelect(); showScreen('select')),
-		btn('Campeonato (5 pistas)', '', 18, 52, func(): Race.startChamp()),
+		btn('Campeonato', '', 18, 52, func(): showScreen('champ')),
 		btn('Construir pista', '', 18, 52, func(): Bld.openBuilder()),
 		btn('Como jogar', '', 18, 52, func(): showScreen('help')),
 		btn('Controles', '', 18, 52, func(): openCtl('menu'))]
@@ -233,12 +233,24 @@ static func _cfg_row(text: String, k: String, full: bool) -> Control:
 	s.size_flags_horizontal = Control.SIZE_SHRINK_END
 	return h
 
+## campeonato: um cartão por mundo
+static func _champ() -> void:
+	var p := panel_box(560); var v := vbox(12); p.add_child(v)
+	v.add_child(lbl('Campeonato', 26, INK, 700)); v.add_child(lbl('Escolha o mundo: as 5 pistas dele em sequência, com pontos.', 15, MUTED, 400, true))
+	for w in Tema.MUNDOS.size():
+		var ts := Race.champTracks(w)
+		if ts.is_empty(): continue
+		var b := btn(Tema.MUNDOS[w], '', 18, 50, func(): Race.startChamp(w)); b.add_theme_color_override("font_color", Color.html(Tema.MUNDO_COR[w])); v.add_child(b)
+	v.add_child(btn('Voltar', 'ghost', 15, 42, func(): goMenu()))
+	screen('champ', p)
+
 static func _select() -> void:
 	var p := panel_box(1280, 14); W.selPanel = p
 	var grid := GridContainer.new(); grid.columns = 3; grid.add_theme_constant_override("h_separation", 18); grid.add_theme_constant_override("v_separation", 10); p.add_child(grid); W.selGrid = grid
 	# pistas
 	var tr := vbox(8); W.selTr = tr
 	W.h2tr = lbl('Escolha a pista', 20, INK, 700); tr.add_child(W.h2tr)
+	W.worlds = HFlowContainer.new(); W.worlds.add_theme_constant_override("h_separation", 6); W.worlds.add_theme_constant_override("v_separation", 6); tr.add_child(W.worlds)
 	var sc := ScrollContainer.new(); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO; sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO; W.tlScroll = sc
 	var tl := GridContainer.new(); tl.add_theme_constant_override("h_separation", 8); tl.add_theme_constant_override("v_separation", 8); tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.add_child(tl); tr.add_child(sc); W.tl = tl
@@ -277,18 +289,51 @@ static func _del_sel() -> void:
 	G.saved.remove_at(t.saved); Save.set_v('cf_pistas', G.saved); G.selIdx = 0; renderSelect(); toast('Pista apagada')
 
 static var _minis := {}
+## mundo da pista escolhida (as do jogador ficam na aba "Minhas", a última)
+static func world_of(t: Dictionary) -> int: return Tema.mundo(t) if t.has("preset") else Tema.MUNDOS.size()
+
+static func _render_worlds(all: Array, cw: int) -> void:
+	var fo := root.get_viewport().gui_get_focus_owner(); var had: bool = fo != null and W.worlds.is_ancestor_of(fo)
+	for c in W.worlds.get_children(): W.worlds.remove_child(c); c.queue_free()
+	var names: Array = Tema.MUNDOS.duplicate(); var cnt := []; cnt.resize(names.size() + 1); cnt.fill(0)
+	for t in all: cnt[world_of(t)] += 1
+	names.append('Minhas')
+	for k in names.size():
+		if cnt[k] == 0: continue
+		var b := btn(names[k], '', 13 if not _short() else 12, 34 if not _short() else 28, func():
+			for i in all.size():
+				if world_of(all[i]) == k: G.selIdx = i; break
+			renderSelect(); _show_behind())
+		pad_btn(b, 13 if not _short() else 9, 4); set_sel(b, k == cw)
+		if k < Tema.MUNDO_COR.size(): b.add_theme_color_override("font_color", Color.html(Tema.MUNDO_COR[k]))
+		W.worlds.add_child(b)
+		if had and k == cw: focusEl(b, gpf)
+
+## o lugar da pista escolhida aparece correndo atrás do painel (com um respiro, para não travar enquanto se navega)
+static var _sb_n := 0
+static func _show_behind() -> void:
+	_sb_n += 1; var n := _sb_n
+	await root.get_tree().create_timer(.45).timeout
+	if n != _sb_n or cur != 'select': return
+	var t: Dictionary = G.allTracks()[G.selIdx]
+	if G.race != null and G.race.demo and G.race.def.name == t.name: return
+	Race.startRace({name=t.name, pieces=t.pieces}, {demo=1}); G.mode = 'select'
+
 static func renderSelect() -> void:
 	var all := G.allTracks()
 	if G.selIdx >= all.size(): G.selIdx = 0
-	var tl: GridContainer = W.tl
-	for c in tl.get_children(): c.queue_free()
+	var tl: GridContainer = W.tl; var cw := world_of(all[G.selIdx])
+	var fo := root.get_viewport().gui_get_focus_owner(); var had: bool = fo != null and tl.is_ancestor_of(fo)
+	_render_worlds(all, cw)
+	for c in tl.get_children(): tl.remove_child(c); c.queue_free()
 	for i in all.size():
 		var t: Dictionary = all[i]
+		if world_of(t) != cw: continue
 		var key: String = t.name + '|' + ",".join(t.pieces)
 		if not _minis.has(key):
 			var T := Trk.trackDecor(Trk.buildTrack(t.pieces)); _minis[key] = [T.mini, T.L]
 		var mini: PackedVector2Array = _minis[key][0]; var L: float = _minis[key][1]
-		var b := btn('', 'tc', 14, 0, func(): G.selIdx = i; renderSelect())
+		var b := btn('', 'tc', 14, 0, func(): G.selIdx = i; renderSelect(); _show_behind())
 		pad_btn(b, 6, 6)
 		var v := vbox(2); v.mouse_filter = Control.MOUSE_FILTER_IGNORE; v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); v.offset_left = 6; v.offset_top = 6; v.offset_right = -6; v.offset_bottom = -6
 		var cn := Control.new(); cn.custom_minimum_size.y = _card_h(); cn.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -298,8 +343,8 @@ static func renderSelect() -> void:
 			var pts := PackedVector2Array()
 			for p in mini: pts.append(c0 + p * ms)
 			if pts.size(): pts.append(pts[0])
-			var col := PINK if seli else Color.html('#b04a8a')
-			cn.draw_polyline(pts, Color(1, .24, .5, .25), 5, true); cn.draw_polyline(pts, col, 1.6, true)
+			var wc: Color = Color.html(Tema.MUNDO_COR[cw]) if cw < Tema.MUNDO_COR.size() else PINK; var col := wc if seli else wc.darkened(.38)
+			cn.draw_polyline(pts, Color(wc, .25), 5, true); cn.draw_polyline(pts, col, 1.6, true)
 			if mini.size(): cn.draw_circle(c0 + mini[0] * ms, 2.5, Color.WHITE, true, -1, true))
 		v.add_child(cn)
 		var nm := lbl(t.name, 14 if not _short() else 12, INK, 700); nm.clip_text = true; v.add_child(nm)
@@ -313,6 +358,7 @@ static func renderSelect() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		set_sel(b, seli)
 		tl.add_child(b)
+		if seli and had: focusEl(b, gpf)
 	var t: Dictionary = all[G.selIdx]; var key: String = t.name + '|' + ",".join(t.pieces); var rec = G.records.get(key)
 	W.selInfo.text = str(t.get("desc", 'Pista montada por você.')) + ((' Recorde: ' + Hud.fmt(rec.t) + ' (' + rec.who + ', ' + str(rec.laps) + ' voltas).') if rec != null else '')
 	W.delSel.visible = t.has("saved"); W.editSel.text = 'Editar cópia' if t.has("preset") else 'Editar'
@@ -389,7 +435,7 @@ const HELP := [['Jogador 1', 'A / D inclina · Z / C gira 90° · V cockpit · W
 	['Vácuo', 'Fique colado atrás de outra nave para encher o vácuo e ganhar velocidade extra.'],
 	['Energia', 'Batidas e tiros gastam energia; zerou, a nave explode e volta mais atrás. As faixas verdes no lado direito recarregam.'],
 	['Atalhos', 'Na bifurcação, a pista da esquerda tem turbo e um vão (precisa de velocidade); a da direita é segura, mas áspera. Na ponte sem grade, quem sai da pista cai.'],
-	['Modos', 'Corrida; Eliminação (a cada volta do líder, o último sai); Contra o relógio (sem adversários, checkpoints dão mais tempo, com fantasma da sua melhor volta); Batalha (3 vidas, itens em dobro, 3 minutos). Campeonato: as 5 pistas seguidas, com pontos.'],
+	['Modos', 'Corrida; Eliminação (a cada volta do líder, o último sai); Contra o relógio (sem adversários, checkpoints dão mais tempo, com fantasma da sua melhor volta); Batalha (3 vidas, itens em dobro, 3 minutos). Campeonato: escolha um mundo e corra as 5 pistas dele seguidas, com pontos.'],
 	['Rivais', 'O Chefe (dourado, de coroa) é o mais rápido; um rival agressivo mira em você; outro tenta bloquear quando você vem atrás.'],
 	['Pilotagem', 'O bico segue sempre a pista. Esquerda/direita inclinam as asas, e a nave desliza para aquele lado, como um avião. Nas curvas a nave é jogada para fora: incline para dentro. Em grampos, freie ou use o freio aerodinâmico.']]
 
@@ -449,8 +495,8 @@ static func _results() -> void:
 	var row := hbox(10)
 	W.rAgain = btn('Correr de novo', 'main', 15, 44, func():
 		if G.champ != null:
-			if G.champ.done: Race.startChamp(); return
-			G.champ.i += 1; G.raceDef = Trk.PRESETS[G.champ.i]; Race.startRace(G.raceDef, {from='champ'}); return
+			if G.champ.done: Race.startChamp(G.champ.w); return
+			G.champ.i += 1; G.raceDef = Race.champTracks()[G.champ.i]; Race.startRace(G.raceDef, {from='champ'}); return
 		Race.startRace(G.raceDef, {from=G.race.from}))
 	W.rBack = btn('Voltar', '', 15, 44, func():
 		if G.champ != null:
@@ -507,10 +553,10 @@ static func showResults() -> void:
 		var st: Array = []
 		for n in G.champ.pts: st.append([n, G.champ.pts[n]])
 		st.sort_custom(func(a, b): return a[1].p > b[1].p)
-		recMsg = 'Campeonato — corrida ' + str(G.champ.i + 1) + ' de ' + str(Trk.PRESETS.size()) + ' · ' + R.def.name
+		recMsg = 'Campeonato ' + Tema.MUNDOS[G.champ.w] + ' — corrida ' + str(G.champ.i + 1) + ' de ' + str(Race.champTracks().size()) + ' · ' + R.def.name
 		champRows.append(null)
 		for i in st.size(): champRows.append([str(i + 1) + 'º', st[i][1].c, st[i][0], '', str(st[i][1].p) + ' pts', st[i][1].h])
-		if G.champ.i >= Trk.PRESETS.size() - 1:
+		if G.champ.i >= Race.champTracks().size() - 1:
 			G.champ.done = 1; W.resT.text = 'Campeão: ' + st[0][0]
 			var pod := []
 			for i in mini(3, st.size()): pod.append(str(i + 1) + 'º ' + st[i][0] + ' (' + str(st[i][1].p) + ' pts)')
@@ -803,7 +849,7 @@ static func navBack() -> void:
 	elif cur == 'codeM': showScreen('')
 	elif cur == 'pause': pause(false); return
 	elif cur == 'results': W.rBack.pressed.emit()
-	elif cur == 'select' or cur == 'help': goMenu()
+	elif cur == 'select' or cur == 'help' or cur == 'champ': goMenu()
 	elif G.mode == 'builder':
 		var f := root.get_viewport().gui_get_focus_owner()
 		if f == Bld.W.bBack: Bld.W.bBack.pressed.emit()
@@ -873,7 +919,7 @@ static func relayout() -> void:
 			tl.columns = 2 if short else maxi(1, int((cw1 + 8) / (128 + 8)))
 			var rows := ceili(float(tl.get_child_count()) / tl.columns)
 			var ch := _card_h() + (40 if not _short() else 34) + 12 + 8
-			W.tlScroll.custom_minimum_size = Vector2(cw1, minf(rows * ch, h - 200))
+			W.tlScroll.custom_minimum_size = Vector2(cw1, minf(rows * ch, h - 240))
 		W.shipPrev.custom_minimum_size.y = 72 if narrow else (90 if h <= 560 else 140)
 		p.custom_minimum_size.x = minf(1280, w - 20)
 		if narrow:

@@ -41,7 +41,7 @@ static func load_all() -> void:
 	records = Save.get_v("cf_rec", {})
 	sound = int(Save.get_v("cf_snd", 1))
 	volM = int(Save.get_v("cf_vm", 7 if Save.get_v("cf_mus", 1) else 0)); volF = int(Save.get_v("cf_vf", 7)); music = volM > 0
-	demoI = randi() % 5
+	demoI = randi() % Trk.PRESETS.size()
 	_apply_perf()
 
 static func _apply_perf() -> void: Q.apply()

@@ -19,6 +19,13 @@ static var BANKMAX := .8
 static var LAT := 100.0
 static var LDRAG := 3.2
 static var CENT := .95
+## força para fora na curva, já descontada a ajuda da pista inclinada (22/12/2026). Curva aberta e inclinada (raio >= 120 m) se segura de
+## acelerador no fundo com ~80% do comando; curva fechada (raio <= 60) pede tirar o pé ou drift. Antes a inclinação ajudava só ~13%
+## e a nave ficava presa na mureta de fora em qualquer curva aberta.
+static func cenK(k: float, b: float) -> float:
+	var R := 1.0 / maxf(absf(k), 1e-4)
+	var help := lerpf(.25, .58, clampf((R - 60.0) / 60.0, 0, 1)) * clampf(b * signf(k) / .16, 0, 1)
+	return CENT * (1.0 - help)
 const ROLLW := 13.0          # rolagem das asas (mola): rapidez no chão, no ar e amortecimento (<1 = passa um tiquinho do ponto)
 const ROLLA := 7.0
 const ROLLZ := .7
@@ -374,11 +381,12 @@ static func aiInput(r: Dictionary) -> Dictionary:
 		else: tgt = -ob.side * 5
 		tgt = maxf(-ah.w / 2 + 3, minf(ah.w / 2 - 3, tgt)); break
 	var fm := Trk.fr(T, r.s)
-	var vdDes := maxf(-24, minf(24, (tgt - r.d) * 1.1)); var need: float = (vdDes - r.vd) * 3.5 + r.vd * LDRAG + fm.k * r.v * r.v * CENT
+	var vdDes := maxf(-24, minf(24, (tgt - r.d) * 1.1)); var need: float = (vdDes - r.vd) * 3.5 + r.vd * LDRAG + fm.k * r.v * r.v * cenK(fm.k, fm.b)
 	var st := _clamp1(asin(maxf(-.99, minf(.99, need / LAT))) / BANKMAX)
 	var mk := 0.0
-	for q in range(10, 91, 10): mk = maxf(mk, absf(T.K[int(fposmod(r.s + q, T.L) / T.ds) % T.N]))
-	var vcap := sqrt(AICURVE[int(G.cfg.diff)] * LAT * sin(BANKMAX) / (CENT * maxf(mk, 1e-4)))
+	for q in range(10, 91, 10):
+		var qi := int(fposmod(r.s + q, T.L) / T.ds) % T.N; mk = maxf(mk, absf(T.K[qi]) * cenK(T.K[qi], T.B[qi]))
+	var vcap := sqrt(AICURVE[int(G.cfg.diff)] * LAT * sin(BANKMAX) / maxf(mk, 1e-4))
 	var ac := 1; var br := 0
 	if r.v > vcap + 4:
 		ac = 0; br = 1 if r.v > vcap + 12 else 0
@@ -395,7 +403,7 @@ static func aiInput(r: Dictionary) -> Dictionary:
 			break
 		if ob.type == 'gate' and dd < 14 and absf(r.d - o.c) < o.hw + 3: kn = 1
 	if kn:
-		var vdD := maxf(-24, minf(24, (tgt - r.d) * 1.6)); var nd: float = (vdD - r.vd) * 3.5 + r.vd * LDRAG + fm.k * r.v * r.v * CENT
+		var vdD := maxf(-24, minf(24, (tgt - r.d) * 1.6)); var nd: float = (vdD - r.vd) * 3.5 + r.vd * LDRAG + fm.k * r.v * r.v * cenK(fm.k, fm.b)
 		st = _clamp1(asin(maxf(-.99, minf(.99, nd / (LAT * .65)))) / BANKMAX)
 	var fi := 0; r.useT -= 1.0 / 60
 	if r.item != null and r.roll <= 0 and r.useT <= 0:
@@ -562,7 +570,7 @@ static func updRace(dt: float) -> void:
 				if inp.ac and r.v < maxV: r.v += acc * dt * (1 - .55 * r.v / maxV)
 				if inp.br: r.v -= (12.0 if r.drift else (6.0 if r.air else 85.0)) * dt      # no ar o freio só levanta o bico: plana mais longe
 				if r.drift:      # drift segura a velocidade, mas freia de verdade quando a curva é mais fechada do que ele aguenta
-					var vh: float = sqrt(.95 * LAT * sin(1.3 * BANKMAX) / (CENT * maxf(absf(fm.k), 1e-4)))
+					var vh: float = sqrt(.95 * LAT * sin(1.3 * BANKMAX) / (cenK(fm.k, fm.b) * maxf(absf(fm.k), 1e-4)))
 					if r.v > vh: r.v -= minf(70, (r.v - vh) * 6) * dt
 					elif r.v < maxV: r.v += 30 * dt
 			var ab: float = inp.get("ab", 0.0); var tgtB := maxf(-1.3, minf(1.3, st * (1.3 if r.drift else 1.0) + ab * .6)) * BANKMAX
@@ -580,7 +588,7 @@ static func updRace(dt: float) -> void:
 		r.v = maxf(0, r.v)
 		r.sv += ((0.0 if r.spin > 0 else st) - r.sv) * minf(1, dt * 6)
 		# voo: o bico segue a pista; virar = inclinar as asas, e a inclinação empurra a nave para o lado. Nas curvas a nave é jogada para fora e é preciso inclinar para dentro.
-		var cen: float = -fm.k * r.v * r.v * CENT * (1 - minf(.3, absf(fm.b) / .45 * .3))
+		var cen: float = -fm.k * r.v * r.v * cenK(fm.k, fm.b)
 		var aLat: float = (0.0 if r.spin > 0 else sin(r.bankA) * LAT * (.6 if r.air else 1.0) * (1 - .35 * absf(sin(r.knA)))) + cen
 		r.vd = r.vd + (aLat - r.vd * LDRAG) * dt; r.psi = atan2(r.vd, maxf(15, r.v))
 		var pd: float = r.d; r.d += r.vd * dt

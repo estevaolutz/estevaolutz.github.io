@@ -57,7 +57,7 @@ func pilot(r: Dictionary) -> void:
 		if dd > 0 and dd < 45 and absf(m.d - tgt) < 4: tgt = m.d + (-6 if m.d > 0 else 6)
 	# comando: a pessoa sente quanto a curva empurra e quanto falta para o lugar que quer
 	var des: float = clampf((tgt - d) * 1.0, -20, 20)
-	var need: float = (des - o.vd) * 2.2 + o.vd * Race.LDRAG + here.k * errK * v * v * Race.CENT
+	var need: float = (des - o.vd) * 2.2 + o.vd * Race.LDRAG + here.k * errK * v * v * Race.cenK(here.k, here.b)
 	var st0: float = clampf(asin(clampf(need / Race.LAT, -.99, .99)) / Race.BANKMAX, -1, 1)
 	if kind == 'tecl':
 		tKey -= DT
@@ -76,8 +76,9 @@ func pilot(r: Dictionary) -> void:
 	Inp.KEYS['KeyC'] = 1 if kn else 0
 	# velocidade: olha 1,1 s à frente e solta/freia se a curva parecer fechada demais
 	var mk := 0.0
-	for q in range(10, int(v * 1.1), 10): mk = maxf(mk, absf(Trk.fr(T, s + q).k))
-	var vc: float = sqrt(.85 * Race.LAT * sin(Race.BANKMAX) / (Race.CENT * maxf(mk, 1e-4))) * errV
+	for q in range(10, int(v * 1.1), 10):
+		var fq := Trk.fr(T, s + q); mk = maxf(mk, absf(fq.k) * Race.cenK(fq.k, fq.b))
+	var vc: float = sqrt(.85 * Race.LAT * sin(Race.BANKMAX) / maxf(mk, 1e-4)) * errV
 	tBrk -= DT
 	if tBrk <= 0:
 		var nb := 2 if v > vc * 1.1 else (1 if v > vc * 1.0 else 0)

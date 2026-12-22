@@ -67,7 +67,7 @@ static func startRace(def: Dictionary, opt := {}) -> void:
 			skill=(.97 if opt.get("demo") else DIFF[int(G.cfg.diff)]) * (.94 + randf() * .08), off=(randf() * 2 - 1) * 15, useT=0.0, fin=0, ft=0.0, lapT=0.0, best=0.0, rank=k + 1, prevFire=0,
 			sc=1.0, hb=0.0, hbv=0.0, pit=0.0, wob=0.0, wobT=0.0, bnc=0, field=0.0, gapK=0, thrL=0.0, knA=0.0, knW=0, lane=0, slotOk=0, wallF=0.0, wh=0, falls=0, fl=[], expl=0,
 			cmW=0, prevTb=0, slipM=0, bst=0, lowW=0, prank=0, behind=0, ghd=null, fp=Vector3.ZERO, fF=Vector3(1, 0, 0), fU=Vector3(0, 1, 0), fv=Vector3.ZERO, outT=0.0, dnf=0, bank=0.0,
-			bankW=0.0, stS=0.0, slS=0.0, drT=0.0, dlv=0, calm=0.0, goT=9.0, acP=0, goD=randf() * .45, offT=0.0, hw=2.0, bmpT=0.0, rumT=0.0, cvT=0.0}
+			bankW=0.0, stS=0.0, slS=0.0, drT=0.0, dlv=0, calm=0.0, goT=9.0, acP=0, goD=randf() * .45, offT=0.0, hw=2.0, bmpT=0.0, rumT=0.0, cvT=0.0, gv=0.0}
 		if pers == 'chefe':
 			r.name = 'Chefe ' + r.name; r.col = '#ffd700'; r.skill *= 1.07; r.sc = 1.35; r.model = 2
 		r.hw = Ships.models()[r.model % 5].span * 1.45 * r.sc
@@ -308,7 +308,7 @@ static func respawn(r: Dictionary) -> void:
 			var ns := j * T.ds; var dd: float = ns - r.s
 			if dd < 0: dd += T.L
 			advance(r, dd); break
-	r.trail = []; r.psi = 0.0; r.w = 0.0; r.bankA = 0.0; r.bankW = 0.0; r.stS = 0.0; r.slS = 0.0; r.vd = 0.0; r.hb = 0.0; r.hbv = 0.0; r.pit = 0.0; r.wob = 0.0; r.bnc = 0; r.fall = 0.0; r.d = 0.0
+	r.trail = []; r.psi = 0.0; r.w = 0.0; r.bankA = 0.0; r.bankW = 0.0; r.stS = 0.0; r.slS = 0.0; r.gapK = 0; r.vd = 0.0; r.hb = 0.0; r.hbv = 0.0; r.pit = 0.0; r.wob = 0.0; r.bnc = 0; r.fall = 0.0; r.d = 0.0
 	r.en = EMAX if r.expl else maxf(r.en, 60); r.lowW = 0; r.expl = 0; r.v = 26.0; r.h = 0.0; r.vh = 0.0; r.inv = 1.6; r.spin = 0.0
 
 static func _clamp1(x: float) -> float: return maxf(-1, minf(1, x))
@@ -601,11 +601,15 @@ static func updRace(dt: float) -> void:
 		var jumpV := func() -> float:
 			var x := 0.0
 			while x < 220 and gapNow(T, r.s + x, r.d): x += 1.5
+			# a rampa lança: quem chega devagar (tiro, batida) sai com o mínimo para cruzar o vão com a subida máxima de 24 m/s
+			r.v = maxf(r.v, minf(95, (x + 10) * GRAV * maxf(.5, fm.U.y) / 48)); r.gv = r.v
 			var tf: float = (x + 12) / maxf(35, r.v)
 			return maxf(7, minf(24, GRAV * maxf(.5, fm.U.y) * tf * .5))
 		var fa := Trk.fr(T, r.s - 3); var fb := Trk.fr(T, r.s + 3); var kv := (fb.F - fa.F).dot(fm.U) / 6
 		# aceleração relativa à pista: em lombadas e topos a pista cai e a nave segue no ar
 		var lift: float = -GRAV * (.75 if (r.air and r.human and not auto and inp.br) else 1.0) * maxf(.3, fm.U.y) - (0.0 if (r.gapK and r.air) else kv * r.v * r.v * (.55 if r.air else 1.0)) - (GRAV * .8 * minf(1, (r.h - 3) / 3) if (r.air and not r.gapK and r.h > 3) else 0.0)
+		# embalo do salto: tiro ou batida em cima do vão tira velocidade, mas não condena a nave a cair
+		if r.air and r.gapK and gapNow(T, r.s, r.d): r.v = maxf(r.v, r.gv * .98)
 		if r.air and not r.gapK and (fm.gap or lgap):
 			r.gapK = 1; r.vh = maxf(minf(r.vh, 8), jumpV.call())
 		if r.air and r.vh < 0 and r.h < 14 and r.h > -2 and not gapNow(T, r.s + r.v * .12, r.d):
@@ -627,7 +631,7 @@ static func updRace(dt: float) -> void:
 		elif fm.gap or lgap:
 			r.air = 1; r.gapK = 1; r.h = 0.0; r.vh = jumpV.call()
 		elif lift > 25 and fm.U.y > .7 and r.v > 55:
-			r.air = 1; r.h = 0.0; r.vh = minf(5, lift * .04)
+			r.air = 1; r.gapK = 0; r.h = 0.0; r.vh = minf(5, lift * .04)      # gapK preso de uma queda anterior fazia cair no vão seguinte
 		# suspensão antigravidade: quique suave e nariz que sobe/desce
 		r.hbv = r.hbv + (-38 * r.hb - 5 * r.hbv - (0.0 if r.air else minf(0, kv) * r.v * r.v * .02)) * dt; r.hb = maxf(-2.3, minf(2.2, r.hb + r.hbv * dt))
 		if r.wob > 0: r.wobT += dt; r.wob = maxf(0, r.wob - dt * .9)

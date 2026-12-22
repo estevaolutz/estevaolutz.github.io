@@ -83,7 +83,7 @@ static func tick() -> void:
 		var R = G.race
 		var hs := []
 		for r in R.racers:
-			if r.human: hs.append("%s lap=%d s=%.0f fin=%d out=%d en=%.0f falls=%d" % [r.name, r.lap, r.s, r.fin, r.out, r.en, r.falls])
+			if r.human: hs.append("%s lap=%d s=%.0f fin=%d out=%d en=%.0f falls=%d %s" % [r.name, r.lap, r.s, r.fin, r.out, r.en, r.falls, r.fl])
 		print("t=%.1f modo=%s tela=%s %s" % [R.time, R.gm, Ui.cur, hs])
 		if Ui.cur == 'results':
 			print("RESULTADO: ", Ui.W.resT.text, " | ", Ui.W.resRec.text)

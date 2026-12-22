@@ -18,14 +18,16 @@ func _ready() -> void:
 	visibility_changed.connect(func(): if not visible: _release_all())
 
 func relayout() -> void:
-	var W := G.W; var H := G.H; var pad := 14.0; var gap := 12.0; var y0 := H - pad - 78
+	var W := G.W; var H := G.H; var pad := 14.0
+	var k0 := clampf((W - 40) / 660, .6, 1)      # tela estreita: encolhe tudo junto, sem sobrepor
+	var gap := 12.0 * k0; var big := 78 * k0; var y0 := H - pad - big
 	var x := pad
 	for k in 4:
-		var b: Array = BTN[k]; var s: float = b[4]
-		rects[b[0]] = Rect2(x, y0 + 78 - s, s, s); x += s + gap
+		var b: Array = BTN[k]; var s: float = b[4] * k0
+		rects[b[0]] = Rect2(x, y0 + big - s, s, s); x += s + gap
 	x = W - pad
 	for k in [7, 6, 5, 4]:
-		var b: Array = BTN[k]; var s: float = b[4]
+		var b: Array = BTN[k]; var s: float = b[4] * k0
 		x -= s; rects[b[0]] = Rect2(x, y0, s, s); x -= gap
 	queue_redraw()
 

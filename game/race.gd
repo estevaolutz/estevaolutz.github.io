@@ -75,7 +75,7 @@ static func startRace(def: Dictionary, opt := {}) -> void:
 			skill=(.97 if opt.get("demo") else DIFF[int(G.cfg.diff)]) * (.94 + randf() * .08), off=(randf() * 2 - 1) * 15, useT=0.0, fin=0, ft=0.0, lapT=0.0, best=0.0, rank=k + 1, prevFire=0,
 			sc=1.0, hb=0.0, hbv=0.0, pit=0.0, wob=0.0, wobT=0.0, bnc=0, field=0.0, gapK=0, thrL=0.0, knA=0.0, knW=0, lane=0, slotOk=0, wallF=0.0, wh=0, falls=0, fl=[], expl=0,
 			cmW=0, prevTb=0, slipM=0, bst=0, lowW=0, prank=0, behind=0, ghd=null, fp=Vector3.ZERO, fF=Vector3(1, 0, 0), fU=Vector3(0, 1, 0), fv=Vector3.ZERO, outT=0.0, dnf=0, bank=0.0,
-			bankW=0.0, stS=0.0, slS=0.0, drT=0.0, dlv=0, calm=0.0, goT=9.0, acP=0, goD=randf() * .45, offT=0.0, hw=2.0, bmpT=0.0, rumT=0.0, cvT=0.0, gv=0.0}
+			bankW=0.0, stS=0.0, slS=0.0, drT=0.0, dlv=0, calm=0.0, goT=9.0, acP=0, goD=randf() * .45, offT=0.0, hw=2.0, bmpT=0.0, rumT=0.0, cvT=0.0, gv=0.0, mxl=-1}
 		if pers == 'chefe':
 			r.name = 'Chefe ' + r.name; r.col = '#ffd700'; r.skill *= 1.07; r.sc = 1.35; r.model = 2
 		r.hw = Ships.models()[r.model % 5].span * 1.45 * r.sc
@@ -103,6 +103,8 @@ static func advance(r: Dictionary, ds: float) -> void:
 
 static func onLap(r: Dictionary) -> void:
 	var R: Dictionary = G.race
+	if r.lap <= r.mxl: return      # recuou numa explosão e cruzou a linha de novo: esta volta já foi contada
+	r.mxl = r.lap
 	if r.lap >= 1:
 		var lt: float = R.time - r.lapT
 		if not r.best or lt < r.best: r.best = lt
@@ -277,7 +279,7 @@ static func useItem(r: Dictionary) -> void:
 	elif it == 'pulso':
 		var p := Rd.shipBasis(r, T); R.rings.append({p=p.pos, F=p.F, R=p.R, t=0.0}); Snd.sfx('emp', nearR(r))
 		for o in R.racers:
-			if o == r: continue
+			if o == r or o.out or o.fin or o.inv > 0: continue      # o fôlego depois de um tiro vale também contra o pulso
 			var d := absf(prog(o) - prog(r))
 			if d < 75 and o.fall <= 0:
 				if o.shield > 0:
@@ -405,7 +407,7 @@ static func aiInput(r: Dictionary) -> Dictionary:
 	if kn:
 		var vdD := maxf(-24, minf(24, (tgt - r.d) * 1.6)); var nd: float = (vdD - r.vd) * 3.5 + r.vd * LDRAG + fm.k * r.v * r.v * cenK(fm.k, fm.b)
 		st = _clamp1(asin(maxf(-.99, minf(.99, nd / (LAT * .65)))) / BANKMAX)
-	var fi := 0; r.useT -= 1.0 / 60
+	var fi := 0; r.useT -= stepT
 	if r.item != null and r.roll <= 0 and r.useT <= 0:
 		var it: String = r.item
 		if it == 'escudo': fi = 1
@@ -416,7 +418,7 @@ static func aiInput(r: Dictionary) -> Dictionary:
 			var any := false
 			for o in R.racers:
 				if o != r and not o.out and prog(r) - prog(o) > 0 and prog(r) - prog(o) < (90 if r.pers == 'agressivo' else 50): any = true; break
-			fi = 1 if any else (1 if randf() < .004 else 0)
+			fi = 1 if any else (1 if randf() < .24 * stepT else 0)
 		elif it == 'turbo': fi = 1 if (absf(ah.k) < .006 and not ah.gap) else 0
 		elif it == 'pulso':
 			var cnt := 0
@@ -440,7 +442,9 @@ static func _cmp_rank(a: Dictionary, b: Dictionary) -> float:
 static func gapNow(T: Trk.TrackT, s2: float, d2: float) -> bool:
 	var f2 := Trk.fr(T, s2); return f2.gap or ((f2.fl & 2) and d2 < 0)
 
+static var stepT := 1.0 / 60      # duração do passo atual: a IA decide por segundo, não por quadro (telas de 90/120 Hz)
 static func updRace(dt: float) -> void:
+	stepT = dt
 	var R: Dictionary = G.race; var T: Trk.TrackT = R.T; R.time += dt
 	if R.time < 0:
 		var n := int(ceil(-R.time))
@@ -501,7 +505,7 @@ static func updRace(dt: float) -> void:
 		if r.human: r.prevFire = inp.fi
 		if r.human and inp.tb and not r.prevTb: useLapTurbo(r)
 		if r.human: r.prevTb = inp.tb
-		if not r.human and r.lt and absf(Trk.fr(T, r.s + 40).k) < .004 and not Trk.fr(T, r.s + 30).gap and randf() < .02: useLapTurbo(r)
+		if not r.human and r.lt and absf(Trk.fr(T, r.s + 40).k) < .004 and not Trk.fr(T, r.s + 30).gap and randf() < 1.2 * dt: useLapTurbo(r)
 		if auto and inp.fi: useItem(r)
 		# vácuo: colado atrás de outra nave
 		var slipOn := false
@@ -646,6 +650,8 @@ static func updRace(dt: float) -> void:
 		if r.wob > 0: r.wobT += dt; r.wob = maxf(0, r.wob - dt * .9)
 		r.thrL = r.thrL + ((1.0 if inp.ac else 0.0) + (.4 if r.boost > 0 else 0.0) - r.thrL) * minf(1, dt * 5)
 		r.pit = r.pit + ((.07 if (inp.ac and r.v < maxV * .9) else 0.0) + (.06 if r.boost > 0 else 0.0) - ((-.14 if r.air else (.04 if r.drift else .09)) if inp.br else 0.0) + (maxf(-.25, minf(.25, r.vh * .012)) if r.air else 0.0) - r.pit) * minf(1, dt * 4)
+		# atingida num looping: o campo segura a nave na pista (tiro ou pulso não pode virar queda certa); quem para sozinho ainda cai
+		if not r.air and fm.U.y < .3 and (r.spin > 0 or r.stun > 0): r.v = maxf(r.v, 45.0)
 		if not r.air and fm.U.y < -.15 and r.v < 30:
 			startFall(r); continue
 		# paredes (ou queda na ponte sem grade)

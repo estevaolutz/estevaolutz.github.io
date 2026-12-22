@@ -44,4 +44,12 @@ static func load_all() -> void:
 	demoI = randi() % Trk.PRESETS.size()
 	_apply_perf()
 
+## recordes separados por número de voltas (22/12/2026). Os antigos, sem o número na chave, valem só para as voltas em que foram feitos
+static func rec_key(def: Dictionary, gm: String, laps: int) -> String: return _rec_old(def, gm) + '|v' + str(laps)
+static func _rec_old(def: Dictionary, gm: String) -> String: return def.name + '|' + ",".join(def.pieces) + ('|tt' if gm == 'tt' else '')
+static func rec_get(def: Dictionary, gm: String, laps: int):
+	var n = records.get(rec_key(def, gm, laps)); var o = records.get(_rec_old(def, gm))
+	if o is Dictionary and int(o.get("laps", -1)) == laps and (n == null or o.t < n.t): return o
+	return n
+
 static func _apply_perf() -> void: Q.apply()

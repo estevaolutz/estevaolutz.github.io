@@ -361,12 +361,17 @@ static func renderSelect() -> void:
 		set_sel(b, seli)
 		tl.add_child(b)
 		if seli and had: focusEl(b, gpf)
-	var t: Dictionary = all[G.selIdx]; var key: String = t.name + '|' + ",".join(t.pieces); var rec = G.records.get(key)
-	W.selInfo.text = str(t.get("desc", 'Pista montada por você.')) + ((' Recorde: ' + Hud.fmt(rec.t) + ' (' + rec.who + ', ' + str(rec.laps) + ' voltas).') if rec != null else '')
+	var t: Dictionary = all[G.selIdx]
 	W.delSel.visible = t.has("saved"); W.editSel.text = 'Editar cópia' if t.has("preset") else 'Editar'
 	renderCfg(); relayout()
 
+## descrição e recorde da pista escolhida, para o número de voltas marcado
+static func _sel_info() -> void:
+	var all := G.allTracks(); var t: Dictionary = all[clampi(G.selIdx, 0, all.size() - 1)]; var rec = G.rec_get(t, 'race', int(G.cfg.laps))
+	W.selInfo.text = str(t.get("desc", 'Pista montada por você.')) + ((' Recorde: ' + Hud.fmt(rec.t) + ' (' + rec.who + ', ' + str(rec.laps) + (' volta).' if int(rec.laps) == 1 else ' voltas).')) if rec != null else '')
+
 static func renderCfg() -> void:
+	_sel_info()
 	W.ship2L.visible = int(G.cfg.players) > 1
 	for s in W.segs:
 		var k: String = s.get_meta("k")
@@ -526,10 +531,10 @@ static func showResults() -> void:
 			if a.dnf != b.dnf: return a.dnf < b.dnf
 			return Race.prog(b) < Race.prog(a))
 		all = fin + rest
-	var key: String = R.def.name + '|' + ",".join(R.def.pieces) + ('|tt' if R.gm == 'tt' else ''); var recMsg := ''
+	var key := G.rec_key(R.def, R.gm, R.laps); var recMsg := ''
 	var bh: Array = R.order.filter(func(r): return r.human and not r.dnf); bh.sort_custom(func(a, b): return a.ft < b.ft)
 	var bestH = bh[0] if bh.size() else null
-	var old = G.records.get(key)
+	var old = G.rec_get(R.def, R.gm, R.laps)
 	if (R.gm == 'race' or R.gm == 'tt') and bestH != null and (old == null or bestH.ft < old.t):
 		G.records[key] = {t=bestH.ft, laps=R.laps, who=bestH.name}; Save.set_v('cf_rec', G.records); recMsg = 'Novo recorde da pista: ' + Hud.fmt(bestH.ft) + ' (' + bestH.name + ')'
 	elif old != null and (R.gm == 'race' or R.gm == 'tt'): recMsg = 'Recorde da pista: ' + Hud.fmt(old.t) + ' — ' + old.who
@@ -759,11 +764,11 @@ static func leaveRace() -> void:
 
 static func pause(on: bool) -> void:
 	if G.mode != 'race' or G.race.demo: return
-	G.paused = on; showScreen('pause' if on else ''); Snd.pauseEngines(on); Snd.musicLevel()
+	G.paused = on; setTouch(); showScreen('pause' if on else ''); Snd.pauseEngines(on); Snd.musicLevel()
 
 static func setTouch() -> void:
 	var on: bool = G.mode == 'race' and G.race != null and not G.race.demo
-	touch.visible = on and G.ISTOUCH
+	touch.visible = on and G.ISTOUCH and not G.paused      # esconder solta todos os dedos
 	pauseBtn.visible = on; camBtn.visible = on and G.ISTOUCH
 
 ## botão Voltar do Android: pausa na corrida; nos menus volta uma tela

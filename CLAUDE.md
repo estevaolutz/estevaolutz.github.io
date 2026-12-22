@@ -65,6 +65,14 @@ Constantes no topo de `game/race.gd`:
   `godot --headless --audio-driver Dummy --path . -- --test=fis_solo` (também `fis_corrida`, `fis_solta`, `fis_resp`,
   `fis_camera`, `fis_ia`, `fis_unid`, `fis_elim`; opções `--pistas=0,2 --pil=tecl,anal --dif=0,1,2 --sem=2 --voltas=2 --v=1`).
 
+## Defeitos corrigidos em 22/12/2026 (não regredir)
+- `r.mxl` = maior volta já contada: explodir depois da linha recua 70 m e cruza de novo, e isso não pode contar volta, melhor tempo nem bônus.
+- Recordes por número de voltas: usar sempre `G.rec_key`/`G.rec_get` (os antigos valem só para as voltas em que foram feitos).
+- Pausar esconde os botões de toque (solta os dedos); sair do app ou da janela pausa a corrida (`main.gd`).
+- Atingida de cabeça para baixo, a nave mantém no mínimo 45 m/s (antes 62% dos tiros em looping viravam queda). `inv` vale também contra o pulso.
+- `Save` grava em `.tmp` e troca, com a versão anterior em `.bak`. Decisões da IA usam `stepT` (por segundo, não por quadro).
+- Botões de toque encolhem juntos abaixo de 700 px de largura.
+
 ## Telas e plataforma
 - Android em **paisagem** (sensor). Tecla **F** = tela cheia (regra do Estevão em todos os projetos; nunca usar F
   para outra coisa). Botão **Voltar do Android** = pausar na corrida; nos menus, volta uma tela.

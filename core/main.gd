@@ -92,7 +92,9 @@ func _process(delta: float) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST: get_tree().quit()
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST: Ui.androidBack()
-	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT: Inp.blur()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		Inp.blur()
+		if _test == "" and G.mode == 'race' and G.race != null and not G.paused: Ui.pause(true)      # saiu do app ou da janela
 
 func _unhandled_input(ev: InputEvent) -> void:
 	if ev is InputEventKey: Inp.on_key(ev)

@@ -79,6 +79,24 @@ static func rumble(pi: int, weak: float, strong: float, dur: float) -> void:
 	var gp := padFor(pi)
 	if gp >= 0: Input.start_joy_vibration(gp, clampf(weak, 0, 1), clampf(strong, 0, 1), dur)
 
+# ---------- celular: inclinação do aparelho e acelerador automático (22/12/2026) ----------
+static func phone() -> bool: return G.ISTOUCH and pads().is_empty()      # celular sem joystick
+static func tilting() -> bool: return phone() and str(G.cfg.get("dir", 'tilt')) == 'tilt'
+static func phoneAuto() -> bool: return phone() and int(G.cfg.get("tauto", 1)) == 1
+const TILTMAX := [38.0, 28.0, 20.0]      # graus até o comando cheio: sensibilidade baixa, média, alta
+static var tiltA := 0.0                  # ângulo filtrado (graus; + = lado direito para baixo)
+static var SIMTILT = null                # testes
+## gira como um volante: vale o ângulo em relação ao horizonte, com o celular em pé ou deitado para trás
+static func pollTilt(dt: float) -> void:
+	if not tilting(): return
+	var g := Input.get_gravity(); var tau := .04
+	if g.length() < 1.0: g = Input.get_accelerometer(); tau = .1      # aparelho sem sensor de gravidade: filtra mais
+	if g.length() < 1.0: tiltA = 0.0; return
+	tiltA += (rad_to_deg(asin(clampf(g.x / g.length(), -1, 1))) - tiltA) * (1 - exp(-dt / tau))
+static func tilt() -> float:
+	var a: float = tiltA if SIMTILT == null else SIMTILT; var mx: float = TILTMAX[clampi(int(G.cfg.get("sens", 1)), 0, 2)]
+	return signf(a) * expo(clampf((absf(a) - 1.5) / (mx - 1.5), 0, 1))
+
 static func K(c: String) -> bool: return KEYS.get(c, 0) == 1
 
 static var autopilot := false   # testes: o humano pilota com a IA do original (aiInput)
@@ -125,6 +143,9 @@ static func inputFor(pi: int) -> Dictionary:
 		if TOUCH.c: cm = 1
 		# direção analógica do toque (arrastar no lado esquerdo): soma como o analógico
 		st += Touch.steer
+		if tilting(): st += tilt()
+		if phoneAuto() and not TOUCH.b:
+			var q := Race.autoGas(pi); ac = q.x; br = q.y
 	var gp := padFor(pi); var pc: Dictionary = padCfg.p[pi]
 	if gp >= 0:
 		var sx := expo(aVal(gp, 'right', pc)) - expo(aVal(gp, 'left', pc)); st += sx
@@ -137,7 +158,7 @@ static func inputFor(pi: int) -> Dictionary:
 		if aVal(gp, 'knL', pc) > .5: kn -= 1
 		if aVal(gp, 'knR', pc) > .5: kn += 1
 		if aVal(gp, 'cam', pc) > .5: cm = 1
-	if G.cfg.auto: ac = 1
+	if G.cfg.auto and not phone(): ac = 1
 	if br: ac = 0
 	return {st=maxf(-1, minf(1, st)), ac=ac, br=br, fi=fi, ab=maxf(-1, minf(1, ab)), tb=tb, kn=clampi(kn, -1, 1), cm=cm}
 
@@ -213,7 +234,10 @@ static var padPrev := {ok=0, back=0, init=0}
 static var pausePrev := [false, false]
 static var navRep := {k='', t=0.0}
 
+static var _ph := false
 static func pollPads() -> void:
+	if phone() != _ph:      # ligou ou desligou o joystick no celular: troca os controles
+		_ph = phone(); Ui.controls_changed()
 	if Ui.CT.open:
 		Ui.capPoll(); Ui.ctlLive()
 		if Ui.CT.cap != null: return

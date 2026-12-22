@@ -47,10 +47,11 @@ static func cockpit(r: Dictionary, v: Dictionary) -> void:
 	Cv.restore()
 
 static func hud(r: Dictionary, v: Dictionary) -> void:
+	if G.SL + G.SR > 0 and G.race.humans < 2: v = {r=v.r, x=v.x + G.SL, y=v.y, w=v.w - G.SL - G.SR, h=v.h, i=v.i}      # fora do recorte da câmera
 	var R: Dictionary = G.race; var T: Trk.TrackT = R.T; var sc := maxf(.62, minf(1.25, minf(v.w / 900, v.h / 520)))
 	var F := func(w: int, px: float) -> void: Cv.font(w, round(px * sc))
 	var NOW := G.NOW
-	var touchy: bool = G.ISTOUCH and r.pi == 0
+	var touchy: bool = Inp.phone() and r.pi == 0
 	Cv.text_baseline = 'top'; Cv.shadow_color = 'rgba(0,0,0,.8)'; Cv.shadow_blur = 6
 	var x0: float = v.x + 16 * sc; var y0: float = v.y + 14 * sc
 	var full: bool = v.h > 380; var pad := 9 * sc
@@ -76,7 +77,7 @@ static func hud(r: Dictionary, v: Dictionary) -> void:
 			Cv.fill_style = o.col; Cv.fill_rect(x0 + 18 * sc, yy + 3 * sc, 8 * sc, 8 * sc)
 			Cv.fill_style = '#fff' if o == r else 'rgba(214,200,255,.75)'; Cv.fill_text(o.name + (' ✓' if o.fin else ''), x0 + 32 * sc, yy)
 	# velocímetro
-	var RR := 62 * sc; var ox: float = v.x + 24 * sc + RR; var oy: float = v.y + v.h - (118.0 if touchy else 22 * sc) - RR * .45; var a0 := PI * .8; var a1 := PI * 2.2; var fv := minf(1, r.v / 134)
+	var RR := 62 * sc; var ox: float = v.x + 24 * sc + RR; var oy: float = v.y + v.h - (100.0 if touchy else 22 * sc) - RR * .45; var a0 := PI * .8; var a1 := PI * 2.2; var fv := minf(1, r.v / 134)
 	plate(ox - RR - pad, oy - RR - pad, RR * 2 + 186 * sc + pad, RR * 1.62 + pad * 2, 20 * sc)
 	Cv.line_cap = 'round'; Cv.line_width = 7 * sc; Cv.stroke_style = 'rgba(138,92,255,.25)'; Cv.begin_path(); Cv.arc(ox, oy, RR, a0, a1); Cv.stroke()
 	var vc: String = '#ffe14d' if r.boost > 0 else r.col; Cv.stroke_style = vc; Cv.shadow_color = vc; Cv.shadow_blur = 14; Cv.begin_path(); Cv.arc(ox, oy, RR, a0, a0 + (a1 - a0) * fv); Cv.stroke(); Cv.shadow_blur = 0
@@ -90,7 +91,7 @@ static func hud(r: Dictionary, v: Dictionary) -> void:
 	var ex := ox + RR + 18 * sc; var ey := oy + RR * .55; var ew := 150 * sc; F.call(600, 12)
 	Cv.fill_style = '#ff4d6d' if (r.en < 45 and sin(NOW * 12) > 0) else '#b9a8e6'; Cv.fill_text('ENERGIA', ex, ey - 30 * sc)
 	Cv.fill_style = 'rgba(138,92,255,.25)'; Cv.fill_rect(ex, ey - 12 * sc, ew, 9 * sc); Cv.fill_style = '#5dff9a' if r.en > 90 else ('#ffe14d' if r.en > 45 else '#ff4d6d'); Cv.fill_rect(ex, ey - 12 * sc, ew * maxf(0, r.en) / Race.EMAX, 9 * sc)
-	if r.lt:
+	if r.lt and not touchy:      # no celular quem avisa é o botão TURBO aceso
 		F.call(700, 15); Cv.fill_style = '#ffe14d' if sin(NOW * 5) > -.3 else '#c9a800'; Cv.fill_text('TURBO DA VOLTA pronto', ex, ey + 12 * sc)
 	# drift e vácuo
 	if r.drift:
@@ -116,14 +117,15 @@ static func hud(r: Dictionary, v: Dictionary) -> void:
 	Cv.text_align = 'left'
 	# item
 	var s := 64 * sc; var ix: float = v.x + v.w - s - 16 * sc; var iy: float = v.y + v.h - s - (120.0 if touchy else 20 * sc)
-	Cv.shadow_blur = 0; plate(ix, iy, s, s, 14 * sc, .58)
-	if r.item != null and r.roll <= 0:
+	Cv.shadow_blur = 0
+	if not touchy: plate(ix, iy, s, s, 14 * sc, .58)      # no celular o item aparece dentro do botão TIRO
+	if r.item != null and r.roll <= 0 and not touchy:
 		var gl := StyleBoxFlat.new(); gl.draw_center = false; gl.set_corner_radius_all(int(14 * sc)); gl.set_border_width_all(2); gl.border_color = Color.html(Race.ITEMS[r.item][1]); gl.shadow_color = Color(gl.border_color, .35 + .15 * sin(NOW * 6)); gl.shadow_size = int(9 * sc); Cv.ci.draw_style_box(gl, Rect2(ix, iy, s, s))
-	if r.item != null:
+	if r.item != null and not touchy:
 		var k: String = Race.ITEMK[int(floor(R.time * 14)) % 6] if r.roll > 0 else r.item; var it: Array = Race.ITEMS[k]
 		itemIcon(k, ix + s / 2, iy + s / 2, s * .34, it[1]); F.call(600, 14); Cv.fill_style = it[1]; Cv.text_align = 'center'; Cv.fill_text(it[0], ix + s / 2, iy + s + 4 * sc); Cv.text_align = 'left'
 	if r.shield > 0:
-		F.call(600, 14); Cv.fill_style = '#7df9ff'; Cv.text_align = 'right'; Cv.fill_text('escudo ' + str(int(ceil(r.shield))) + 's', ix + s, iy - 20 * sc); Cv.text_align = 'left'
+		F.call(600, 14); Cv.fill_style = '#7df9ff'; Cv.text_align = 'right'; Cv.fill_text('escudo ' + str(int(ceil(r.shield))) + 's', ix + s, iy + (s - 20 * sc if touchy else -20 * sc)); Cv.text_align = 'left'
 	# minimapa
 	var ms := minf(130 * sc, v.h * .3); var mx: float = v.x + v.w - ms / 2 - 16 * sc; var my: float = v.y + ms / 2 + 14 * sc
 	plate(mx - ms / 2 - pad, my - ms / 2 - pad, ms + pad * 2, ms + pad * 2, 16 * sc, .42)

@@ -82,7 +82,7 @@ static func screen(id: String, content: Control, pad := 16.0) -> Control:
 	var c := CenterContainer.new(); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; m.add_child(c)
 	c.add_child(content)
 	s.visible = false; root.add_child(s); screens[id] = s
-	s.set_meta("content", content)
+	s.set_meta("content", content); s.set_meta("pad", pad)
 	return s
 
 # ---------- montagem ----------
@@ -147,20 +147,23 @@ static func _menu() -> void:
 	p.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; p.custom_minimum_size.x = 420; W.menuP = p
 	var pm := MarginContainer.new(); pm.add_theme_constant_override("margin_top", 12); pm.add_theme_constant_override("margin_bottom", 24); pm.add_child(p); W.menuPM = pm
 	var pc := CenterContainer.new(); pc.add_child(pm); box.add_child(pc)
-	var col := vbox(12); col.custom_minimum_size.x = 320; W.menuCol = col
+	var all := vbox(12); all.custom_minimum_size.x = 320; W.menuAll = all
+	var col := GridContainer.new(); W.menuCol = col
 	var bs := [btn('Correr', 'main', 18, 52, func(): G.mode = 'select'; renderSelect(); showScreen('select')),
 		btn('Campeonato', '', 18, 52, func(): showScreen('champ')),
 		btn('Construir pista', '', 18, 52, func(): Bld.openBuilder()),
 		btn('Como jogar', '', 18, 52, func(): showScreen('help')),
 		btn('Controles', '', 18, 52, func(): openCtl('menu'))]
-	for b in bs: col.add_child(b)
+	all.add_child(bs[0]); all.add_child(col)
+	for b in bs.slice(1): col.add_child(b)
 	W.menuBtns = bs
 	W.fsBtn = btn('Tela cheia', '', 18, 52, func(): toggleFs()); col.add_child(W.fsBtn)
 	W.sndBtn = btn('Som: ligado', '', 18, 52, func(): _toggle_snd()); col.add_child(W.sndBtn)
 	W.gfxBtn = btn('', '', 18, 52, func(): _toggle_gfx()); col.add_child(W.gfxBtn)
-	W.menuBtns.append_array([W.fsBtn, W.sndBtn, W.gfxBtn])
+	W.menuBtns.append_array([W.fsBtn, W.sndBtn, W.gfxBtn]); W.fsBtn.visible = not OS.has_feature("mobile") and not G.ISTOUCH
+	for b in W.menuBtns: b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_child(vol_row('m')); col.add_child(vol_row('f'))
-	var cc := CenterContainer.new(); cc.add_child(col); box.add_child(cc)
+	var cc := CenterContainer.new(); cc.add_child(all); box.add_child(cc)
 	screen('menu', box)
 	_labels()
 
@@ -212,6 +215,7 @@ static func _vol(k: String, dv: int) -> void:
 # ---------- escolha de pista ----------
 const SEGS := {gm=[['race', 'Corrida'], ['elim', 'Eliminação'], ['tt', 'Relógio'], ['battle', 'Batalha']], players=[[1, '1'], [2, '2']], ai=[[0, '0'], [1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5'], [6, '6'], [7, '7']],
 	laps=[[1, '1'], [2, '2'], [3, '3'], [5, '5'], [7, '7']], diff=[[0, 'Fácil'], [1, 'Normal'], [2, 'Difícil']], auto=[[1, 'Sim'], [0, 'Não']],
+	tauto=[[1, 'Sim'], [0, 'Não']], dir=[['tilt', 'Inclinação'], ['setas', 'Setas na tela']], sens=[[0, 'Baixa'], [1, 'Média'], [2, 'Alta']],
 	ship1=[[0, 'Flecha'], [1, 'Catamarã'], [2, 'Agulha'], [3, 'Manta'], [4, 'Martelo']], ship2=[[0, 'Flecha'], [1, 'Catamarã'], [2, 'Agulha'], [3, 'Manta'], [4, 'Martelo']]}
 
 static func seg(k: String, wrap := true) -> Container:
@@ -263,8 +267,8 @@ static func _select() -> void:
 	# corrida
 	var cf := vbox(7); W.selCf = cf
 	W.h2cf = lbl('Corrida', 20, INK, 700); cf.add_child(W.h2cf)
-	cf.add_child(_cfg_row('Modo', 'gm', true)); cf.add_child(_cfg_row('Jogadores', 'players', false)); cf.add_child(_cfg_row('Adversários', 'ai', true))
-	cf.add_child(_cfg_row('Voltas', 'laps', false)); cf.add_child(_cfg_row('Dificuldade', 'diff', false)); cf.add_child(_cfg_row('Acelerar sozinho', 'auto', false))
+	cf.add_child(_cfg_row('Modo', 'gm', true)); W.playR = _cfg_row('Jogadores', 'players', false); cf.add_child(W.playR); cf.add_child(_cfg_row('Adversários', 'ai', true))
+	cf.add_child(_cfg_row('Voltas', 'laps', false)); cf.add_child(_cfg_row('Dificuldade', 'diff', false)); W.autoR = _cfg_row('Acelerar sozinho', 'auto', false); cf.add_child(W.autoR); W.tautoR = _cfg_row('Acelerar sozinho', 'tauto', false); cf.add_child(W.tautoR)
 	W.goRace = btn('Largar!', 'main', 18, 44, func(): var t: Dictionary = G.allTracks()[G.selIdx]; G.raceDef = {name=t.name, pieces=t.pieces}; Race.startRace(G.raceDef, {from='select'}))
 	W.goRace.size_flags_horizontal = Control.SIZE_EXPAND_FILL; cf.add_child(W.goRace)
 	var row := hbox(8)
@@ -371,6 +375,9 @@ static func _sel_info() -> void:
 	W.selInfo.text = str(t.get("desc", 'Pista montada por você.')) + ((' Recorde: ' + Hud.fmt(rec.t) + ' (' + rec.who + ', ' + str(rec.laps) + (' volta).' if int(rec.laps) == 1 else ' voltas).')) if rec != null else '')
 
 static func renderCfg() -> void:
+	var ph := Inp.phone()      # celular sem joystick: um jogador só, com o acelerador automático dele
+	if ph: G.cfg.players = 1
+	W.playR.visible = not ph; W.autoR.visible = not ph; W.tautoR.visible = ph
 	_sel_info()
 	W.ship2L.visible = int(G.cfg.players) > 1
 	for s in W.segs:
@@ -379,7 +386,8 @@ static func renderCfg() -> void:
 		for e in SEGS[k]:
 			var v = e[0]
 			var b := btn(e[1], 'on', 14 if not _short() else 12, 34 if not _short() else 30, func():
-				G.cfg[k] = v; Save.set_v('cf_cfg', G.cfg); renderCfg())
+				G.cfg[k] = v; Save.set_v('cf_cfg', G.cfg); renderCfg()
+				if k in ['dir', 'sens', 'tauto']: controls_changed.call_deferred())
 			pad_btn(b, 9 if not _short() else 6, 5 if not _short() else 3); b.custom_minimum_size.x = 34 if not _short() else 28
 			var sk = skin(b); sk.radius = 8; sk.kind = ''; sk.sel = str(G.cfg.get(k)) == str(v)
 			s.add_child(b)
@@ -431,7 +439,7 @@ const HELP := [['Jogador 1', 'A / D inclina · Z / C gira 90° · V cockpit · W
 	['Jogador 2', '← / → inclina · [ / ] gira 90° · \' cockpit · ↑ acelera · ↓ freia · , / . freio aerodinâmico · Enter usa item · Shift direito turbo da volta'],
 	['Sozinho', 'Setas e WASD funcionam; Espaço ou Enter usa item'],
 	['Controle', 'Padrão: analógico ou direcional vira · X/RT acelera · Círculo/LT freia · LB/RB freio aerodinâmico · analógico direito gira 90° · Select troca a câmera · Quadrado usa item · Triângulo turbo da volta · Start pausa. Troque tudo em Controles no menu.'],
-	['Toque', '◀ ▶ viram (arraste entre eles para dosar a inclinação) · ACEL acelera · FREIO · ITEM · TURBO · 90◀ ▶90 giram de lado · CAM troca a câmera'],
+	['Celular', 'Gire o aparelho como um volante para virar. A nave acelera sozinha e freia nas curvas fechadas, onde faz o drift e sai com um turbo. TIRO usa o item que você pegou · TURBO solta o turbo da volta · 90◀ ▶90 deixam a nave de lado · CAM troca a câmera. Em Controles dá para trocar a inclinação por setas na tela, mudar a sensibilidade e desligar o acelerador automático.'],
 	['Pausa', 'Esc, P, Start ou o botão Voltar do Android'],
 	['Tela cheia', 'Tecla F (ou o botão no menu principal e na pausa)'],
 	['Menus', 'Com o controle: direcional ou analógico navega, o X confirma (como o clique do mouse) e o Triângulo volta. No construtor, o analógico direito gira a vista e os gatilhos dão zoom.'],
@@ -451,11 +459,12 @@ static func _help() -> void:
 	var sc := ScrollContainer.new(); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; p.add_child(sc); W.helpScroll = sc
 	var v := vbox(8); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.add_child(v)
 	v.add_child(lbl('Como jogar', 26, INK, 700))
-	var g := vbox(0)
+	var g := vbox(0); W.helpRows = []
 	for row in HELP:
 		var a := lbl(row[0], 15, CY); a.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		var b := lbl(row[1], 15, INK, 400, true)
-		g.add_child(trow([a, b], [128, -1], Vector2(8, 6)))
+		var tr := trow([a, b], [128, -1], Vector2(8, 6)); g.add_child(tr)
+		W.helpRows.append([tr, 'cel' if row[0] == 'Celular' else ('tecla' if row[0] in ['Jogador 1', 'Jogador 2', 'Sozinho', 'Controle', 'Tela cheia', 'Menus', 'Freio aerodinâmico', 'Drift'] else '')])
 	v.add_child(g)
 	var items := [['Míssil', '#ff4d6d', ' persegue quem está à sua frente.'], ['Mina', '#ff9a2e', ' fica na pista atrás de você.'], ['Laser', '#ff6bff', ' acerta na hora quem está logo à frente.'],
 		['Pulso', '#7da8ff', ' atordoa todo mundo por perto.'], ['Escudo', '#7df9ff', ' segura um ataque.'], ['Turbo', '#ffe14d', ' dispara a nave. As faixas amarelas na pista também.']]
@@ -470,15 +479,18 @@ static func _help() -> void:
 # ---------- pausa ----------
 static func _pause() -> void:
 	var p := panel_box(340)
-	var v := vbox(10); v.custom_minimum_size.x = 296; p.add_child(v)
+	var v := vbox(10); v.custom_minimum_size.x = 296; p.add_child(v); W.pauseV = v
+	var g := GridContainer.new(); W.pauseG = g
+	for k in ["h_separation", "v_separation"]: g.add_theme_constant_override(k, 10)
 	var h := lbl('Pausa', 26, INK, 700); h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(h)
 	v.add_child(btn('Continuar', 'main', 15, 44, func(): pause(false)))
-	v.add_child(btn('Reiniciar corrida', '', 15, 44, func(): Race.startRace(G.raceDef, {from=G.race.from})))
-	v.add_child(btn('Controles', '', 15, 44, func(): openCtl('pause')))
-	W.pCam = btn('Câmera: externa', '', 15, 44, func(): Race.toggleCock(0)); v.add_child(W.pCam)
-	v.add_child(vol_row('m')); v.add_child(vol_row('f'))
-	W.pFs = btn('Tela cheia', '', 15, 44, func(): toggleFs()); v.add_child(W.pFs)
-	W.pGfx = btn(W.gfxBtn.text, '', 15, 44, func(): _toggle_gfx()); v.add_child(W.pGfx)
+	v.add_child(g)
+	g.add_child(btn('Reiniciar corrida', '', 15, 44, func(): Race.startRace(G.raceDef, {from=G.race.from})))
+	g.add_child(btn('Controles', '', 15, 44, func(): openCtl('pause')))
+	W.pCam = btn('Câmera: externa', '', 15, 44, func(): Race.toggleCock(0)); g.add_child(W.pCam)
+	W.pFs = btn('Tela cheia', '', 15, 44, func(): toggleFs()); g.add_child(W.pFs); W.pFs.visible = W.fsBtn.visible
+	W.pGfx = btn(W.gfxBtn.text, '', 15, 44, func(): _toggle_gfx()); g.add_child(W.pGfx); g.add_child(vol_row('m')); g.add_child(vol_row('f'))
+	for c in g.get_children(): c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.add_child(btn('Sair da corrida', '', 15, 44, func():
 		G.paused = false
 		if G.champ != null:
@@ -581,7 +593,7 @@ static func showResults() -> void:
 		nm.add_theme_font_override("normal_font", font(400)); nm.add_theme_font_size_override("normal_font_size", 16); nm.add_theme_color_override("default_color", col)
 		nm.text = "[color=" + rr[1] + "]■[/color] " + str(rr[2]).replace("[", "(")
 		var l4 := lbl(rr[4], 16, col); l4.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		tab.add_child(trow([lbl(rr[0], 16, col), nm, lbl(rr[3], 16, col), l4], [34, -1, 0, 90]))
+		tab.add_child(trow([lbl(rr[0], 16, col), nm, lbl(rr[3], 16, col), l4], [34, -1, 0, 90], Vector2(8, 3 if _short() else 7)))
 	W.rAgain.text = ('Novo campeonato' if G.champ.done else 'Próxima pista ▶') if G.champ != null else 'Correr de novo'
 	W.rBack.text = ('Menu' if G.champ.done else 'Abandonar campeonato') if G.champ != null else ('Voltar ao construtor' if R.from == 'builder' else 'Escolher pista')
 	if G.champ != null and G.champ.done: Snd.sfx('finish')
@@ -592,6 +604,16 @@ static func _ctl() -> void:
 	var p := panel_box(720); W.ctlPanel = p
 	var sc := ScrollContainer.new(); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; p.add_child(sc); W.ctlScroll = sc
 	var v := vbox(8); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.add_child(v)
+	var ph := vbox(8); W.ctlPhone = ph; v.add_child(ph)
+	ph.add_child(lbl('Controles do celular', 26, INK, 700))
+	ph.add_child(_cfg_row('Direção', 'dir', false)); W.sensR = _cfg_row('Sensibilidade da inclinação', 'sens', false); ph.add_child(W.sensR)
+	var tb := Control.new(); tb.custom_minimum_size.y = 26; tb.draw.connect(func():      # mostra ao vivo quanto o aparelho está inclinado
+		var w := tb.size.x; var x := Inp.tilt()
+		tb.draw_rect(Rect2(0, 10, w, 6), Color(.54, .36, 1, .3)); tb.draw_rect(Rect2(w / 2 - 1, 5, 2, 16), SOFT); tb.draw_circle(Vector2(w / 2 + x * (w / 2 - 10), 13), 10, CY, true, -1, true))
+	ph.add_child(tb); W.tiltBar = tb
+	ph.add_child(_cfg_row('Acelerar sozinho', 'tauto', false))
+	ph.add_child(lbl('Segure o celular deitado e gire como um volante. No automático a nave também freia sozinha nas curvas fechadas. Com um joystick ligado, os controles dele aparecem aqui.', 14, MUTED, 400, true))
+	var outer := v; v = vbox(8); W.ctlJoy = v; outer.add_child(v)
 	v.add_child(lbl('Controles do joystick', 26, INK, 700))
 	var row := hbox(10); W.ctlP = seg('_ctlP', false); W.segs.erase(W.ctlP); row.add_child(W.ctlP)
 	W.ctlPad = OptionButton.new(); W.ctlPad.size_flags_horizontal = Control.SIZE_EXPAND_FILL; W.ctlPad.add_theme_font_override("font", font(400)); W.ctlPad.add_theme_font_size_override("font_size", 15)
@@ -603,13 +625,22 @@ static func _ctl() -> void:
 	var dzr := hbox(10); dzr.add_child(lbl('Zona morta do analógico', 15)); W.ctlDz = seg('_dz', false); W.segs.erase(W.ctlDz); dzr.add_child(W.ctlDz); v.add_child(dzr)
 	v.add_child(lbl('Toque num quadro e aperte o botão (ou mova o analógico) que quer usar. Cada ação aceita dois comandos. Esc cancela, Backspace apaga.', 14, MUTED, 400, true))
 	var r2 := hbox(10)
-	r2.add_child(btn('Restaurar padrão', '', 15, 44, func(): var pc := padCfg_pc(); Inp.padCfg.p[CT.pi] = {pad=pc.pad, dz=.2, map=Inp.DEFMAP()}; Inp.savePad(); CT.cap = null; renderCtl()))
+	W.ctlDef = btn('Restaurar padrão', '', 15, 44, func(): var pc := padCfg_pc(); Inp.padCfg.p[CT.pi] = {pad=pc.pad, dz=.2, map=Inp.DEFMAP()}; Inp.savePad(); CT.cap = null; renderCtl()); r2.add_child(W.ctlDef)
 	r2.add_child(btn('Pronto', 'main', 15, 44, func(): closeCtl()))
-	v.add_child(r2)
+	outer.add_child(r2)
 	screen('ctl', p)
 
 static func padCfg_pc() -> Dictionary: return Inp.padCfg.p[CT.pi]
+## celular sem joystick mostra só os controles do celular; os botões da corrida acompanham o que foi escolhido
+static func controls_changed() -> void:
+	if not W.has("ctlPhone"): return
+	var ph := Inp.phone()
+	W.ctlPhone.visible = ph; W.ctlJoy.visible = not ph; W.ctlDef.visible = not ph; W.sensR.visible = Inp.tilting(); W.tiltBar.visible = Inp.tilting()
+	for r in W.helpRows: r[0].visible = (ph and r[1] != 'tecla') or (not ph and r[1] != 'cel')
+	if cur == 'select' or cur == 'ctl': renderCfg()
+	relayout()
 static func openCtl(from: String) -> void:
+	renderCfg(); controls_changed()
 	CT.open = 1; CT.from = from; CT.cap = null; renderCtl(); showScreen('ctl')
 static func closeCtl() -> void:
 	CT.open = 0; CT.cap = null
@@ -678,6 +709,7 @@ static func capPoll() -> void:
 			pc.map[CT.cap.act][CT.cap.slot] = got; CT.cap = null; Inp.savePad(); Snd.sfx('click'); renderCtl(); return
 
 static func ctlLive() -> void:
+	if W.tiltBar.is_visible_in_tree(): W.tiltBar.queue_redraw(); return
 	var pc := padCfg_pc(); var gp := Inp.padFor(CT.pi)
 	for k in _dots:
 		var on := Inp.aVal(gp, k, pc) > .3
@@ -769,7 +801,7 @@ static func pause(on: bool) -> void:
 static func setTouch() -> void:
 	var on: bool = G.mode == 'race' and G.race != null and not G.race.demo
 	touch.visible = on and G.ISTOUCH and not G.paused      # esconder solta todos os dedos
-	pauseBtn.visible = on; camBtn.visible = on and G.ISTOUCH
+	pauseBtn.visible = on and not G.paused; camBtn.visible = on and G.ISTOUCH and not G.paused
 
 ## botão Voltar do Android: pausa na corrida; nos menus volta uma tela
 static func androidBack() -> void:
@@ -867,9 +899,10 @@ static func navBack() -> void:
 # ---------- disposição responsiva (os @media do CSS) ----------
 static func relayout() -> void:
 	if root == null: return
-	var w := G.W; var h := G.H
+	var w := G.W - G.SL - G.SR; var h := G.H
 	for id in screens:
-		var c: Control = screens[id].get_meta("content")
+		var c: Control = screens[id].get_meta("content"); var pd: float = screens[id].get_meta("pad"); var mc: Control = screens[id].get_child(0)
+		mc.add_theme_constant_override("margin_left", int(pd + G.SL)); mc.add_theme_constant_override("margin_right", int(pd + G.SR))
 		if c.has_meta("maxw"): c.custom_minimum_size.x = minf(c.get_meta("maxw"), w - 32)
 		if c is PanelContainer:
 			for ch in c.get_children():
@@ -881,11 +914,14 @@ static func relayout() -> void:
 		W.title.fs = clampf(h * .07, 34, 60) if small else clampf(w * .09, 40, 84)
 		W.title.update_size()
 		W.menuPM.add_theme_constant_override("margin_top", 8 if small else 12); W.menuPM.add_theme_constant_override("margin_bottom", 14 if small else 24)
-		W.menuCol.add_theme_constant_override("separation", 8 if small else 12)
+		var low := h <= 560      # celular deitado: duas colunas, sem o texto de apresentação, tudo cabe sem rolar
+		W.menuCol.columns = 2 if low else 1; W.menuAll.custom_minimum_size.x = 560 if low else 320; W.menuPM.visible = not low
+		for k in ["h_separation", "v_separation"]: W.menuCol.add_theme_constant_override(k, 8 if small else 12)
+		W.menuAll.add_theme_constant_override("separation", 8 if small else 12); W.title.get_parent().add_theme_constant_override("separation", 10 if low else 0)
 		for b in W.menuBtns:
 			b.custom_minimum_size.y = 44 if small else 52; b.add_theme_font_size_override("font_size", 16 if small else 18)
 		W.menuP.custom_minimum_size.x = minf(420, w - 40)
-		# celular deitado (tela baixa): o menu rola
+		if W.has("pauseV"): W.pauseG.columns = 2 if low else 1; W.pauseV.custom_minimum_size.x = 560 if low else 296
 	# ajuda, controles, resultado: rolam se não couber
 	for k in ["helpScroll", "ctlScroll", "resScroll"]:
 		if W.has(k):
@@ -928,6 +964,7 @@ static func relayout() -> void:
 			var rows := ceili(float(tl.get_child_count()) / tl.columns)
 			var ch := _card_h() + (40 if not _short() else 34) + 12 + 8
 			W.tlScroll.custom_minimum_size = Vector2(cw1, minf(rows * ch, h - 240))
+		W.selCf.add_theme_constant_override("separation", 4 if short else 7)
 		W.shipPrev.custom_minimum_size.y = 72 if narrow else (90 if h <= 560 else 140)
 		p.custom_minimum_size.x = minf(1280, w - 20)
 		if narrow:

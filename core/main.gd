@@ -33,7 +33,9 @@ func _ready() -> void:
 ## "px CSS" como no navegador: tela física / devicePixelRatio (densidade/160 no Android, escala da tela no PC)
 func _dpr() -> float:
 	if OS.has_feature("mobile"):
-		return clampf(DisplayServer.screen_get_dpi() / 160.0, 1.0, 4.0)
+		# a tela lógica do celular nunca é menor que 860 × 430: tudo foi arrumado para caber nesse tamanho
+		var ws := DisplayServer.window_get_size()
+		return maxf(.5, minf(clampf(DisplayServer.screen_get_dpi() / 160.0, 1.0, 4.0), minf(ws.x / 860.0, ws.y / 430.0)))
 	return maxf(1.0, DisplayServer.screen_get_scale())
 
 var _ws := Vector2i.ZERO
@@ -46,11 +48,23 @@ func _on_resize() -> void:
 	get_window().content_scale_size = cs
 	G.W = cs.x; G.H = cs.y
 
+## recorte da câmera (furo ou entalhe): muda de lado quando o celular é virado, sem mudar o tamanho da janela
+var _sn := 0
+func _safe() -> void:
+	_sn -= 1
+	if _sn > 0: return
+	_sn = 30; var l := 0.0; var r := 0.0
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--recorte="): l = float(a.substr(10))
+	if OS.has_feature("mobile") and _ws.x > 0:
+		var s := DisplayServer.get_display_safe_area(); var k := G.W / _ws.x
+		if s.size.x > 0: l = clampf(s.position.x * k, 0, 80); r = clampf((_ws.x - s.end.x) * k, 0, 80)
+	if absf(l - G.SL) > .5 or absf(r - G.SR) > .5: G.SL = l; G.SR = r; Ui.relayout()
+
 func _process(delta: float) -> void:
-	_on_resize()
+	_on_resize(); _safe()
 	var dt := minf(.05, delta); G.dt_ = dt if dt > 0 else 1.0 / 60; G.NOW = Time.get_ticks_msec() / 1000.0; Rd.NOW = G.NOW
 	if _test != "": dt = 1.0 / 60; G.dt_ = dt
-	Inp.pollPads()
+	Inp.pollPads(); Inp.pollTilt(G.dt_)
 	if G.mode == 'builder': Bld.drawBuilder()
 	elif G.race != null:
 		if not G.paused and G.mode != 'results':

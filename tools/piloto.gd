@@ -1,6 +1,6 @@
 extends RefCounted
 ## Piloto simulado "humano" e medições de voo. Uso (sem janela):
-##   godot --headless --audio-driver Dummy --path . -- --test=fis_MODO [--pistas=0,1] [--pil=tecl,anal] [--dif=0,1,2] [--sem=2] [--voltas=2]
+##   godot --headless --audio-driver Dummy --path . -- --test=fis_MODO [--pistas=0,1] [--pil=tecl,anal,cel] [--dif=0,1,2] [--sem=2] [--voltas=2]
 ## MODO: solo (sem rivais) | corrida (5 rivais) | solta (só acelera, sem virar) | resp (degrau de comando) | camera | ia
 ## O piloto vê o mundo com atraso de reação (0,18–0,22 s), erra a leitura das curvas (±20%), tem mão trêmula, e aperta
 ## teclas de verdade (Inp.KEYS) ou move um analógico simulado (Inp.SIM): tudo passa pela leitura de comandos do jogo.
@@ -18,7 +18,7 @@ func ints(s: String) -> Array: return Array(s.split(",")).map(func(x): return in
 
 func reset() -> void:
 	buf = []; react = 12; errK = 1.0; errV = 1.0; wander = 0.0; noise = 0.0; tErr = 0.0; key = 0; tKey = 0.0; itT = 1.0; ltT = 0.0; brk = 0; tBrk = 0.0; kn = 0
-	Inp.KEYS.clear(); Inp.SIM = null
+	Inp.KEYS.clear(); Inp.SIM = null; G.ISTOUCH = kind == 'cel'; Inp.SIMTILT = 0.0 if kind == 'cel' else null      # cel: inclinação do celular, acelerador automático, sem freio
 
 func pilot(r: Dictionary) -> void:
 	var R: Dictionary = G.race; var T: Trk.TrackT = R.T
@@ -67,6 +67,9 @@ func pilot(r: Dictionary) -> void:
 			elif st0 * key < .12: nk = 0 if st0 * key > -.4 else -key
 			if nk != key: key = nk; tKey = .07 + randf() * .05
 		Inp.KEYS['KeyA'] = 1 if key < 0 else 0; Inp.KEYS['KeyD'] = 1 if key > 0 else 0
+	elif kind == 'cel':
+		var x := clampf(st0 + noise * .3, -1, 1); var g: float = signf(x) * (1.5 + 26.5 * inv_expo(absf(x))) if absf(x) > .03 else 0.0
+		Inp.SIMTILT += (g - Inp.SIMTILT) * (1 - exp(-DT / .11))      # girar o aparelho é mais lento que mexer o polegar
 	else:
 		# mão humana: 120 ms de atraso muscular e tremor; compensa a curva do analógico (aprende em minutos)
 		var x := clampf(st0 + noise * .25, -1, 1)
@@ -83,7 +86,7 @@ func pilot(r: Dictionary) -> void:
 	if tBrk <= 0:
 		var nb := 2 if v > vc * 1.1 else (1 if v > vc * 1.0 else 0)
 		if nb != brk: brk = nb; tBrk = .12
-	Inp.KEYS['KeyW'] = 1 if brk == 0 else 0; Inp.KEYS['KeyS'] = 1 if brk == 2 else 0
+	if kind != 'cel': Inp.KEYS['KeyW'] = 1 if brk == 0 else 0; Inp.KEYS['KeyS'] = 1 if brk == 2 else 0
 	# itens e turbo da volta com calma
 	Inp.KEYS['Space'] = 0; Inp.KEYS['KeyR'] = 0
 	if r.item != null and r.roll <= 0:

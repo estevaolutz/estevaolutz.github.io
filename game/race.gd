@@ -428,6 +428,19 @@ static func aiInput(r: Dictionary) -> Dictionary:
 		if fi: r.useT = .2 if r.pers == 'agressivo' else .5 + randf() * 1.5
 	return {st=st, ac=ac, br=br, fi=fi, kn=kn, ab=0.0, tb=0, cm=0}
 
+## acelerador automático do celular (não há botão de freio): alivia e freia sozinho quando a curva à frente não dá para fazer de
+## acelerador no fundo. Freando com a nave inclinada entra o drift de sempre, com o mini-turbo na saída.
+static func autoGas(pi: int) -> Vector2i:
+	for r in G.race.racers:
+		if not r.human or r.pi != pi: continue
+		var T: Trk.TrackT = G.race.T; var mk := 0.0
+		for q in range(0, int(r.v * .9) + 10, 9):
+			var i := int(fposmod(r.s + q, T.L) / T.ds) % T.N; mk = maxf(mk, absf(T.K[i]) * cenK(T.K[i], T.B[i]))
+		var vc := sqrt(.88 * LAT * sin(BANKMAX) / maxf(mk, 1e-4))
+		if r.v > vc * (1.0 if r.drift else 1.08): return Vector2i(0, 1)
+		return Vector2i(0 if r.v > vc else 1, 0)
+	return Vector2i(1, 0)
+
 static func _cmp_rank(a: Dictionary, b: Dictionary) -> float:
 	var R: Dictionary = G.race
 	var x: float = a.out - b.out
@@ -459,7 +472,7 @@ static func updRace(dt: float) -> void:
 		R.beeps = 0; Snd.sfx('go')
 		for r in R.racers:
 			if r.human:
-				if r.acP and r.goT > -.6 and r.goT < 0 and not G.cfg.auto:      # apertou no último instante da contagem
+				if r.acP and r.goT > -.6 and r.goT < 0 and not G.cfg.auto and not Inp.phoneAuto():      # apertou no último instante da contagem
 					r.boost = 1.3; r.v = 26.0; msg(r, 'Largada perfeita!', 1.2); Snd.sfx('turbo', .7); rumble(r, .5, .4, .4)
 			elif randf() < [.1, .45, .6][int(G.cfg.diff)]: r.boost = .8; r.goD = 0.0
 	# ranking e elástico

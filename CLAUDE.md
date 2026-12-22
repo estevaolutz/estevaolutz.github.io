@@ -76,8 +76,12 @@ Constantes no topo de `game/race.gd`:
 ## Telas e plataforma
 - Android em **paisagem** (sensor). Tecla **F** = tela cheia (regra do Estevão em todos os projetos; nunca usar F
   para outra coisa). Botão **Voltar do Android** = pausar na corrida; nos menus, volta uma tela.
-- Controles de toque (`ui/touch.gd`): os mesmos botões redondos do original (◀ ▶ 90◀ ▶90 FREIO ITEM TURBO ACEL),
-  multitoque, e arrastar o dedo entre ◀ e ▶ dá inclinação proporcional (como um analógico).
+- **Controle no celular (22/12/2026, pedido do Estevão)**: inclinação do aparelho + `Acelerar sozinho` já ligado; na tela só 90◀ ▶90, TURBO e TIRO.
+  `Inp.phone()` = toque sem joystick conectado; com joystick (projetor) nada disso vale e os botões somem. `cfg.dir` tilt/setas, `cfg.sens` 0–2, `cfg.tauto`
+  (separado de `cfg.auto`, que é do teclado e do joystick). Ângulo pelo sensor de gravidade (`Inp.pollTilt`; precisa de `sensors/enable_*` no project.godot).
+  `Race.autoGas` alivia e freia nas curvas fechadas (e com isso faz o drift). Medir com `--pil=cel` no piloto simulado.
+- **Tela do celular**: sempre horizontal; a tela lógica nunca é menor que 860 × 430 (`main._dpr`) e tudo tem de caber nisso sem rolar (menu, escolha, pausa,
+  resultado). `G.SL`/`G.SR` = recorte da câmera. Capturar com `RES=860x430 bash tools/shot.sh CENA N saida.png --touch [--recorte=40]`.
 - Gráficos automático/completo/médio/leve (menu e pausa; `cfg.perf`, `core/quality.gd`). Muda o custo, não a cor: resolução
   do 3D (640/1000/1440 linhas), alcance da vista, prédios extras, partículas, distorção e borrão do turbo. O automático
   começa em médio no celular e desce sozinho se o quadro passar de 24 ms.

@@ -164,5 +164,5 @@ fromHash();
 requestAnimationFrame(frame);
 if (document.fonts) { document.fonts.ready.then(() => { renderBin(); layerKey = null; }); Promise.all(['30px "Patrick Hand"', '28px Bangers'].map(f => document.fonts.load(f).catch(() => {}))).then(() => { layerKey = null; }); }
 window.addEventListener('resize', () => { layerKey = null; });
-window.__mm = { get sim() { return sim; }, get placed() { return placed; }, set placed(v) { placed = v; rebuildEdit(); renderBin(); }, get sel() { return sel; }, get drag() { return drag; }, get level() { return level; }, get running() { return running; }, startRun, stopRun, loadLevel, get AC() { return AC; }, SOM, MUS, FX, save };
+window.__mm = { get sim() { return sim; }, get placed() { return placed; }, set placed(v) { placed = v; rebuildEdit(); renderBin(); }, get sel() { return sel; }, get drag() { return drag; }, get level() { return level; }, get running() { return running; }, alca() { return sel >= 0 ? handleOf(placed[sel]) : null; }, startRun, stopRun, loadLevel, get AC() { return AC; }, SOM, MUS, FX, save };
 }

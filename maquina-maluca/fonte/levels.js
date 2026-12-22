@@ -22,14 +22,14 @@
     dica: 'Os dominós estão debaixo de um telhado. A bola só entra pela direita: leve-a para lá e faça-a voltar.',
     fixed: [...inicio, piso(), { type: 'tijolos', x: 430, y: 452, len: 460 }, { type: 'tijolos', x: 380, y: 350, len: 360 }, ...[0, 1, 2, 3, 4, 5, 6, 7].map(i => ({ type: 'domino', x: 250 + i * 32, y: 416 }))],
     bin: { rampa_longa: 1, rampa: 1 }, goals: [{ type: 'derrubar' }],
-    sol: [{ type: 'rampa_longa', x: 430, y: 290, angle: 12 }, { type: 'rampa', x: 620, y: 390, angle: -25 }],
+    sol: [{ type: 'rampa_longa', x: 410, y: 275, angle: 9 }, { type: 'rampa', x: 575, y: 410, angle: -14 }],
   },
     {
     nome: 'Pula, pula', nivel: 'F',
-    dica: 'Pegue a estrela e faça a bola de basquete pular o muro até a cesta. A cama elástica lança; a rampa leva a bola até ela.',
-    fixed: [{ type: 'basquete', x: 120, y: 60 }, { type: 'tijolos', x: 600, y: 500, len: 240, angle: 90 }, piso(), { type: 'cesta', id: 'c', x: 820, y: 584 }, { type: 'funil', x: 820, y: 500 }, { type: 'estrela', x: 541, y: 143 }],
+    dica: 'Pegue a estrela e faça a bola de basquete pular o muro até a cesta. A rampa leva a bola; a cama elástica joga para dentro do funil.',
+    fixed: [{ type: 'basquete', x: 120, y: 60 }, { type: 'tijolos', x: 600, y: 500, len: 240, angle: 90 }, piso(), { type: 'cesta', id: 'c', x: 820, y: 584 }, { type: 'funil', x: 820, y: 500 }, { type: 'estrela', x: 190, y: 170 }],
     bin: { cama: 1, rampa: 1 }, goals: [{ type: 'cesta', id: 'c', kind: 'basquete' }, { type: 'estrelas' }],
-    sol: [{"type": "rampa", "x": 148, "y": 243, "angle": 30}, {"type": "cama", "x": 447, "y": 500, "angle": -9}],
+    sol: [{ type: 'cama', x: 680, y: 445, angle: 29 }, { type: 'rampa', x: 135, y: 165, angle: 41 }],
   },
     {
       nome: 'Gangorra', nivel: 'M',
@@ -44,14 +44,14 @@
       ],
       bin: { rampa_longa: 1, rampa: 1 },
       goals: [{ type: 'alvo', id: 's', kind: 'tenis' }],
-      sol: [{"type": "rampa_longa", "x": 697, "y": 170, "angle": -40}],
+      sol: [{ type: 'rampa_longa', x: 700, y: 140, angle: -42 }],
     },
     {
     nome: 'Ventania', nivel: 'F',
     dica: 'O balão está preso debaixo do teto e o alfinete está longe. Um ventilador sozinho não dá conta.',
     fixed: [{ type: 'tijolos', x: 470, y: 80, len: 860 }, { type: 'balao', x: 140, y: 400 }, { type: 'alfinete', x: 830, y: 118 }, piso()],
     bin: { ventilador: 2 }, goals: [{ type: 'estourar' }],
-    sol: [{ type: 'ventilador', x: 79, y: 148, angle: -6 }, { type: 'ventilador', x: 464, y: 163, angle: -8 }],
+    sol: [{ type: 'ventilador', x: 145, y: 140, angle: -6 }, { type: 'ventilador', x: 440, y: 175, angle: -13 }],
   },
     {
       nome: 'Fogo!', nivel: 'M',
@@ -78,7 +78,7 @@
       ],
       bin: { esteira: 1, rampa_longa: 1, cama: 1 },
       goals: [{ type: 'cesta', id: 'c', kind: 'tenis' }],
-      sol: [{"type": "esteira", "x": 203, "y": 358, "angle": -54}, {"type": "cama", "x": 384, "y": 505, "angle": 11}],
+      sol: [{ type: 'esteira', x: 198, y: 358, angle: -48 }, { type: 'cama', x: 359, y: 470, angle: 13 }],
     },
     {
       nome: 'A grande máquina', nivel: 'D',
@@ -94,7 +94,7 @@
       ],
       bin: { rampa: 1, canhao: 1 },
       goals: [{ type: 'derrubar' }, { type: 'estourar', ids: ['b'] }],
-      sol: [{"type": "rampa", "x": 300, "y": 260, "angle": 40}, {"type": "canhao", "x": 620, "y": 270, "angle": -25}],
+      sol: [{ type: 'rampa', x: 265, y: 225, angle: 26 }, { type: 'canhao', x: 595, y: 275, angle: -27 }],
     },
 // ---------------- FÁCIL ----------------
   {
@@ -102,7 +102,7 @@
     dica: 'Três estrelas: uma no alto, uma na direita e uma lá embaixo à esquerda. A bola vai e volta.',
     fixed: [...inicio, piso(), { type: 'estrela', x: 504, y: 268 }, { type: 'estrela', x: 628, y: 466 }, { type: 'estrela', x: 340, y: 590 }],
     bin: { rampa_longa: 1, rampa: 2 }, goals: [{ type: 'estrelas' }],
-    sol: [{ type: 'rampa_longa', x: 430, y: 300, angle: 12 }, { type: 'rampa', x: 720, y: 460, angle: -40 }, { type: 'rampa', x: 580, y: 520, angle: -30 }],
+    sol: [{ type: 'rampa_longa', x: 395, y: 270, angle: 19 }, { type: 'rampa', x: 750, y: 385, angle: -59 }, { type: 'rampa', x: 595, y: 500, angle: -26 }],
   },
   {
     nome: 'Portal mágico', nivel: 'F',
@@ -120,15 +120,15 @@
   },
   {
     nome: 'Boing!', nivel: 'F',
-    dica: 'Pegue a estrela e mande a bola por cima do muro até o gol. A mola joga a bola para cima; incline-a.',
-    fixed: [{ type: 'futebol', x: 140, y: 60 }, { type: 'tijolos', x: 520, y: 516, len: 200, angle: 90 }, piso(), { type: 'gol', id: 'g', x: 810, y: 571 }, { type: 'estrela', x: 345, y: 380 }],
-    bin: { mola: 1, rampa: 1 }, goals: [{ type: 'gol', id: 'g', kind: 'futebol' }, { type: 'estrelas' }],
-    sol: [{"type": "mola", "x": 84, "y": 453, "angle": 9}, {"type": "rampa", "x": 263, "y": 291, "angle": 107}],
+    dica: 'O gol fica de costas para o muro: a bola tem que passar por cima e voltar. A mola joga a bola para o alto; a rampa, do outro lado, devolve.',
+    fixed: [{ type: 'futebol', x: 140, y: 60 }, { type: 'tijolos', x: 520, y: 516, len: 200, angle: 90 }, piso(), { type: 'gol', id: 'g', x: 605, y: 571, flip: true }],
+    bin: { mola: 1, rampa: 1 }, goals: [{ type: 'gol', id: 'g', kind: 'futebol' }],
+    sol: [{ type: 'mola', x: 140, y: 585, angle: 20 }, { type: 'rampa', x: 800, y: 540, angle: -55 }],
   },
   {
     nome: 'Ovo frágil', nivel: 'F', ovoInteiro: true,
-    dica: 'Leve o ovo até o ninho sem quebrar! A almofada amortece a queda. O ninho é macio.',
-    fixed: [{ type: 'ovo', x: 200, y: 60 }, piso(), { type: 'cesta', id: 'c', x: 610, y: 584 }],
+    dica: 'O ovo desce pela chaminé e chega embaixo com força: só a almofada segura sem quebrar. Depois, uma rampa suave até o ninho, que é macio.',
+    fixed: [{ type: 'ovo', x: 200, y: 60 }, { type: 'tijolos', x: 168, y: 150, len: 240, angle: 90 }, { type: 'tijolos', x: 232, y: 150, len: 240, angle: 90 }, piso(), { type: 'cesta', id: 'c', x: 610, y: 584 }],
     bin: { almofada: 1, rampa_longa: 1 }, goals: [{ type: 'cesta', id: 'c', kind: 'ovo' }],
     sol: [{ type: 'almofada', x: 200, y: 340, angle: 20 }, { type: 'rampa_longa', x: 400, y: 440, angle: 12 }],
   },
@@ -145,7 +145,7 @@
     dica: 'O gol está atrás da vidraça. A bola de futebol é leve: só quebra o vidro se chegar com muita velocidade. A rampa curva transforma queda em corrida.',
     fixed: [{ type: 'futebol', x: 200, y: 60 }, piso(), { type: 'vidro', x: 560, y: 561 }, { type: 'gol', id: 'g', x: 800, y: 571 }],
     bin: { curva: 1, rampa: 1 }, goals: [{ type: 'quebrar' }, { type: 'gol', id: 'g', kind: 'futebol' }],
-    sol: [{ type: 'curva', x: 250, y: 540, angle: 0 }],
+    sol: [{ type: 'curva', x: 210, y: 435, angle: 95, flip: true }],
   },
   {
     nome: 'Tique-taque', nivel: 'M',
@@ -159,7 +159,7 @@
     dica: 'O balão está amarrado. Ponha a tesoura na corda e faça a bolinha bater no cabo dela. O balão solto pega a estrela.',
     fixed: [{ type: 'tenis', x: 150, y: 60 }, { type: 'rampa_longa', x: 260, y: 240, angle: 22 }, piso(), { type: 'balao_preso', x: 560, y: 610 }, { type: 'estrela', x: 560, y: 120 }],
     bin: { tesoura: 1, rampa: 1 }, goals: [{ type: 'estrelas' }],
-    sol: [{"type": "tesoura", "x": 554, "y": 552, "angle": -180}, {"type": "rampa", "x": 478, "y": 314, "angle": -16}],
+    sol: [{ type: 'tesoura', x: 590, y: 550, angle: 145 }, { type: 'rampa', x: 430, y: 350, angle: -21 }],
   },
   {
     nome: 'Kabum!', nivel: 'M',
@@ -177,18 +177,18 @@
   },
   {
     nome: 'Fliperama', nivel: 'M',
-    dica: 'Os para-choques rebatem a bolinha com força. Pegue as três estrelas.',
-    fixed: [{ type: 'tenis', x: 480, y: 40 }, { type: 'bumper', x: 870, y: 240 }, piso(), { type: 'estrela', x: 705, y: 150 }, { type: 'estrela', x: 640, y: 108 }, { type: 'estrela', x: 212, y: 452 }],
+    dica: 'O para-choque rebate a bolinha para o lado oposto de onde ela bate. Pegue as três estrelas: uma logo depois da batida e duas no voo.',
+    fixed: [{ type: 'tenis', x: 480, y: 40 }, { type: 'bumper', x: 870, y: 240 }, piso(), { type: 'estrela', x: 465, y: 405 }, { type: 'estrela', x: 165, y: 395 }, { type: 'estrela', x: 105, y: 465 }],
     bin: { bumper: 2 }, goals: [{ type: 'estrelas' }],
-    sol: [{ type: 'bumper', x: 460, y: 200 }],
+    sol: [{ type: 'bumper', x: 495, y: 455 }],
   },
   // ---------------- DIFÍCIL ----------------
   {
     nome: 'Ignição', nivel: 'D',
     dica: 'Um foguete acende quando algo bate nele. Faça-o voar até a Lua.',
-    fixed: [{ type: 'tenis', x: 150, y: 60 }, { type: 'rampa_longa', x: 260, y: 240, angle: 22 }, piso(), { type: 'alvo', id: 's', x: 700, y: 110 }],
+    fixed: [{ type: 'tenis', x: 150, y: 60 }, { type: 'rampa_longa', x: 260, y: 240, angle: 22 }, piso(), { type: 'alvo', id: 's', x: 515, y: 120 }],
     bin: { foguete: 1, rampa: 1 }, goals: [{ type: 'alvo', id: 's', kind: 'foguete' }],
-    sol: [{"type": "foguete", "x": 656, "y": 538, "angle": 17}],
+    sol: [{ type: 'foguete', x: 160, y: 100, angle: 22 }, { type: 'rampa', x: 190, y: 510, angle: -63 }],
   },
   {
     nome: 'Pena ao vento', nivel: 'D',
@@ -207,16 +207,16 @@
   {
     nome: 'Skate', nivel: 'D',
     dica: 'A rampa curva transforma a queda em velocidade para a frente. Faça a bola voar por cima do muro e derrubar os pinos.',
-    fixed: [{ type: 'boliche', x: 230, y: 60 }, { type: 'tijolos', x: 150, y: 420, len: 300 }, piso(), { type: 'tijolos', x: 480, y: 546, len: 140, angle: 90 }, { type: 'pinos', id: 'p', x: 790, y: 596 }],
+    fixed: [{ type: 'boliche', x: 230, y: 60 }, { type: 'tijolos', x: 150, y: 420, len: 300 }, piso(), { type: 'tijolos', x: 430, y: 586, len: 140, angle: 90 }, { type: 'pinos', id: 'p', x: 695, y: 596 }],
     bin: { curva: 1, gelo: 1 }, goals: [{ type: 'pinos', id: 'p' }],
-    sol: [{ type: 'curva', x: 260, y: 340, angle: -5 }],
+    sol: [{ type: 'curva', x: 245, y: 325, angle: 99, flip: true }, { type: 'gelo', x: 460, y: 230, angle: -19 }],
   },
   {
     nome: 'Catapulta', nivel: 'D',
-    dica: 'A bolinha cai no braço comprido da catapulta e a bola de ferro no braço curto. Lance a bolinha por cima do muro até o cesto de bolinhas.',
-    fixed: [{ type: 'tenis', x: 165, y: 470 }, { type: 'ferro', x: 335, y: 120 }, piso(), { type: 'tijolos', x: 400, y: 556, len: 120, angle: 90 }, { type: 'cesta', id: 'c', x: 490, y: 584 }],
+    dica: 'A bolinha cai no braço comprido da catapulta e a bola de ferro no braço curto. Lance a bolinha por cima do muro: do outro lado, as rampas levam até o cesto.',
+    fixed: [{ type: 'tenis', x: 165, y: 470 }, { type: 'ferro', x: 335, y: 120 }, piso(), { type: 'tijolos', x: 400, y: 556, len: 120, angle: 90 }, { type: 'tijolos', x: 525, y: 519, len: 246, angle: 14 }, { type: 'tijolos', x: 833, y: 482, len: 265, angle: -28 }, { type: 'tijolos', x: 950, y: 270, len: 300, angle: 90 }, { type: 'cesta', id: 'c', x: 680, y: 584 }],
     bin: { alavanca: 1 }, goals: [{ type: 'cesta', id: 'c', kind: 'tenis' }],
-    sol: [{"type": "alavanca", "x": 295, "y": 564, "angle": -10, "flip": true}],
+    sol: [{ type: 'alavanca', x: 300, y: 560, angle: -13, flip: true }],
   },
   {
     nome: 'Efeito borboleta', nivel: 'D',
@@ -232,7 +232,7 @@
     dica: 'O pêndulo já está balançando. Corte a corda na hora certa para a bola de ferro voar até a caçamba.',
     fixed: [{ type: 'pendulo', x: 300, y: 150, angle: 80 }, piso(), { type: 'tijolos', x: 620, y: 562, len: 120 }, { type: 'cesta', id: 'c', x: 620, y: 520 }],
     bin: { tesoura: 1 }, goals: [{ type: 'cesta', id: 'c', kind: 'ferro' }],
-    sol: [{ type: 'tesoura', x: 280, y: 300, angle: -30 }],
+    sol: [{ type: 'tesoura', x: 325, y: 300, angle: -64 }],
   },
   {
     nome: 'Labirinto de canos', nivel: 'D',
@@ -243,10 +243,10 @@
   },
   {
     nome: 'Moinho', nivel: 'D',
-    dica: 'A roda de pás gira sem parar e dá um tapa no que cair nela. Coloque-a para a bolinha voar até o cesto de bolinhas.',
-    fixed: [{ type: 'tenis', x: 300, y: 60 }, piso(), { type: 'tijolos', x: 720, y: 482, len: 120 }, { type: 'cesta', id: 'c', x: 720, y: 440 }, { type: 'tijolos', x: 540, y: 536, len: 160, angle: 90 }],
+    dica: 'A roda de pás gira sem parar e dá um tapa no que cair nela. Coloque-a para a bolinha voar por cima do muro até o funil do cesto.',
+    fixed: [{ type: 'tenis', x: 300, y: 60 }, piso(), { type: 'tijolos', x: 690, y: 562, len: 120 }, { type: 'cesta', id: 'c', x: 690, y: 520 }, { type: 'funil', x: 690, y: 436 }, { type: 'tijolos', x: 540, y: 536, len: 160, angle: 90 }],
     bin: { roda: 1 }, goals: [{ type: 'cesta', id: 'c', kind: 'tenis' }],
-    sol: [{"type": "roda", "x": 341, "y": 342}],
+    sol: [{ type: 'roda', x: 345, y: 275 }],
   },
 
   {
@@ -261,21 +261,21 @@
     dica: 'O primeiro canhão estoura um balão. Coloque o segundo canhão onde a bala cai, mirando no outro balão.',
     fixed: [{ type: 'boliche', x: 118, y: 380 }, { type: 'canhao', x: 150, y: 560, angle: -30 }, piso(), { type: 'balao_preso', id: 'b1', x: 420, y: 560 }, { type: 'tijolos', x: 870, y: 150, len: 140 }, { type: 'balao', id: 'b2', x: 870, y: 260 }],
     bin: { canhao: 1, rampa: 1 }, goals: [{ type: 'estourar', ids: ['b1'] }, { type: 'estourar', ids: ['b2'] }],
-    sol: [{ type: 'canhao', x: 790, y: 550, angle: -85 }],
+    sol: [{ type: 'canhao', x: 790, y: 545, angle: -81 }],
   },
   {
     nome: 'Ovo voador', nivel: 'G', ovoInteiro: true,
-    dica: 'Lance o ovo com a catapulta por cima do muro. Ele só aguenta cair dentro do ninho!',
-    fixed: [{ type: 'ovo', x: 162, y: 566 }, { type: 'bigorna', x: 335, y: 120 }, piso(), { type: 'tijolos', x: 600, y: 516, len: 200, angle: 90 }, { type: 'cesta', id: 'c', x: 895, y: 584 }],
-    bin: { alavanca: 1 }, goals: [{ type: 'cesta', id: 'c', kind: 'ovo' }],
-    sol: [{ type: 'alavanca', x: 300, y: 570, angle: -12, flip: true }],
+    dica: 'A catapulta já está armada e joga o ovo longe demais. Ele só não quebra no ninho e na almofada: use a almofada para parar o voo em cima do ninho.',
+    fixed: [{ type: 'ovo', x: 162, y: 566 }, { type: 'bigorna', x: 335, y: 120 }, piso(), { type: 'alavanca', x: 300, y: 570, angle: -12, flip: true }, { type: 'tijolos', x: 600, y: 516, len: 200, angle: 90 }, { type: 'cesta', id: 'c', x: 700, y: 584 }],
+    bin: { almofada: 1 }, goals: [{ type: 'cesta', id: 'c', kind: 'ovo' }],
+    sol: [{ type: 'almofada', x: 720, y: 360, angle: 75 }],
   },
   {
     nome: 'Corta, cai, acerta', nivel: 'G',
-    dica: 'Corte a corda do pêndulo: a bola de ferro cai na gangorra e a bolinha de tênis voa até a raquete.',
-    fixed: [{ type: 'pendulo', x: 300, y: 150, angle: 80 }, piso(), { type: 'tenis', x: 485, y: 545 }, { type: 'alvo', id: 'a', x: 710, y: 320 }],
-    bin: { tesoura: 1, gangorra: 1 }, goals: [{ type: 'alvo', id: 'a', kind: 'tenis' }],
-    sol: [{ type: 'tesoura', x: 280, y: 300, angle: -30 }, { type: 'gangorra', x: 560, y: 576, angle: -6 }],
+    dica: 'Corte a corda do pêndulo: a bola de ferro cai na gangorra e a bolinha de tênis voa por cima do muro até o funil do cesto.',
+    fixed: [{ type: 'pendulo', x: 300, y: 150, angle: 80 }, piso(), { type: 'tenis', x: 485, y: 545 }, { type: 'tijolos', x: 680, y: 536, len: 160, angle: 90 }, { type: 'cesta', id: 'c', x: 820, y: 584 }, { type: 'funil', x: 820, y: 500 }],
+    bin: { tesoura: 1, gangorra: 1 }, goals: [{ type: 'cesta', id: 'c', kind: 'tenis' }],
+    sol: [{ type: 'tesoura', x: 285, y: 300, angle: -37 }, { type: 'gangorra', x: 540, y: 560, angle: -3 }],
   },
   {
     nome: 'Liga tudo', nivel: 'G',
@@ -293,17 +293,17 @@
   },
   {
     nome: 'Pinball mestre', nivel: 'G',
-    dica: 'Cinco estrelas espalhadas. Os para-choques mandam a bolinha para todo lado — pense nos ricochetes.',
-    fixed: [{ type: 'tenis', x: 120, y: 40 }, piso(), { type: 'bumper', x: 480, y: 420 }, { type: 'estrela', x: 188, y: 83 }, { type: 'estrela', x: 310, y: 56 }, { type: 'estrela', x: 418, y: 268 }, { type: 'estrela', x: 244, y: 356 }, { type: 'estrela', x: 465, y: 540 }],
+    dica: 'Cinco estrelas: uma perto da queda e quatro lá no chão da direita. Um para-choque no ponto certo manda a bolinha quicando por cima de todas — os outros são para tentar caminhos diferentes.',
+    fixed: [{ type: 'tenis', x: 120, y: 40 }, piso(), { type: 'bumper', x: 480, y: 420 }, { type: 'estrela', x: 105, y: 405 }, { type: 'estrela', x: 585, y: 585 }, { type: 'estrela', x: 675, y: 555 }, { type: 'estrela', x: 765, y: 555 }, { type: 'estrela', x: 875, y: 585 }],
     bin: { bumper: 3 }, goals: [{ type: 'estrelas' }],
-    sol: [{ type: 'bumper', x: 110, y: 220 }, { type: 'bumper', x: 70, y: 530 }],
+    sol: [{ type: 'bumper', x: 100, y: 460 }],
   },
   {
     nome: 'Dupla cesta', nivel: 'G',
     dica: 'Duas bolas, dois alvos, um muro no meio. A de tênis vai para o cesto à direita e a de basquete para a cesta à esquerda.',
     fixed: [{ type: 'tenis', x: 150, y: 60 }, { type: 'basquete', x: 810, y: 60 }, piso(), { type: 'cesta', id: 'c1', x: 720, y: 584 }, { type: 'cesta', id: 'c2', x: 240, y: 584 }, { type: 'tijolos', x: 480, y: 536, len: 160, angle: 90 }],
     bin: { rampa_longa: 2, cama: 1 }, goals: [{ type: 'cesta', id: 'c1', kind: 'tenis' }, { type: 'cesta', id: 'c2', kind: 'basquete' }],
-    sol: [{"type": "rampa_longa", "x": 196, "y": 253, "angle": 11}, {"type": "rampa_longa", "x": 743, "y": 213, "angle": -25}],
+    sol: [{ type: 'rampa_longa', x: 610, y: 270, angle: 9 }, { type: 'rampa_longa', x: 925, y: 500, angle: -18 }, { type: 'cama', x: 125, y: 495, angle: 23 }],
   },
   {
     nome: 'Atalho magnético', nivel: 'G',
@@ -318,7 +318,7 @@
     fixed: [{ type: 'boliche', x: 90, y: 60 }, piso(), { type: 'tijolos', x: 480, y: 400, len: 360 }, ...[0, 1, 2, 3, 4, 5, 6].map(i => ({ type: 'domino', x: 360 + i * 32, y: 364 })), { type: 'botao', x: 595, y: 378 },
       { type: 'ventilador', x: 180, y: 125, botao: true }, { type: 'balao', id: 'b', x: 300, y: 300 }, { type: 'tijolos', x: 480, y: 70, len: 640 }, { type: 'esteira', x: 780, y: 250, botao: true }, { type: 'tenis', x: 700, y: 231 }, { type: 'cesta', id: 'c', x: 720, y: 584 }, { type: 'lampada', x: 900, y: 420 }],
     bin: { rampa_longa: 1, alfinete: 1, rampa: 1 }, goals: [{ type: 'acender' }, { type: 'estourar', ids: ['b'] }, { type: 'cesta', id: 'c', kind: 'tenis' }],
-    sol: [{"type": "rampa_longa", "x": 132, "y": 243, "angle": 40}, {"type": "alfinete", "x": 593, "y": 134, "angle": -2}, {"type": "rampa", "x": 932, "y": 247, "angle": -48}],
+    sol: [{ type: 'rampa_longa', x: 187, y: 288, angle: 41 }, { type: 'alfinete', x: 598, y: 109, angle: -4 }, { type: 'rampa', x: 942, y: 292, angle: -54 }],
   }
   ];
   const NIVEIS = [

@@ -23,6 +23,6 @@ s=run([{type:'tenis',x:300,y:300},{type:'roda',x:320,y:540}],[],150); console.lo
 s=run([{type:'caixa',x:400,y:560},{type:'elevador',x:400,y:600}],[],150); console.log('elevador: caixa y', K(s,'caixa')[0].position.y.toFixed(0), 'elev y', K(s,'elevador')[0].position.y.toFixed(0));
 s=run([{type:'tenis',x:200,y:100},{type:'estrela',id:'e',x:200,y:300}],[{type:'estrelas'}],100); console.log('estrela coletada:', s.st.won);
 s=run([{type:'ferro',x:255,y:300},{type:'tenis',x:410,y:570},{type:'alavanca',x:250,y:575,angle:15}],[],200); console.log('catapulta: tênis', K(s,'tenis')[0]&&K(s,'tenis')[0].position.x.toFixed(0), 'pico?');
-s=run([{type:'boliche',x:120,y:100},{type:'curva',x:180,y:550}],[],200); console.log('curva: boliche', K(s,'boliche')[0].position.x.toFixed(0), K(s,'boliche')[0].position.y.toFixed(0));
+s=run([{type:'boliche',x:120,y:100},{type:'curva',x:180,y:550}],[],200); {const b=K(s,'boliche')[0]; console.log('curva: boliche', b?b.position.x.toFixed(0)+' '+b.position.y.toFixed(0):'saiu do palco (a curva jogou longe)');}
 s=run([{type:'basquete',x:500,y:300},{type:'gol',id:'g',x:510,y:570}],[{type:'gol',id:'g'}],200); console.log('gol:', s.st.won);
 s=run([{type:'praia',x:300,y:100},{type:'gude',x:400,y:100},{type:'bigorna',x:500,y:100},{type:'barril',x:600,y:100},{type:'balde',x:700,y:100},{type:'tabua',x:200,y:100},{type:'cano',x:480,y:400},{type:'gelo',x:800,y:400},{type:'alvo',id:'a',x:880,y:200},{type:'gangorra',x:300,y:576}],[],100); console.log('outras peças ok, corpos:', s.bodies().length);

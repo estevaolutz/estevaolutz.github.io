@@ -2,9 +2,10 @@
 // Cada som é calculado uma vez em JavaScript (modos amortecidos, Karplus-Strong, FM, ruído filtrado), guardado num
 // AudioBuffer e tocado com 2 a 4 nós: barato em celular fraco e sem estalos (toda amostra começa e termina em zero).
 // Saída: efeitos e música em barramentos separados → reverberação curta → limitador → ceifador suave (nunca passa de −1 dBFS).
-const SOM = (() => {
-  let tFalso = null, AC = null, SR = 44100, mix = null, busSfx = null, busMus = null, duck = null, revIn = null, lim = null, ativos = 0;
-  const cache = new Map(), TAU = Math.PI * 2;
+// A síntese fica numa função fechada em si mesma (só depende da taxa de amostragem): assim o mesmo código roda aqui e,
+// pelo texto dela, num Web Worker — os sons são calculados fora da linha principal e o jogo não engasga em celular fraco.
+const DSP = function (SR) {
+  const TAU = Math.PI * 2;
   const rngF = (s) => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const cl = (v, a, b) => v < a ? a : v > b ? b : v;
 
@@ -172,35 +173,60 @@ const SOM = (() => {
     tom: (v, r) => acab(soma(varre(.3, t => 98 + 50 * Math.exp(-t / .04), t => Math.exp(-t / .1)), svf(sopro(.03, r, 0, .006), 'lp', 1800, .7), .3), .75, .001),
   };
   const INST = new Set(['baixo', 'tecla', 'vibra', 'marimba', 'kalimba', 'pizz', 'clav', 'celesta']);
+  // reverberação curta de sala (resposta ao impulso calculada), canal c
+  F.sala = (c, r) => { const n = Math.round(1.3 * SR); let x = ruido(n, r); for (let i = 0; i < n; i++) { const t = i / SR; x[i] *= Math.exp(-t / .26) * Math.min(1, t / .004); } for (const [t0, g] of [[.011, .5], [.019, -.4], [.031, .35], [.043, .3]]) x[Math.round((t0 + c * .003) * SR)] += g * 6; x = svf(svf(x, 'lp', 4200, .7), 'hp', 250, .7); let e = 0; for (let i = 0; i < n; i++) e += x[i] * x[i]; e = Math.sqrt(e); for (let i = 0; i < n; i++) x[i] /= e; return x; };
+  return { F, INST, rngF, hz };
+};
+const SOM = (() => {
+  let tFalso = null, AC = null, SR = 44100, mix = null, busSfx = null, busMus = null, duck = null, revIn = null, lim = null, ativos = 0;
+  let dsp = DSP(SR), F = dsp.F, INST = dsp.INST; const cache = new Map();
+  const rngF = dsp.rngF, hz = dsp.hz, cl = (v, a, b) => v < a ? a : v > b ? b : v;
+
 
   // gera (ou pega do cache) o som; instrumentos são gerados de 3 em 3 semitons e afinados pela velocidade de leitura
+  const semente = (k) => { let h = 7; for (let i = 0; i < k.length; i++) h = h * 31 + k.charCodeAt(i) | 0; return h; };
   function dados(nome, v) {
     const k = nome + ':' + v; let d = cache.get(k);
-    if (!d) { let h = 7; for (let i = 0; i < k.length; i++) h = h * 31 + k.charCodeAt(i) | 0; d = F[nome](v, rngF(h)); cache.set(k, d); }
+    if (!d) { d = F[nome](v, rngF(semente(k))); cache.set(k, d); }
     return d;
   }
   function amostra(nome, v) {
     const d = dados(nome, v); if (d.buf && d.ctx === AC) return d.buf;
     const b = AC.createBuffer(1, d.length, SR); b.getChannelData(0).set(d); d.buf = b; d.ctx = AC; return b;
   }
-  // gera sons aos poucos, sem prender o quadro
-  let fila = [], aquecendo = false;
-  function aquecer(lista) {
-    for (const it of lista) if (!cache.has(it[0] + ':' + it[1])) fila.push(it);
+  // gera sons de antemão sem prender o quadro: num Web Worker (feito do texto da própria DSP); se o navegador não deixar, aos poucos na linha principal
+  let fila = [], aquecendo = false, wk = null, wkSR = 0; const pedidos = new Set();
+  function operario() {
+    if (wk && wkSR !== SR) { try { wk.terminate(); } catch (e) {} wk = null; pedidos.clear(); }
+    if (wk !== null) return wk;
+    try {
+      const src = 'const d=(' + DSP.toString() + ')(' + SR + ');onmessage=function(e){var n=e.data[0],v=e.data[1],y=null;try{y=d.F[n](v,d.rngF(e.data[2]));}catch(x){}postMessage([n,v,y,' + SR + '],y?[y.buffer]:[]);};';
+      wk = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' }))); wkSR = SR;
+      wk.onmessage = (e) => { const k = e.data[0] + ':' + e.data[1]; pedidos.delete(k); if (e.data[2] && e.data[3] === SR && !cache.has(k)) cache.set(k, e.data[2]); };
+      wk.onerror = () => { const resto = [...pedidos].map(k => { const i = k.lastIndexOf(':'); return [k.slice(0, i), +k.slice(i + 1)]; }); pedidos.clear(); wk = false; aquecer(resto); };
+    } catch (e) { wk = false; }
+    return wk;
+  }
+  function aquecer(lista, antes) {
+    const novos = lista.filter(it => F[it[0]] && !cache.has(it[0] + ':' + it[1]));
+    if (tFalso == null && typeof Worker !== 'undefined' && operario()) { for (const it of novos) { const k = it[0] + ':' + it[1]; if (!pedidos.has(k)) { pedidos.add(k); wk.postMessage([it[0], it[1], semente(k)]); } } return; }
+    fila = antes ? novos.concat(fila) : fila.concat(novos);
     if (aquecendo || !fila.length) return; aquecendo = true;
-    const passo = () => { const t0 = performance.now(); while (fila.length && performance.now() - t0 < 6) { const [n, v] = fila.shift(); try { dados(n, v); } catch (e) {} } if (fila.length) setTimeout(passo, 30); else aquecendo = false; };
+    const passo = () => { const t0 = performance.now(); while (fila.length && performance.now() - t0 < 5) { const [n, v] = fila.shift(); try { dados(n, v); } catch (e) {} } if (fila.length) setTimeout(passo, 14); else aquecendo = false; };
     setTimeout(passo, 60);
   }
 
   // ---- montagem do grafo ----
   function montar(ctx) {
-    AC = ctx; SR = ctx.sampleRate; cache.clear(); ativos = 0;
+    AC = ctx; if (SR !== ctx.sampleRate) { SR = ctx.sampleRate; dsp = DSP(SR); F = dsp.F; INST = dsp.INST; } cache.clear(); ativos = 0;
     mix = AC.createGain(); busSfx = AC.createGain(); busMus = AC.createGain(); duck = AC.createGain(); revIn = AC.createGain();
     busSfx.connect(mix); busMus.connect(duck).connect(mix);
     // reverberação curta de sala (resposta ao impulso calculada)
-    const r = rngF(99), n = Math.round(1.3 * SR), ir = AC.createBuffer(2, n, SR);
-    for (let c = 0; c < 2; c++) { let x = ruido(n, r); for (let i = 0; i < n; i++) { const t = i / SR; x[i] *= Math.exp(-t / .26) * Math.min(1, t / .004); } for (const [t0, g] of [[.011, .5], [.019, -.4], [.031, .35], [.043, .3]]) x[Math.round((t0 + c * .003) * SR)] += g * 6; x = svf(svf(x, 'lp', 4200, .7), 'hp', 250, .7); let e = 0; for (let i = 0; i < n; i++) e += x[i] * x[i]; e = Math.sqrt(e); for (let i = 0; i < n; i++) x[i] /= e; ir.getChannelData(c).set(x); }
-    const cv2 = AC.createConvolver(); cv2.normalize = false; cv2.buffer = ir; const ret = AC.createGain(); ret.gain.value = 0.9; revIn.connect(cv2).connect(ret).connect(mix);
+    const cv2 = AC.createConvolver(); cv2.normalize = false; const ret = AC.createGain(); ret.gain.value = 0.9; revIn.connect(cv2).connect(ret).connect(mix);
+    // a resposta da sala é o "som" sala:0 / sala:1 (um por canal). Ao vivo vem do Web Worker, sem prender o primeiro toque; fora do tempo real, na hora
+    const fazIR = () => { if (AC !== ctx) return; const e = dados('sala', 0), d = dados('sala', 1), ir = ctx.createBuffer(2, e.length, SR); ir.getChannelData(0).set(e); ir.getChannelData(1).set(d); cv2.buffer = ir; };
+    if (typeof OfflineAudioContext !== 'undefined' && ctx instanceof OfflineAudioContext) fazIR();
+    else { aquecer([['sala', 0], ['sala', 1]]); let n = 0; const espera = () => { if ((cache.has('sala:0') && cache.has('sala:1')) || ++n > 40) fazIR(); else setTimeout(espera, 100); }; setTimeout(espera, 150); }
     // limitador + ceifador suave: o pico nunca chega a 0 dBFS
     lim = AC.createDynamicsCompressor(); lim.threshold.value = -9; lim.knee.value = 6; lim.ratio.value = 12; lim.attack.value = 0.002; lim.release.value = 0.12;
     const pos = AC.createGain(); pos.gain.value = 0.62;
@@ -217,7 +243,7 @@ const SOM = (() => {
     const inst = INST.has(nome); let v = o.v || 0, rate = o.rate || 1;
     if (inst) { const m = o.midi; v = Math.round(m / 3) * 3; rate *= Math.pow(2, (m - v) / 12); }
     const g = o.g == null ? 1 : o.g; if (g <= 0.0005) return null;
-    if (ativos > 44 && g < 0.25) return null;
+    if (tFalso == null && ativos > 44 && g < 0.25) return null;   // teto de vozes (só em tempo real; na medição fora do tempo tudo é agendado antes)
     const t = Math.max(agora(), o.t || 0), s = AC.createBufferSource(), gn = AC.createGain();
     s.buffer = amostra(nome, v); s.playbackRate.value = rate; gn.gain.value = g;
     let no = s;
@@ -240,7 +266,7 @@ const SOM = (() => {
   }
   function abaixarMusica(db, seg) { if (!AC) return; const t = agora(), k = Math.pow(10, -db / 20); duck.gain.cancelScheduledValues(t); duck.gain.setTargetAtTime(k, t, 0.02); duck.gain.setTargetAtTime(1, t + seg, 0.25); }
 
-  return { montar, tocar, agora, relogio(t) { tFalso = t; }, criarLaco, aquecer, dados, abaixarMusica, hz, rngF, F, INST, get AC() { return AC; }, get sfx() { return busSfx; }, get mus() { return busMus; }, get ativos() { return ativos; }, saida: null };
+  return { montar, tocar, agora, relogio(t) { tFalso = t; }, criarLaco, aquecer, dados, abaixarMusica, hz, rngF, get F() { return F; }, get pendentes() { return pedidos.size; }, get AC() { return AC; }, get sfx() { return busSfx; }, get mus() { return busMus; }, get ativos() { return ativos; }, saida: null };
 })();
 
 // ---------- efeitos ligados à física ----------
@@ -314,5 +340,15 @@ const FX = (() => {
     lacos.rolar.set(rolS * (pes ? 0.3 : leve ? 0.12 : 0.18), (pes ? 240 : leve ? 1500 : 600) + rol * (pes ? 45 : 170), pes ? 0.8 : 1.1);
     lacos.vento.set(ventoS * 0.07, 480 + 200 * ventoS, 1); lacos.motor.set(motorS * 0.05, 700, 1);
   }
-  return { evento, ui, continuo, zerar() { estrelaN = 0; }, soltar() { if (lacos) { for (const k in lacos) lacos[k].parar(); lacos = null; } } };
+  // gera de antemão (aos poucos, no tempo livre) os sons que a fase pode pedir: sem isso o primeiro choque de cada material travava um quadro em celular fraco
+  const ESPECIAIS = { cama: ['cama'], mola: ['mola'], bumper: ['bumper'], balao: ['pop'], balao_preso: ['pop', 'corte'], vidro: ['vidro'], ovo: ['ovo'], canhao: ['canhao', 'ferro'], dinamite: ['boom'], foguete: ['foguete'], portal: ['portal'], sino: ['sino'], botao: ['clique'], pendulo: ['corte', 'ferro'], tesoura: ['tesoura', 'corte'], pinos: ['strike', 'pino'], estrela: ['celesta'], alfinete: ['pop'], cesta: ['oco', 'metal', 'macio'] };
+  function preparar(L) {
+    if (!SOM.AC || !L) return; const nomes = new Set(['madeira', 'tijolo', 'rolar', 'vento', 'motor']);
+    const tipos = (L.fixed || []).map(p => p.type).concat(Object.keys(L.bin || PARTS));
+    for (const t of tipos) { if (MAT[t]) nomes.add(MAT[t]); for (const n of ESPECIAIS[t] || []) nomes.add(n); if (t === 'ventilador' || t === 'aspirador') nomes.add('vento'); if (t === 'esteira' || t === 'roda' || t === 'elevador') nomes.add('motor'); }
+    for (const g of L.goals || []) if (g.type === 'alvo') nomes.add(g.kind === 'tenis' ? 'alvo_raquete' : g.kind === 'foguete' ? 'alvo_lua' : 'alvo_dardo');
+    const l = []; for (const n of nomes) { if (n === 'celesta') { for (let m = 60; m <= 96; m += 3) l.push([n, m]); } else for (let v = 0; v < (n === 'rolar' || n === 'vento' || n === 'motor' ? 1 : 3); v++) l.push([n, v]); }
+    SOM.aquecer(l);
+  }
+  return { evento, ui, continuo, preparar, zerar() { estrelaN = 0; ult = {}; janela = []; }, soltar() { if (lacos) { for (const k in lacos) lacos[k].parar(); lacos = null; } } };
 })();

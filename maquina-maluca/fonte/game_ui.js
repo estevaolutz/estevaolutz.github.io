@@ -21,6 +21,7 @@ function loadLevel(i) {
   // peças guardadas: só as que ainda existem na caixa desta fase (as fases mudam; o progresso salvo continua valendo)
   const conta = {};
   placed = ((save.placed[keyOf()]) || []).filter(p => PARTS[p.type] && (level.bin[p.type] || 0) > (conta[p.type] || 0) && (conta[p.type] = (conta[p.type] || 0) + 1)).map(p => { const q = Object.assign({}, p); delete q.len; return q; });
+  if (typeof FX !== 'undefined') FX.preparar(level);
   sel = -1; winShown = false; lostShown = false; showSol = false; tries = 0; layerKey = null; fxList = []; binFoco = -1; drag = null;
   const nv = NIVEIS.find(n => n.id === level.nivel);
   $('lvName').textContent = level.livre ? 'Modo livre' : `${nv.nome} · Fase ${i + 1} — ${level.nome}`;
@@ -166,7 +167,9 @@ function moveDrag(e) {
   drag.inside = pt.inside;
   // no toque a peça sobe um pouco acima do dedo (senão o dedo a esconde)
   if (drag.toque && !drag.sobe && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 8) drag.sobe = true;
-  const nx = snap(pt.x - drag.off.x), ny = snap(pt.y - drag.off.y - (drag.sobe ? px2w(44) : 0));
+  // (perto do chão do palco a subida diminui até zero: assim o dedo alcança o palco inteiro sem sair dele)
+  const sobe = drag.sobe ? px2w(44) * Math.max(0, Math.min(1, (H - pt.y) / px2w(120))) : 0;
+  const nx = snap(pt.x - drag.off.x), ny = snap(pt.y - drag.off.y - sobe);
   if (!drag.isNew && (Math.abs(nx - drag.orig.x) > 2 || Math.abs(ny - drag.orig.y) > 2)) drag.moved = true;
   if (nx === drag.p.x && ny === drag.p.y && drag.insideAnt === pt.inside) return;   // o dedo mexeu menos que a grade: nada a refazer
   drag.p.x = nx; drag.p.y = ny; drag.insideAnt = pt.inside;
@@ -306,7 +309,7 @@ $('ra').addEventListener('input', (e) => { save.ar = +e.target.value; $('va').te
 let AC = null;
 function ensureAudio() {
   if (!save.som && !save.musica) return;
-  try { if (!AC) { AC = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); SOM.montar(AC); volumes(); SOM.aquecer(['pega', 'solta', 'gira', 'ui', 'erro', 'liga', 'desliga', 'devolve', 'madeira', 'tijolo', 'oco', 'metal'].flatMap(n => [[n, 0], [n, 1], [n, 2]])); } if (AC.state === 'suspended') AC.resume(); } catch (e) { AC = null; }
+  try { if (!AC) { AC = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); SOM.montar(AC); volumes(); SOM.aquecer(['pega', 'solta', 'gira', 'ui', 'erro', 'liga', 'desliga', 'devolve'].flatMap(n => [[n, 0], [n, 1], [n, 2]])); FX.preparar(level); } if (AC.state === 'suspended') AC.resume(); } catch (e) { AC = null; }
 }
 function volumes() { if (!AC) return; SOM.sfx.gain.setTargetAtTime(save.som ? save.vSom : 0, AC.currentTime, 0.05); MUS.volume(0.1); }
 function updSom() {

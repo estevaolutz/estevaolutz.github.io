@@ -227,18 +227,19 @@ const MUS = (() => {
   }
   function avancarAte(ate) { if (!T || !vivo) return; while (tBar + posPasso(passo) * espb < ate) tocarPasso(); }
   function agenda() { if (!SOM.AC || !T || !vivo) return; const n = agora(); if (tBar + posPasso(passo) * espb < n - 0.3) { tBar = n + 0.08; passo = 0; } avancarAte(n + 0.22); }
-  const volAlvo = () => (save.musica ? (save.vMus == null ? 0.7 : save.vMus) : 0) * (ligado ? 1 : 0.85) * 1.5;
+  const volAlvo = () => (save.musica ? (save.vMus == null ? 0.7 : save.vMus) : 0) * (ligado ? 0.9 : 1) * 1.5;   // parada toca menos coisa: compensa para não despencar
   function volume(tc) { if (SOM.AC) SOM.mus.gain.setTargetAtTime(volAlvo(), agora(), tc || 0.25); }
   function comecar() {   // (re)começa o tema atual: tom, andamento, motivo e célula novos
     tom0 = tom = Math.floor(rnd() * 12); sec = null; espb = 60 / (T.bpm[0] + rnd() * (T.bpm[1] - T.bpm[0])); motivo = null; nSec = 0; dens = 0; ultSec = '';
     cel5 = Array.from({ length: 20 }, (_, i) => [0, 2, 1, 3, 2, 4, 1, 3, 0, 5][(i * 3 + Math.floor(rnd() * 2)) % 10] % 4);
-    sec = novaSecao(true); prox = null; bar = 0; passo = 0; tBar = agora() + 0.12; pausaAte = 0;
+    sec = novaSecao(true); prox = null; bar = 0; passo = 0; tBar = agora() + 0.9; pausaAte = 0;   // quase 1 s de folga: os instrumentos são gerados nesse meio-tempo
   }
   function aquecer() {
     if (!T) return; const l = []; for (const n of ['bumbo', 'aro', 'caixa', 'vass', 'chimbal', 'chimbalA', 'prato', 'pratoG', 'ganza', 'bloco1', 'bloco2', 'tique', 'taque', 'lata', 'tom']) l.push([n, 0]);
-    for (let m = 33; m <= 48; m += 3) l.push(['baixo', m]); for (let m = 54; m <= 81; m += 3) l.push(['tecla', m]);
+    for (let m = 30; m <= 63; m += 3) l.push(['baixo', m]); for (let m = 45; m <= 87; m += 3) l.push(['tecla', m]);
+    for (let m = 57; m <= 96; m += 3) { l.push(['vibra', m]); l.push(['celesta', m]); } for (let m = 54; m <= 90; m += 3) l.push(['pizz', m]);   // cadências de vitória e de ovo quebrado
     for (const i of new Set(T.leads.concat([T.calmo, T.comp === 'funk' ? 'clav' : T.comp === 'pulso' ? 'marimba' : 'tecla']))) for (let m = REG[i][0] - 1; m <= REG[i][1] + 2; m++) if (m % 3 === 0) l.push([i, m]);
-    SOM.aquecer(l);
+    SOM.aquecer(l, true);
   }
   // cadência de vitória no tom da música: arpejo que sobe, acorde final, prato
   function vitoria() {

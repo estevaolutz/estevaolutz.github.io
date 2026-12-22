@@ -107,3 +107,39 @@ function oneGrid(L, type, { step = 30, astep = 10, steps = 700 } = {}) {
   return { n, t, ex };
 }
 module.exports.oneGrid = oneGrid;
+
+// ---------- robustez (revisão de 22/12/2026) ----------
+// Sorteio com semente, para os números se repetirem.
+function rng(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+// treme TODAS as peças da solução ao mesmo tempo (±d px, ±da graus) e devolve a fração que ainda vence.
+// É a medida de "solução frágil": robust(L, L.sol, 5, 2) abaixo de ~0,5 quer dizer que copiar a dica quase no lugar não funciona.
+function robust(L, sol, d = 5, da = 2, n = 40, seed = 1, steps = 1300) {
+  const r = rng(seed); let w = 0, t = 0;
+  for (let i = 0; i < n; i++) {
+    const p = sol.map(q => ({ ...q, x: q.x + Math.round((r() * 2 - 1) * d), y: q.y + Math.round((r() * 2 - 1) * d), angle: (q.angle || 0) + (T.PARTS[q.type].rot ? Math.round((r() * 2 - 1) * da) : 0) }));
+    if (!valid(L, p)) continue; t++; if (evaluate(L, p, steps).won) w++;
+  }
+  return t ? w / t : 0;
+}
+// joga todas as peças da caixa em lugares sorteados: quantas vezes vence sem pensar (fase trivial se passar de uns 3%).
+function luck(L, n = 250, seed = 7) {
+  const r = rng(seed); const use = Object.entries(L.bin).flatMap(([k, c]) => Array(c).fill(k)); let w = 0, t = 0, ex = null;
+  for (let i = 0; i < n * 6 && t < n; i++) {
+    const p = use.map(type => { const D = T.PARTS[type]; const q = { type, x: Math.round((40 + r() * 880) / 5) * 5, y: Math.round((40 + r() * 560) / 5) * 5 }; if (D.rot) q.angle = Math.round(r() * 150 - 75); if (D.flip) q.flip = r() < .5; return q; });
+    if (!valid(L, p)) continue; t++; if (evaluate(L, p, 900).won) { w++; ex = ex || p; }
+  }
+  return { w, t, ex };
+}
+module.exports.robust = robust; module.exports.luck = luck;
+// node lab.js            → tabela das 40 fases (válida, vence, vazio, peças usadas, robustez ±5 px/2° e ±10 px/4°, sorte)
+// node lab.js facil      → além disso, oneGrid de cada tipo de peça das fases do Fácil (demora alguns minutos; tem que dar 0)
+if (require.main === module) {
+  let ruim = 0;
+  LV.LEVELS.forEach((L, i) => {
+    const v = valid(L, L.sol), e = evaluate(L, L.sol, 1500), z = evaluate(L, [], 1500), j5 = robust(L, L.sol, 5, 2), j10 = robust(L, L.sol, 10, 4), lk = luck(L);
+    if (!v || !e.won || z.won) ruim++;
+    console.log(String(i + 1).padStart(2), L.nivel, L.nome.padEnd(22), v ? 'válida' : 'INVÁLIDA', e.won ? 'vence t=' + String(e.t).padStart(4) : 'NÃO VENCE  ', z.won ? 'VAZIO VENCE' : 'vazio não', 'peças', L.sol.length + '/' + Object.values(L.bin).reduce((a, b) => a + b, 0), '±5:', (j5 * 100).toFixed(0).padStart(3) + '%', '±10:', (j10 * 100).toFixed(0).padStart(3) + '%', 'sorte', lk.w + '/' + lk.t);
+  });
+  if (process.argv[2] === 'facil') LV.LEVELS.filter(L => L.nivel === 'F').forEach(L => { for (const t of Object.keys(L.bin)) { const r = oneGrid(L, t); if (r.n) ruim++; console.log('uma peça só |', L.nome, '|', t, '|', r.n + '/' + r.t, r.ex ? JSON.stringify(r.ex) : ''); } });
+  console.log(ruim ? 'PROBLEMAS: ' + ruim : 'tudo certo'); process.exit(ruim ? 1 : 0);
+}

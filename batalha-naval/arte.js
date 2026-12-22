@@ -62,8 +62,9 @@ class Board{
     g.beginPath(); g.rect(pad,pad,w,h); g.clip(); g.translate(pad+sx,pad+sy);
     drawSea(g,-4,-4,w+8,h+8,Math.max(u*5.2,mini?60:110),t+(this.kind==="sea"?0:1700));
     g.fillStyle=this.kind==="sea"?"rgba(4,28,48,.20)":"rgba(20,90,100,.06)"; g.fillRect(-4,-4,w+8,h+8);
-    if(!mini) drawChart(g,0,0,w,h,this.kind==="sea"?0:.45,.34);
-    if(!mini||u>8){ g.strokeStyle="rgba(235,250,255,.20)"; g.lineWidth=1; g.beginPath(); for(let c=1;c<M.cols;c++){ g.moveTo(c*u+.5,0); g.lineTo(c*u+.5,h); } for(let r=1;r<M.rows;r++){ g.moveTo(0,r*u+.5); g.lineTo(w,r*u+.5); } g.stroke(); }
+    // grade das casas: traço escuro por baixo e claro por cima, para não sumir nas ondas (as linhas da carta ficam fora do tabuleiro)
+    if(!mini||u>8){ const grid=()=>{ g.beginPath(); for(let c=1;c<M.cols;c++){ g.moveTo(c*u,0); g.lineTo(c*u,h); } for(let r=1;r<M.rows;r++){ g.moveTo(0,r*u); g.lineTo(w,r*u); } g.stroke(); };
+      if(!mini){ g.strokeStyle="rgba(3,28,44,.38)"; g.lineWidth=3; grid(); } g.strokeStyle=mini?"rgba(235,250,255,.22)":"rgba(236,250,255,.50)"; g.lineWidth=1; grid(); }
     const S=this.snap; if(S){ if(this.kind==="sea") this.drawEnemy(g,S,u,t,mini); else this.drawFleet(g,S,u,t,mini); }
     if(this.last&&!mini){ const [r,c]=this.last; g.strokeStyle="rgba(255,214,90,.9)"; g.lineWidth=2; g.strokeRect(c*u+2,r*u+2,u-4,u-4); }
     this.drawFx(g,u,t,dt,mini); if(this.aim) this.drawAim(g,u,t,w,h);

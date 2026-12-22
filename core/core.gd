@@ -110,6 +110,7 @@ static func sumLives():
 
 static func addLife():
 	G.overT = 0
+	Snd.sfx("vida")
 	if G.SPLIT():
 		for p in G.PL:
 			p.lv += 1
@@ -196,13 +197,14 @@ static func makeWave(n = null):
 	var q := []
 	var z := G.zoneOf(n)
 	var lw: int = n - 15 * z
+	var nd := int(waveDif(n))   # contagens e ritmo seguem a onda de dificuldade, não o número absoluto
 	if n % 5 == 0:
 		q.append({"t": 0.8, "f": func(): Boss.spawnBoss(n)})
 		return q
 	var k: int = (n - 1) % 4
 	if (k == 0 or k == 2) and not (z % 4 == 3 and k == 2):
-		var rows: int = mini(2 + int(ceil(n / 3.0)), 5)
-		var cols: int = mini(6 + int(floor(n / 2.0)), 11)
+		var rows: int = mini(2 + int(ceil(nd / 3.0)), 5)
+		var cols: int = mini(6 + int(floor(nd / 2.0)), 11)
 		q.append({"t": 0.3, "f": func(): Foes.spawnFormation(rows, cols)})
 	var pool: Array = Foes.ZPOOL[z % 4].filter(func(p): return lw >= p[1])
 	if z >= 4:
@@ -214,7 +216,7 @@ static func makeWave(n = null):
 	for p in pool:
 		if p[1] == lw and p[0] != "ponte": debut = p; break
 	var t: float = 5.0 if k == 0 else 1.2
-	var extra: int = mini(30, (2 if k == 0 else 5) + n * 2)
+	var extra: int = mini(30, (2 if k == 0 else 5) + nd * 2)
 	if debut != null:
 		var ty = debut[0]
 		q.append({"t": t, "f": func(): Foes.spawn(ty)}); t += 2
@@ -234,7 +236,7 @@ static func makeWave(n = null):
 		else:
 			var ty2 = type
 			q.append({"t": t, "f": func(): Foes.spawn(ty2)})
-		t += max(0.45, 1.4 - n * 0.06) + (1.6 if type in ["tank", "laser", "serpent", "ponte"] else 0.0)
+		t += max(0.45, 1.4 - nd * 0.06) + (1.6 if type in ["tank", "laser", "serpent", "ponte"] else 0.0)
 	return q
 
 # ======================= colisões e dano =======================
@@ -558,8 +560,15 @@ static func update(dt = null):
 			if e.get("orbN") and Foes.tankBlock(e, b):
 				b.dead = 1; Neon.spark(b.x, b.y, e.col, 4); Snd.sfx("block", b.x); break
 			if e.type == "espelho" and not e.get("open") and hits(e, b.x, b.y, 10):
-				b.dead = 1; G.ebul.append({"x": b.x, "y": b.y + 6, "vx": b.vx * 0.4, "vy": absf(b.vy) * 0.38 + 120})
-				Neon.spark(b.x, b.y, "#ffffff", 3); Snd.sfx("reflect", b.x); break
+				# 22/12/2026: o espelho devolvia TODO tiro (com tiro automático no toque virava uma chuva sem limite em cima de
+				# quem estava alinhado para atirar). Agora devolve no máximo um a cada 0,45 s, mais lento; o resto só rebate e some.
+				b.dead = 1
+				if e.t - float(e.get("rt", -9.0)) >= 0.45 and G.ebul.size() < ebulCap():
+					e.rt = e.t
+					G.ebul.append({"x": b.x, "y": b.y + 6, "vx": b.vx * 0.3, "vy": absf(b.vy) * 0.22 + 130})
+					Snd.sfx("reflect", b.x)
+				else: Snd.sfx("block", b.x)
+				Neon.spark(b.x, b.y, "#ffffff", 3); break
 			if hits(e, b.x, b.y, 8 if b.t == "m" else 4):
 				b.dead = 1; hitEnemy(e, b.dmg)
 				if b.t == "m": G.rings.append({"x": b.x, "y": b.y, "r": 6, "vr": 240, "col": Neon.C.flame, "life": 0.7})
@@ -1008,7 +1017,7 @@ static func boot(main: Node) -> void:
 # Tela estreita (celular em pé, largura ~400) tolera menos coisas ao mesmo tempo que deitada (1600).
 static func _narrow() -> float: return clampf((G.W - 450.0) / 1000.0, 0.0, 1.0)   # 0 = em pé, 1 = deitada
 static func foeCap() -> int: return int(round(lerpf(7.0, 13.0, _narrow())))
-static func ebulCap() -> int: return int(round(lerpf(32.0, 60.0, _narrow())))
+static func ebulCap() -> int: return int(round(lerpf(26.0, 46.0, _narrow())))   # 22/12/2026: era 32–60 (tela nunca sobrecarregada)
 ## inimigos que contam para o limite: não contam a formação (crab), gomos da serpente e naves-mãe
 static func busyFoes() -> int:
 	var n := 0
@@ -1018,8 +1027,17 @@ static func busyFoes() -> int:
 	return n
 ## onda usada nas fórmulas de velocidade/cadência: cresce normal até 30 e depois bem devagar
 static func waveEff(n = null) -> float:
-	var w: float = float(G.wave if n == null else n)
+	var w: float = waveDif(G.wave) if n == null else float(n)
 	return w if w <= 30.0 else 30.0 + (w - 30.0) * 0.3
+
+## Onda "de dificuldade" (22/12/2026): cada zona recomeça mais leve que o fim da anterior e cresce de novo, em vez de
+## tudo crescer com o número absoluto da onda (a Nebulosa, ondas 31–45, chegava com tudo no máximo desde a 1ª onda).
+## Zona 1 = igual à onda; zona 2 começa em 9, zona 3 (Nebulosa, inimigos mais chatos) em 6, zona 4 em 11; da 5ª em diante +4 por zona.
+const ZDIF := [0, 8, 5, 10]
+static func waveDif(n = null) -> float:
+	var w: int = maxi(1, int(G.wave if n == null else n))
+	var z := G.zoneOf(w)
+	return float(w - 15 * z + ZDIF[mini(z, 3)] + maxi(0, z - 3) * 4)
 
 static var densOn := "--densidade" in OS.get_cmdline_user_args()
 static var _dt := 0.0

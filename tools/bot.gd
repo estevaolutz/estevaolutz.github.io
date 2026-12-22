@@ -9,6 +9,8 @@ extends Node
 ##   --tempo=S        sai depois de S segundos de jogo (padrão 1e9)
 ##   --resets=N       no fim de jogo (sem --imortal) recomeça até N vezes (padrão 0 → sai)
 ##   --bench          imprime a cada 120 quadros o tempo médio do update (turbo) e contagens de entidades
+##   --reacao=S      piloto com atraso de reação de S segundos (o comando sai S depois da leitura) — mede dificuldade
+##   --zonas          no fim imprime "BOT ZONA ..." por zona: mortes, tempo, mortes/min, máx. e média de tiros e inimigos na tela
 ##   --medir=N        espera 2 s de jogo e mede N quadros: update (1/60), desenho (CPU do _draw) e quadro inteiro; imprime e sai
 ## Saída: linhas "BOT ..." no stdout (progresso) e "BOT FIM ..." no final.
 
@@ -50,6 +52,13 @@ var m_frame := 0.0
 var m_last := 0
 var m_max := 0.0
 var mortes := 0
+var reacao := 0.0
+var zonas := false
+var mw := {}            # onda → mortes
+var tw := {}            # onda → segundos
+var zs := {}             # zona → {m, t, eb_max, eb_sum, en_max, n}
+var _fila: Array = [[], []]
+var _traj: Array = []
 var _gonePrev := [0.0, 0.0]
 
 func _ready() -> void:
@@ -67,6 +76,8 @@ func _ready() -> void:
 			"espera": espera = float(v)
 			"largura": larg = int(v)
 			"perfil": perfil = true
+			"reacao": reacao = float(v)
+			"zonas": zonas = true
 			"j": j = 2 if v == "2" else 1
 	Inp.botFn = Callable(self, "_input_for")
 	Save.no_disk = true
@@ -82,6 +93,7 @@ func _ready() -> void:
 	print("BOT início imortal=%s turbo=%d ate=%d j=%d facil=%s W=%.0f" % [imortal, turbo, ate, j, G.cfg.easy, G.W])
 
 func _process(dt: float) -> void:
+	if larg > 0: G.W = larg   # o main refaz a conta da largura quando a janela muda; aqui vale a pedida
 	_estados()
 	if medir > 0: _medir(); return
 	if G.state == "play":
@@ -102,8 +114,33 @@ func _process(dt: float) -> void:
 func _pos_update() -> void:
 	for i in G.PL.size():
 		var g: float = float(G.PL[i].get("gone", 0))
-		if g > 1.0 and _gonePrev[i] <= 0.0: mortes += 1
+		if g > 1.0 and _gonePrev[i] <= 0.0:
+			mortes += 1
+			if OS.has_environment("BOTCAUSA"):
+				var P: Dictionary = G.PL[i]; var c := "tiro"
+				var ca = Foes.canyonAt(P.y) if G.cany else null
+				if ca != null and (P.x < ca[0] + P.r * 0.6 + 4 or P.x > ca[1] - P.r * 0.6 - 4): c = "margem"
+				for e in G.ens:
+					for b in e.get("beams", []):
+						if b.ph == "beam" and absf(b.x - P.x) < 40: c = "raio"
+					if e.get("type") == "laser" and e.get("ph") == "beam" and absf(e.x - P.x) < 40: c = "raio"
+					if Core.hits(e, P.x, P.y, P.r * 0.55 + 6): c = "contato:" + str(e.type)
+				var bs := []
+				for e in G.ens:
+					for b in e.get("beams", []): bs.append([int(b.x), b.ph, snappedf(b.t, 0.01)])
+				if OS.has_environment("BOTTRAJ"): print("TRAJ ", " ".join(_traj))
+				print("BOT CAUSA onda %d %s px=%d vx=%d canyon=%s raios=%s" % [G.wave, c, P.x, P.vx, str(ca), str(bs)])
+			if zonas:
+				_z().m += 1
+				mw[G.wave] = mw.get(G.wave, 0) + 1
 		_gonePrev[i] = g
+	if zonas and G.state == "play" and not G.V3.get("on") and G.portal == null:
+		var z := _z()
+		z.t += 1.0 / 60.0; z.n += 1
+		var nb := G.ebul.size(); var ne := Core.busyFoes()
+		z.eb_sum += nb; z.eb_max = maxi(z.eb_max, nb); z.en_max = maxi(z.en_max, ne); z.en_sum += ne
+		if G.wave % 5 == 0: z.tb += 1.0 / 60.0
+		tw[G.wave] = tw.get(G.wave, 0.0) + 1.0 / 60.0
 	if not imortal or G.state != "play": return
 	if G.SPLIT():
 		for p in G.PL:
@@ -112,6 +149,11 @@ func _pos_update() -> void:
 		Core.sumLives()
 	elif G.lives < 3: G.lives = 3
 	G.overT = 0
+
+func _z() -> Dictionary:
+	var k := "3D" if G.V3.get("on") else str(G.zone + 1)
+	if not zs.has(k): zs[k] = {"m": 0, "t": 0.0, "tb": 0.0, "eb_max": 0, "eb_sum": 0, "en_max": 0, "en_sum": 0, "n": 0}
+	return zs[k]
 
 func _estados() -> void:
 	match G.state:
@@ -144,7 +186,7 @@ func _marcos() -> void:
 	for e in G.ens:
 		if e.type == "boss" and not bosses.has(str(e.get("nome", "?")) + str(G.wave)):
 			bosses[str(e.get("nome", "?")) + str(G.wave)] = 1
-			print("BOT nave-mãe '%s' hp=%s onda %d lt=%s" % [e.get("nome", "?"), e.get("hp"), G.wave, e.get("lt", false)])
+			print("BOT nave-mãe '%s' hp=%s onda %d h=%.2f pats=%s furia=%s" % [e.get("nome", "?"), e.get("hp"), G.wave, e.get("h", 0.0), e.get("pats"), e.get("furia")])
 	if v3 and G.V3.get("boss") and not bosses.has("3d" + str(G.wave)):
 		bosses["3d" + str(G.wave)] = 1
 		print("BOT chefe 3D '%s' onda %d" % [G.V3.boss.get("nome", "?"), G.wave])
@@ -201,6 +243,14 @@ func _perfil3d() -> void:
 	pf["livesHud"] = pf.get("livesHud", 0.0) + Time.get_ticks_usec() - t
 
 func _fim(por: String) -> void:
+	if zonas:
+		var l := ""
+		for w in tw: l += " %d:%d/%.0fs" % [w, mw.get(w, 0), tw[w]]
+		print("BOT ONDAS (onda:mortes/tempo)" + l)
+	for k in zs:
+		var z: Dictionary = zs[k]
+		var n: float = maxf(1.0, z.n)
+		print("BOT ZONA %s mortes=%d tempo=%.0fs (naves-mãe %.0fs) mortes/min=%.2f tiros_max=%d tiros_med=%.1f inimigos_max=%d inimigos_med=%.1f" % [k, z.m, z.t, z.tb, z.m / maxf(1.0, z.t) * 60.0, z.eb_max, z.eb_sum / n, z.en_max, z.en_sum / n])
 	print("BOT FIM (%s) onda máx %d, onda %d, t_jogo=%.0fs, t_real=%.0fs, quadros=%d desenhos=%d mortes=%d marcos=%s" % [por, maxWave, G.wave, gt, (Time.get_ticks_msec() - wallT0) / 1000.0, n_frames, n_draws, mortes, str(marcos)])
 	set_process(false)
 	get_tree().quit()
@@ -212,7 +262,13 @@ func _input_for(i: int) -> Dictionary:
 	var P: Dictionary = G.PL[i]
 	if G.V3.get("on"): return _in3d(i, P)
 	var LT := bool(G.LT.get("on"))
+	# com atraso de reação o piloto decide pela posição em que a nave vai estar quando o comando chegar (senão oscila)
 	var px: float = P.x; var py: float = P.y
+	if reacao > 0.0 and not LT:
+		var lim := Vector2(G.W - 40, G.H - 50)
+		for c in _fila[i]:
+			if c[0] > G.time: px += c[1] * 640.0 / 60.0; py += c[2] * 520.0 / 60.0
+		px = clampf(px, 40, lim.x); py = clampf(py, G.H * 0.42, lim.y)
 	var fx := 0.0; var fy := 0.0
 	# repulsão: tiros e inimigos próximos (posição prevista 0,25 s à frente)
 	var perto := 0
@@ -260,15 +316,47 @@ func _input_for(i: int) -> Dictionary:
 	for e in G.ens:
 		if e.get("beams"):
 			for b in e.beams:
-				if absf(b.x - px) < 90: fx += signf(px - b.x + 0.01) * 1.5
+				if absf(b.x - px) < 110: fx += signf(px - b.x + 0.01) * 3.0 * (1.0 - absf(b.x - px) / 150.0)
 	# esquiva e bomba
 	dashCd[i] -= 1.0 / 60.0
-	if perto >= 3 and dashCd[i] <= 0 and randf() < 0.3:
+	var tem_raio: bool = G.ens.any(func(e): return e.get("beams", []).size() > 0 or (e.get("type") == "laser" and e.get("ph") != "idle"))
+	if perto >= 3 and dashCd[i] <= 0 and randf() < 0.3 and not tem_raio:
 		G.want[i].dash = 1 if fx > 0 else -1; dashCd[i] = 1.5
 	if medir == 0:
 		if perto >= 9 and randf() < 0.02: G.want[i].bomb = true
 		if randf() < 0.0008: G.want[i].bomb = true
+	# raios (carregando ou acesos): vai para o ponto seguro mais perto (meio entre dois raios ou 80 px para fora) e fica lá
+	if not LT:
+		var lz: Array = []
+		for e in G.ens:
+			for b in e.get("beams", []): lz.append(float(b.x))
+			if e.get("type") == "laser" and e.get("ph") != "idle": lz.append(float(e.x))
+		if lz.size():
+			lz.sort()
+			var perto_r := false
+			for bx in lz:
+				if absf(bx - px) < 105: perto_r = true
+			if perto_r:
+				var cand: Array = [lz[0] - 80.0, lz[-1] + 80.0]
+				for k in lz.size() - 1:
+					if lz[k + 1] - lz[k] >= 90.0: cand.append((lz[k] + lz[k + 1]) / 2.0)
+				var best := 1e9; var tx := px
+				for c in cand:
+					if c < 45 or c > G.W - 45: continue
+					if absf(c - P.x) < best: best = absf(c - P.x); tx = c
+				fx = clampf((tx - px) / 25.0, -2.0, 2.0)
 	out.ax = clampf(fx, -1, 1); out.ay = clampf(fy, -1, 1)
+	if OS.has_environment("BOTTRAJ"):
+		_traj.append("%d:%.1f" % [P.x, fx]); 
+		if _traj.size() > 50: _traj.pop_front()
+	if reacao > 0.0:
+		# atraso de reação: o comando calculado agora só chega ao jogo `reacao` segundos depois
+		var f: Array = _fila[i]
+		f.append([G.time + reacao, out.ax, out.ay])
+		var ax := 0.0; var ay := 0.0
+		while f.size() > 1 and f[1][0] <= G.time: f.pop_front()
+		if f[0][0] <= G.time: ax = f[0][1]; ay = f[0][2]
+		out.ax = ax; out.ay = ay
 	return out
 
 func _in3d(i: int, P: Dictionary) -> Dictionary:

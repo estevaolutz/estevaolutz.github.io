@@ -307,16 +307,20 @@ static func bossCracks() -> Array:
 		out.append(k)
 	return out
 
+const KD := 0.22
 static func spawnBoss(n = null) -> void:
 	var info := bossInfo(n)
 	var k: int = info.k; var kind: int = info.kind; var tier: int = info.tier; var def: Dictionary = info.def
-	var hp := _jsround(def.hp * (1 + 0.4 * (k - 1)))
+	# 22/12/2026: vida e ritmo cresciam em linha reta com o número da nave-mãe (a 9ª tinha 4,2× a vida e atirava 2× mais
+	# depressa: 3 min de luta na Nebulosa). Agora as 3 primeiras são como antes e depois o crescimento é bem mais lento.
+	var kd: float = float(k) if k <= 3 else 3.0 + (k - 3) * KD
+	var hp := _jsround(def.hp * (1 + 0.4 * (kd - 1)))
 	var pats: Array = def.pats.duplicate()
 	for i in tier:
 		var extra = ALLPATS.filter(func(p): return not pats.has(p))
 		if extra.size(): pats.append(extra[int(randf() * extra.size())])
 	var shp = def.get("shape") if def.get("shape") else Neon.SH[def.sh]
-	var e := {"type": "boss", "kind": kind, "tier": tier, "k": k, "h": 1 + 0.12 * (k - 1), "nome": def.nome, "sh": shp, "col": def.col, "col2": def.col2,
+	var e := {"type": "boss", "kind": kind, "tier": tier, "k": k, "kd": kd, "h": minf(1.6, 1 + 0.12 * (kd - 1)), "nome": def.nome, "sh": shp, "col": def.col, "col2": def.col2,
 		"deco": def.get("deco", []), "guns": def.get("guns"), "cracks": bossCracks(), "r": float(def.r), "ry": float(def.ry), "x": G.W / 2.0, "y": -260.0, "ty": 200.0,
 		"hp": hp, "maxhp": hp, "pts": 3000 * k, "t": 0.0, "flash": 0.0, "rot": 0.0,
 		"pats": pats, "pi": -1, "pt": 2.5, "burst": 0, "bt": 0.0, "spiral": 0.0, "st": 0.0, "sa": 0.0, "beams": [], "dive": null, "fury": false, "furia": def.furia}
@@ -510,7 +514,7 @@ static func bossPat(e = null, name = null) -> void:
 			for i in n: Foes.eshoot(e.x, e.y + 70, PI / 2 + (i - (n - 1) / 2.0) * 0.2, spf.call(300))
 			Snd.sfx("eshot")
 		"rajada":
-			e.burst = 4 + e.k + (2 if e.fury else 0); e.bt = 0.0
+			e.burst = mini(9, 4 + int(round(e.get("kd", e.k))) + (2 if e.fury else 0)); e.bt = 0.0
 		"mergulho":
 			for i in 2 + tier:
 				var d = Foes.spawn("diver", e.x + (1 if i % 2 else -1) * (120 + 60 * (i >> 1)))
@@ -534,6 +538,9 @@ static func bossPat(e = null, name = null) -> void:
 			Snd.boom(0.4)
 		"parede":
 			var gap := 120 + randf() * (W - 240)
+			if G.cany:   # no Cânion a brecha tem de cair onde a nave consegue chegar (antes podia abrir atrás da margem)
+				var ca = Foes.canyonAt(P.y)
+				if ca != null and ca[1] - ca[0] > 200: gap = ca[0] + 90 + randf() * (ca[1] - ca[0] - 180)
 			var gw := maxf(110, 170 - tier * 20)
 			var x := 24.0
 			while x < W:
@@ -547,7 +554,9 @@ static func bossPat(e = null, name = null) -> void:
 				Foes.eshoot(e.x, e.y + 50, a, 160.0 / Foes._D())
 			_tone(300, 90, 0.4, "sine", 0.08)
 		"raio":
-			var n: int = 1 + tier + (1 if e.fury else 0)
+			if e.beams.size() >= 2: return   # 22/12/2026: não empilha raios novos em cima dos que ainda estão acesos
+			var n: int = mini(3, 1 + tier + (1 if e.fury else 0))   # 22/12/2026: no máximo 3 raios de uma vez (eram até 5)
+			if G.cany: n = mini(n, 2)   # no Cânion já há as margens: no máximo 2 raios
 			for i in n:
 				var off: float = 0.0 if i == 0 else (1 if i % 2 else -1) * ceil(i / 2.0) * 190
 				e.beams.append({"x": maxf(30, minf(W - 30, P.x + off)), "ph": "charge", "t": 1.1})
@@ -561,6 +570,7 @@ static func bossPat(e = null, name = null) -> void:
 				c.sh = [Foes.rockPoly(9, 0.45)]
 			Snd.boom(0.6)
 		"trirraio":
+			if e.beams.size() >= 2: return
 			for hx in [-0.78, 0.0, 0.78]: e.beams.append({"x": clampf(e.x + hx * e.r, 30, W - 30), "ph": "charge", "t": 1.1})
 			Snd.sfx("charge", e.x)
 		"serpentes":
@@ -580,7 +590,7 @@ static func updateBoss(e = null, dt = null, alive = null) -> void:
 	if e.y < e.ty and not e.dive:
 		e.y += 120 * dt; return
 	if not e.fury and e.hp < e.maxhp * 0.5:
-		e.fury = true; e.pats.append(e.furia); G.shake = 0.5; Snd.boom(1.5)
+		e.fury = true; e.pats.append(e.furia); G.shake = 0.5; Snd.boom(1.5); Snd.sfx("furia")
 		G.rings.append({"x": e.x, "y": e.y, "r": e.r * 0.5, "vr": 900, "col": e.col, "life": 1.2})
 		G.texts.append({"x": e.x, "y": e.y - e.r * 0.8, "txt": "FÚRIA!", "col": e.col, "life": 1.6})
 	var spd: float = (1.4 if e.fury else 1.0) * (1 + 0.1 * e.tier)
@@ -618,7 +628,7 @@ static func updateBoss(e = null, dt = null, alive = null) -> void:
 		e.x = W / 2 + sin(e.t * 0.42 * spd) * (W / 2 - 240); e.y = e.ty + sin(e.t * 0.9 * spd) * 45; e.rot = sin(e.t * 0.6) * 0.08
 	e.pt -= dt
 	if e.pt <= 0 and alive and not e.dive:
-		e.pi = (e.pi + 1) % e.pats.size(); e.pt = 2.3 / G.D() / e.h * (0.72 if e.fury else 1.0)
+		e.pi = (e.pi + 1) % e.pats.size(); e.pt = 2.3 / G.D() / minf(e.h, 1.3) * (0.72 if e.fury else 1.0)   # 22/12/2026: ritmo dos ataques para de crescer em 1,3 (raios e investidas se encavalavam)
 		bossPat(e, e.pats[e.pi])
 	if e.burst > 0:
 		e.bt -= dt
@@ -627,12 +637,12 @@ static func updateBoss(e = null, dt = null, alive = null) -> void:
 			var gl = e.guns if (e.get("guns") and e.guns.size()) else [[-0.62, 0.44], [0.62, 0.44]]
 			for g in gl:
 				var p := _T(e, g[0], g[1])
-				Foes.eaim(p.x, p.y, 400 * minf(1.5, e.h))
+				Foes.eaim(p.x, p.y, 400 * minf(1.5, e.h) * lerpf(0.78, 1.0, Core._narrow()))   # 22/12/2026: tela em pé tem menos espaço para desviar: tiro mirado mais lento
 	if e.spiral > 0:
 		e.spiral -= dt; e.st -= dt
 		if e.st <= 0:
-			e.st = 0.08
-			var arms: int = 2 + e.tier + (1 if e.fury else 0)
+			e.st = lerpf(0.15, 0.1, Core._narrow())   # espiral mais rala na tela em pé
+			var arms: int = 2 + (1 if e.fury else 0)   # 22/12/2026: sem braço extra por nível (4 braços enchiam a tela)
 			for i in arms: Foes.eshoot(e.x, e.y + 10, e.sa + i * PI2 / arms, 230 * minf(1.5, e.h))
 			e.sa += 0.27
 	for b in e.beams:

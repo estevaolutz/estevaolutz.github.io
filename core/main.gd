@@ -59,6 +59,8 @@ func _enter_tree() -> void:
 		elif a.begins_with("--frames="): _shot_frames = int(a.substr(9))
 		elif a.begins_with("--tela="): _tela = a.substr(7)   # teste: --tela=ctl | pause
 		elif a.begins_with("--cfgglow="): G.cfg.glow = float(a.substr(10))   # teste: brilho do Neon
+		elif a.begins_with("--wav="):   # teste: grava o som do jogo (tools/audio/grava.gd)
+			var g := Node.new(); g.name = "Grava"; g.set_script(load("res://tools/audio/grava.gd")); add_child.call_deferred(g)
 		elif a == "--bot" or a.begins_with("--bot="):
 			var b := Node.new(); b.name = "Bot"; b.set_script(load("res://tools/bot.gd")); add_child.call_deferred(b)
 func _physics_process(_dt: float) -> void:

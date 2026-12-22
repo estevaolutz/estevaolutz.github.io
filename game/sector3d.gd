@@ -446,7 +446,7 @@ static func updateBoss3d(b = null, dt = null, alive = null):
 			s.a += dt * 0.9 * sp; s.x = b.x + cos(s.a) * b.s * 1.7; s.y = b.y + sin(s.a) * b.s * 1.7; s.z = b.z - 60; s.rx += dt * 2; s.ry += dt * 2.5
 	if b.z > b.tz + 200: return
 	if not b.fury and b.hp < b.maxhp * 0.5 and not _sats_alive(b):
-		b.fury = true; b.pats.append("espiral"); G.shake = 0.5; Snd.boom(1.5)
+		b.fury = true; b.pats.append("espiral"); G.shake = 0.5; Snd.boom(1.5); Snd.sfx("furia")
 		var c: Vector2 = proj(b.x, b.y, b.z)
 		G.texts.append({"x": c.x, "y": c.y - 80, "txt": "FÚRIA!", "col": b.col, "life": 1.6})
 	b.pt -= dt

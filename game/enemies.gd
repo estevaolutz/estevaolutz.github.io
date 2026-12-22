@@ -21,7 +21,7 @@ static var ZONES := [
 static var ZPOOL := [
 	[["zig", 1, 3], ["diver", 1, 3], ["gunner", 2, 2], ["mine", 2, 2], ["split", 3, 2], ["serpent", 4, 1], ["tank", 6, 1], ["laser", 7, 1]],
 	[["rocha", 1, 4], ["cometa", 1, 3], ["orbitador", 2, 2], ["zig", 1, 2], ["diver", 1, 2], ["gunner", 3, 1], ["mine", 4, 1], ["tank", 7, 1]],
-	[["fantasma", 1, 3], ["medusa", 1, 3], ["espelho", 2, 2], ["diver", 1, 2], ["split", 2, 1], ["serpent", 4, 1], ["laser", 6, 1]],
+	[["fantasma", 1, 2], ["medusa", 1, 3], ["espelho", 2, 2], ["diver", 1, 2], ["split", 2, 1], ["serpent", 4, 1], ["laser", 6, 1]],
 	[["helice", 1, 4], ["barco", 1, 3], ["ponte", 2, 1], ["zig", 1, 2], ["gunner", 2, 1], ["tank", 5, 1], ["laser", 6, 1]]]
 
 const ZONE_TYPES := ["rocha", "cometa", "orbitador", "fantasma", "medusa", "espelho", "helice", "barco", "ponte"]
@@ -78,7 +78,7 @@ static func newCanyonRow(y = null):
 	var minH: float = maxf(240.0, G.W * (0.43 if bossOn else 0.27))
 	var maxH: float = G.W * 0.46
 	c.n += 1
-	c.dh = c.dh * 0.85 + (randf() - 0.5) * 14 + (6 if bossOn else 0)
+	c.dh = c.dh * 0.85 + (randf() - 0.5) * 14 + (16 if bossOn else 0)   # 22/12/2026: abre bem mais depressa quando chega a nave-mãe (era 6)
 	c.dm = c.dm * 0.88 + (randf() - 0.5) * 16
 	c.half = _clamp(c.half + c.dh, minH, maxH)
 	if c.half == minH or c.half == maxH: c.dh *= -0.5
@@ -130,11 +130,11 @@ static func spawnZ(type = null, e = null):
 			e.cx = _clamp(e.cx, 160, W - 160)
 			e.x = e.cx
 		"fantasma":
-			e.merge({"r": 30, "hp": 3, "col": col("fantasma"), "pts": 250, "ty": 120 + randf() * 220, "vis": 1.0, "fire": 0.7, "sh": sh("fantasma")}, true)
+			e.merge({"r": 30, "hp": 2, "col": col("fantasma"), "pts": 250, "ty": 120 + randf() * 220, "vis": 1.0, "fire": 0.7, "sh": sh("fantasma")}, true)
 		"medusa":
-			e.merge({"r": 34, "hp": 4, "col": col("medusa"), "pts": 300, "vy": 55.0, "x0": e.x, "fire": 1.5, "sh": sh("medusa")}, true)
+			e.merge({"r": 34, "hp": 3, "col": col("medusa"), "pts": 300, "vy": 55.0, "x0": e.x, "fire": 1.5, "sh": sh("medusa")}, true)
 		"espelho":
-			e.merge({"r": 32, "hp": 4, "col": col("espelho"), "pts": 350, "ty": 120 + randf() * 200, "open": false, "ot": 2.6, "sh": sh("espelho")}, true)
+			e.merge({"r": 32, "hp": 3, "col": col("espelho"), "pts": 350, "ty": 120 + randf() * 200, "open": false, "ot": 2.6, "sh": sh("espelho")}, true)
 		"helice":
 			var s := -1.0 if randf() < 0.5 else 1.0
 			e.merge({"r": 30, "hp": 2, "col": col("helice"), "pts": 150, "x": W + 60 if s < 0 else -60.0, "y": 140 + randf() * 300,
@@ -203,10 +203,11 @@ static func updateZ(e = null, dt = null, alive = null):
 				var lr = canyonAt(e.y)
 				e.x = lr[0] + 80 + randf() * maxf(10.0, lr[1] - lr[0] - 160)
 			if p < 2.5: e.moved = 0
+			if p > 3.0: e.fire = maxf(e.fire, 0.6)   # 22/12/2026: ao reaparecer espera 0,6 s antes de atirar
 			if not e.ghost:
 				e.fire -= dt
 				if e.fire <= 0 and alive:
-					e.fire = 0.8 / _D(); eaim(e.x, e.y + 20, 330)
+					e.fire = 1.8 / _D(); eaim(e.x, e.y + 20, 280)   # 22/12/2026: agora 1,8 s / 280; era 0,8 s / 330 (intocável metade do tempo e atirando sem parar)
 			return true
 		"medusa":
 			e.y += (170.0 if e.t > 14 else e.vy) * dt
@@ -224,10 +225,10 @@ static func updateZ(e = null, dt = null, alive = null):
 			e.ot -= dt
 			if e.ot <= 0:
 				e.open = not e.open
-				e.ot = 1.4 if e.open else 2.6
+				e.ot = 2.0 if e.open else 2.0   # 22/12/2026: aberto tanto tempo quanto fechado (era 1,4 / 2,6)
 				if e.open and alive:
 					var a := atan2(P.y - e.y, P.x - e.x)
-					for d in [-0.25, 0.0, 0.25]: eshoot(e.x, e.y + 20, a + d, 320)
+					for d in [-0.25, 0.0, 0.25]: eshoot(e.x, e.y + 20, a + d, 280)
 					Snd.sfx("eshot")
 			e.rot = sin(e.t * 20) * 0.05 if e.open else 0.0
 			return true
@@ -390,7 +391,7 @@ static func spawnFormation(rows = null, cols = null):
 static func eshoot(x = null, y = null, ang = null, sp = null):
 	# limite de tiros inimigos na tela (naves-mãe ganham folga de 25%, para os padrões delas não sumirem)
 	var cap: int = Core.ebulCap()
-	if G.ens.any(func(e): return e.get("type") == "boss"): cap = int(cap * 1.25)
+	if G.ens.any(func(e): return e.get("type") == "boss"): cap = int(cap * 1.15)
 	if G.ebul.size() >= cap: return
 	sp *= _D()
 	G.ebul.append({"x": x, "y": y, "vx": cos(ang) * sp, "vy": sin(ang) * sp})

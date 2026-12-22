@@ -6,14 +6,18 @@ extends SceneTree
 
 const LIVRE := 16.0        # vão livre mínimo sobre a pista (câmera a 8,6 m + teto do voo)
 var bad := 0
+var Race
 
-func _init() -> void:
+func _init() -> void: _run.call_deferred()
+func _run() -> void:
+	Race = load("res://game/race.gd")
 	var only := -1; var mapa := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--pista="): only = int(a.substr(8))
 		elif a.begins_with("--mapa="): mapa = a.substr(7)
 	for i in Trk.PRESETS.size():
 		if only < 0 or only == i: audit(Trk.PRESETS[i], mapa, i)
+	if mapa != "": FileAccess.open(mapa + "/nomes.txt", FileAccess.WRITE).store_string("\n".join(PackedStringArray(Trk.PRESETS.map(func(p): return p.name))))
 	print("TOTAL de problemas: ", bad)
 	quit()
 
@@ -23,7 +27,8 @@ func n(t: String) -> void: print("  -- ", t)
 func at(T: Trk.TrackT, i: int, ids: Array) -> String:
 	var p := T.piece[i]; return "%s#%d@%d" % [ids[p] if p >= 0 else "conexao", p, roundi(i * T.ds)]
 
-static func vcap(k: float) -> float: return sqrt(.8 * 75.0 * sin(.8) / (.75 * maxf(absf(k), 1e-4)))
+## velocidade que ainda se segura com 80% do comando (conta com a ajuda da inclinação: Race.cenK)
+func vcap(k: float, b: float) -> float: return sqrt(.8 * Race.LAT * sin(Race.BANKMAX) / maxf(absf(k) * Race.cenK(k, b), 1e-4))
 
 func audit(def: Dictionary, mapa: String, idx: int) -> void:
 	var ids: Array = def.pieces; var T := Trk.trackDecor(Trk.buildTrack(ids)); var N := T.N; var ds := T.ds
@@ -73,14 +78,14 @@ func audit(def: Dictionary, mapa: String, idx: int) -> void:
 		if T.gap[i] or T.gap[j]: a[3] = 0.0
 		var ks := ['k', 'tw', 'w', 'kink', 'kv']
 		for x in 5: if a[x] > worst[ks[x]][0]: worst[ks[x]] = [a[x], i]
-		if vcap(T.K[i]) < 80: tec += 1
+		if vcap(T.K[i], T.B[i]) < 95: tec += 1
 	n("maior troca de curvatura em 10 m: %.1f/km em %s" % [worst.k[0], at(T, worst.k[1], ids)])
 	if worst.k[0] > 9: e("tranco de curva")
 	n("maior torção: %.1f° em 10 m em %s" % [worst.tw[0], at(T, worst.tw[1], ids)])
 	if worst.tw[0] > 18: e("torção rápida demais")
 	n("maior quina vertical: %.2f°/m em %s · maior curvatura vertical 1/%.0f m em %s" % [worst.kink[0], at(T, worst.kink[1], ids), 1 / maxf(1e-4, worst.kv[0]), at(T, worst.kv[1], ids)])
 	if worst.w[0] > 24: e("largura muda %.0f m em 10 m em %s" % [worst.w[0], at(T, worst.w[1], ids)])
-	n("trecho técnico (curva que pede menos de 80 m/s): %d%% da volta" % (100 * tec / N))
+	n("trecho técnico (curva que pede menos de 95 m/s): %d%% da volta" % (100 * tec / N))
 	# --- conexão final
 	var km := 0.0; var fy := 0.0
 	for i in N: if T.piece[i] == -1: km = maxf(km, absf(T.K[i])); fy = maxf(fy, absf(T.F[i].y))
@@ -117,14 +122,18 @@ func audit(def: Dictionary, mapa: String, idx: int) -> void:
 	for s: float in T.items:
 		var f := Trk.fr(T, s)
 		if f.gap or f.U.y < .85 or absf(f.k) > .007: e("caixa de item em lugar ruim (%s)" % at(T, f.i, ids))
+		var x := 0.0
+		while x < 95:         # as caixas das pontas (±20 m) puxariam a nave para fora da ponte
+			if Trk.fr(T, s + x).fl & 8: e("caixa de item logo antes de ponte sem grade (%s)" % at(T, f.i, ids)); break
+			x += 5
 		if gapS.call(s, 60): e("caixa de item onde a nave ainda voa (%s)" % at(T, f.i, ids))
 		for ob in T.obs:
 			if ob.s - s > -10 and ob.s - s < 40: e("caixa de item colada em obstáculo (%s)" % at(T, f.i, ids))
 	for i in N:
 		if T.boost[i] and not T.boost[(i - 1 + N) % N]:
-			var km2 := 0.0; var x := 0
-			while x * ds < 170: km2 = maxf(km2, absf(T.K[(i + x) % N])); x += 3
-			if vcap(km2) < 95: e("turbo apontado para curva de %.0f m/s (%s)" % [vcap(km2), at(T, i, ids)])
+			var vm := 1e9; var x := 0
+			while x * ds < 170: vm = minf(vm, vcap(T.K[(i + x) % N], T.B[(i + x) % N])); x += 3
+			if vm < 110: e("turbo apontado para curva de %.0f m/s (%s)" % [vm, at(T, i, ids)])
 	# --- prédios
 	var tb := 0; var tm := 1e9
 	for t in T.towers:
@@ -143,7 +152,7 @@ func audit(def: Dictionary, mapa: String, idx: int) -> void:
 		run = 0 if ev else run + 1
 		if run > best: best = run; bi = j
 	n("maior trecho sem nada acontecendo: %.0f m, até %s" % [best * ds, at(T, bi, ids)])
-	if best * ds > 420: e("trecho parado longo")
+	if best * ds > 330: e("trecho parado longo")
 	var gapmax := func(A: Array) -> float:
 		if A.is_empty(): return T.L
 		var B := A.duplicate(); B.sort(); var m: float = B[0] + T.L - B[-1]

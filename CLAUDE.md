@@ -94,22 +94,27 @@ Constantes no topo de `game/race.gd`:
 - Modos completos com piloto automático (a IA do original pilota o jogador):
   `godot --headless --path . -- --test=modo_race --shot=/tmp/x.png --frames=40000` (também modo_elim, modo_tt,
   modo_battle, modo_champ, modo_2j) — termina na tela de resultado e imprime o resultado.
-- Pistas: `godot --headless --path . -s res://tools/audita.gd` (tem de terminar com "TOTAL de problemas: 0"); `--test=ia0..4` (2 voltas só com a IA:
+- Pistas: `godot --headless --path . -s res://tools/audita.gd` (tem de terminar com "TOTAL de problemas: 0"); `--test=ia0..19` (2 voltas só com a IA:
   quedas, batidas, tempo parado de cada nave); `--test=verN --s=METROS` (nave num ponto qualquer) e `--test=aereaN` (vista do alto).
 - `tools/track_test.*` (Godot × web): desde 21/12/2026 as pistas e a geometria **divergiram de propósito** da web; o teste ficou só como histórico.
 
-## Pistas (revisão de 21/12/2026)
-- **Identidade por lugar**: Metrópole = curvões e viaduto; Cânion = loopings e saltos; Selva = serpentinas, grampos, chicanes; Abismo = espirais,
-  parede, cascata; Tempestade = tudo. Roteiro (ordem dos momentos) escrito à mão em `tools/gera_pistas.cpp`; o gerador só escolhe as ligações.
-- **Regras que a auditoria cobra**: 16 m livres sobre a pista; 120 m de visão reta antes de obstáculo e 110 m depois de salto; turbo sem curva fechada
-  nos 170 m seguintes; caixa fora de curva, a cada 1,6 km no máximo; recarga a cada 4,3 km no máximo; conexão final quase reta (90–280 m); UMA fenda simples por pista.
+## Pistas (revisão de 22/12/2026)
+- **20 pistas, 4 mundos** (`Trk.WORLDS`, campo `world` em `PRESETS`; 5 por mundo, na ordem de dificuldade; os índices 0–4 são as originais e os temas
+  procuram a pista pelo NOME). Cada pista tem um momento-assinatura só dela: ver `tools/roteiros.txt`.
+- **Pedido do Estevão (22/12)**: nada de curva enorme nem de ficar preso na raia de fora; pistas mais curtas (4,6 a 6,8 km, volta de ~45 a 68 s).
+- **Regras de curva** (`tools/curvas.gd`, tem de dar 0): curva contínua para o mesmo lado ≤ 250 m (2,2 s); duas iguais com menos de 60 m de respiro contam
+  como uma; UMA espiral de até 368 m por pista; raio ≥ 110 m se segura a 125 m/s com 80% do comando; curva fechada pede reta antes e nenhum turbo nos 230 m anteriores.
+- **Regras gerais** (`tools/audita.gd`, tem de dar 0): 16 m livres sobre a pista; 120 m de visão reta antes de obstáculo e 110 m depois de salto; caixa a cada
+  1,6 km e recarga a cada 4,3 km no máximo; nada de 330 m sem acontecer coisa; conexão final quase reta; UMA fenda simples por pista.
 - **Geometria** (`core/track.gd`): giro espalhado em 110 m conservando o total (`_spread`), rampas em 14 m (só peças do grupo Relevo); `ez` = entrada e saída
-  suaves de looping, torção, espiral e parede; inclinação lateral automática pela curvatura (`_autobank`; `bk` reforça) no lugar do `bank` fixo.
-  Rampas de salto não foram tocadas. Torções de 360° têm 312 a 338 m (eram 130 a 169): a laje não tapa mais a nave.
-- **Fechamento automático**: se a Bézier daria quina ou raio < 40 m, usa arco + reta + arco (`_dubins`, raio 85). Pistas salvas e códigos CF1: seguem
-  carregando e fechando, mas peças alongadas mudam um pouco o desenho delas.
-- Peças novas: `curvaoE/D` (Curvão inclinado) e `cascata`. O ponto mais baixo (`T.minY`) conta a borda inclinada, para a laje não entrar no chão.
-- Para refazer uma pista: `pecas_txt.gd` → `gera_pistas.cpp` → colar em `PRESETS` → `audita.gd` → `--test=iaN`. Mudar peças zera o recorde e o fantasma dela.
+  suaves; inclinação lateral automática (`_autobank`; `bk` reforça), agora também na ligação automática. Em trecho torcido o giro é em torno da vertical
+  (senão a curva vizinha virava subida). Rampas de salto não foram tocadas. Torções de 360° têm 312 a 338 m para a laje não tapar a nave.
+- **Fechamento automático**: se a Bézier daria quina ou raio < 40 m, usa arco + reta + arco (`_dubins`, raio 85). Pistas salvas e códigos CF1: seguem carregando
+  e fechando, mas peças revistas (curvão agora 60°, serpentina e S mais abertos, espiral menor) mudam um pouco o desenho delas.
+- **Peças dos mundos**: `mare` (Profundezas), `crista` (Coroa de Gelo), `oitava` (Órbita: meio looping, descida de cabeça para baixo com meia-torção; volta
+  na mão contrária, 80 m ao lado). Todas entram na paleta.
+- **Refazer uma pista**: `pecas_txt.gd` → editar `tools/roteiros.txt` → `gera_pistas.cpp` (45–130 s) → colar em `PRESETS` → `audita.gd`, `curvas.gd`, `--test=iaN`,
+  `--test=fis_solo --pistas=N`. `mapa.py` desenha todas as plantas e `semelhanca.py` mede o quanto se parecem. Mudar peças zera recorde e fantasma da pista.
 
 ## Efeitos sonoros
 - **Timbre**: `python3 tools/audio/sfx.py [nome...]` sintetiza tudo do zero (numpy/scipy + gcc; sem amostras) → `assets/sfx`. One-shots a

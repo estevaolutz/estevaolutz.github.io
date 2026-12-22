@@ -98,6 +98,14 @@ Constantes no topo de `game/race.gd`:
   quedas, batidas, tempo parado de cada nave); `--test=verN --s=METROS` (nave num ponto qualquer) e `--test=aereaN` (vista do alto).
 - `tools/track_test.*` (Godot × web): desde 21/12/2026 as pistas e a geometria **divergiram de propósito** da web; o teste ficou só como histórico.
 
+## Mundos (22/12/2026)
+- 20 temas em `render/tema.gd` (`Tema.T`), **na mesma ordem de `Trk.PRESETS`**: 0–4 Fronteira Neon, 5–9 Profundezas, 10–14 Coroa de Gelo, 15–19 Órbita. `MUNDOS`/`MUNDO_COR` dão nome e cor. Pistas criadas pelo jogador sorteiam um dos 5 lugares originais.
+- Chaves novas do tema: `gm` (chão: 1 leito do mar, 2 gelo), `vazio` (sem chão), `obj` (cenário de `render/props.gd`: coral, alga, medusa, peixe, rocha, cristal, estação), `float`, `dens`, `bub`, `mus`/`amb` (qual trilha/ambiente existente usar). `void` é palavra reservada em dicionário: use `vazio`.
+- Tela de escolha com abas por mundo; campeonato por mundo (`Race.startChamp(w)`).
+- `Race.cenK(k, b)`: força para fora da curva já com a ajuda da inclinação (25% a 60 m de raio, 58% a 120 m). Usada pelo jogador E pela IA: mexeu nela, meça a dificuldade de novo.
+- Dificuldade medida com o piloto simulado (pistas 0,3,6,12,18; 6 naves): Fácil 1º–2º, Normal ~4º, Difícil 5º–6º.
+- Capturas: `--test=pistaN` (0..19), `--test=select --sel=N`, `--test=telachamp`.
+
 ## Pistas (revisão de 22/12/2026)
 - **20 pistas, 4 mundos** (`Trk.WORLDS`, campo `world` em `PRESETS`; 5 por mundo, na ordem de dificuldade; os índices 0–4 são as originais e os temas
   procuram a pista pelo NOME). Cada pista tem um momento-assinatura só dela: ver `tools/roteiros.txt`.

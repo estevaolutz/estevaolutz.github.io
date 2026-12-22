@@ -45,7 +45,8 @@ static func start(n: String) -> void:
 	match n:
 		'select', 'select2':
 			if n == 'select2': G.cfg.players = 2; G.cfg.ship1 = 1; G.cfg.ship2 = 4
-			G.mode = 'select'; Ui.renderSelect(); Ui.showScreen('select'); return
+			G.mode = 'select'; G.selIdx = int(_arg('sel', 0)); Ui.renderSelect(); Ui.showScreen('select'); return
+		'telachamp': Ui.showScreen('champ'); return
 		'help': Ui.showScreen('help'); return
 		'ctl': Ui.openCtl('menu'); return
 		'builder': Bld.openBuilder({name='Cópia de Vale dos Loopings', pieces=Trk.PRESETS[1].pieces}); return

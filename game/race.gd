@@ -10,7 +10,7 @@ const HC := ['#9dff3b', '#3de0ff']
 const ITEMS := {missil=['Míssil', '#ff4d6d'], mina=['Mina', '#ff9a2e'], escudo=['Escudo', '#7df9ff'], turbo=['Turbo', '#ffe14d'], pulso=['Pulso', '#7da8ff'], laser=['Laser', '#ff6bff']}
 const ITEMK := ['missil', 'mina', 'escudo', 'turbo', 'pulso', 'laser']
 # 22/12/2026: o Estevão achou o Normal muito fácil; o Normal passou a ser um pouco mais duro que o Difícil antigo, e o Difícil subiu junto
-const DIFF := [0.9, 1.02, 1.045]
+const DIFF := [0.9, 0.965, 1.0]
 const AICURVE := [0.78, 0.92, 0.94]     # quanto da aderência a IA usa nas curvas
 static var TURN := 2.6
 static var ASSIST := .55
@@ -37,7 +37,7 @@ const CALM := 10.0           # na largada as caixas só dão turbo ou escudo
 const MERCY := [16.0, 7.0, 4.5]   # por dificuldade: depois de atirar num jogador, os rivais esperam isto para mirar nele de novo
 const AIDRIFT := [.3, 1.1, 1.25]         # mini-turbo da IA na saída das curvas
 # elástico por dificuldade: [distância em que começa, distância em que está cheio, fator da velocidade]
-const RBFRONT := [[10.0, 200.0, .82], [70.0, 300.0, .93], [60.0, 260.0, .9]]     # rival à frente do jogador espera um pouco
+const RBFRONT := [[10.0, 200.0, .82], [50.0, 220.0, .88], [60.0, 240.0, .88]]     # rival à frente do jogador espera um pouco
 const RBBACK := [[40.0, 150.0, 1.2], [25.0, 150.0, 1.18], [20.0, 140.0, 1.2]]   # rival atrás corre atrás, mas perto do jogador não ganha nada
 const GRAV := 55.0
 const EMAX := 150.0

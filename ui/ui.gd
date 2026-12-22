@@ -240,7 +240,7 @@ static func _champ() -> void:
 	for w in Tema.MUNDOS.size():
 		var ts := Race.champTracks(w)
 		if ts.is_empty(): continue
-		var b := btn(Tema.MUNDOS[w], '', 18, 50, func(): Race.startChamp(w)); b.add_theme_color_override("font_color", Color.html(Tema.MUNDO_COR[w])); v.add_child(b)
+		var b := btn(Tema.MUNDOS[w], '', 18, 50, func(): Race.startChamp(w)); b.add_theme_color_override("font_color", Color.html(Tema.MUNDO_COR[w])); v.add_child(b); W.champBtns = W.get('champBtns', []) + [b]
 	v.add_child(btn('Voltar', 'ghost', 15, 42, func(): goMenu()))
 	screen('champ', p)
 
@@ -305,7 +305,7 @@ static func _render_worlds(all: Array, cw: int) -> void:
 				if world_of(all[i]) == k: G.selIdx = i; break
 			renderSelect(); _show_behind())
 		pad_btn(b, 13 if not _short() else 9, 4); set_sel(b, k == cw)
-		if k < Tema.MUNDO_COR.size(): b.add_theme_color_override("font_color", Color.html(Tema.MUNDO_COR[k]))
+		if k != cw and k < Tema.MUNDO_COR.size(): b.add_theme_color_override("font_color", Color.html(Tema.MUNDO_COR[k]))
 		W.worlds.add_child(b)
 		if had and k == cw: focusEl(b, gpf)
 
@@ -339,7 +339,9 @@ static func renderSelect() -> void:
 		var cn := Control.new(); cn.custom_minimum_size.y = _card_h(); cn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var seli := i == G.selIdx
 		cn.draw.connect(func():
-			var ms := minf(cn.size.x / 2.0, cn.size.y / 1.12) * 2.0 * .95; var c0 := cn.size / 2
+			var hi := Vector2(.01, .01)
+			for p in mini: hi = hi.max(p.abs())
+			var ms := minf((cn.size.x - 10) / 2 / hi.x, (cn.size.y - 8) / 2 / hi.y); var c0 := cn.size / 2      # cabe inteira no cartão
 			var pts := PackedVector2Array()
 			for p in mini: pts.append(c0 + p * ms)
 			if pts.size(): pts.append(pts[0])
@@ -416,8 +418,8 @@ static func _short() -> bool: return G.H <= 560
 static func _narrow() -> bool: return G.W <= 700
 static func _card_h() -> float:
 	if _narrow(): return 44.0
-	if _short(): return 30.0
-	return 58.0
+	if _short(): return 34.0
+	return 76.0
 
 # ---------- como jogar ----------
 const HELP := [['Jogador 1', 'A / D inclina · Z / C gira 90° · V cockpit · W acelera · S freia · Q / E freio aerodinâmico · Espaço usa item · F tela cheia · R ou Shift turbo da volta'],
@@ -868,6 +870,7 @@ static func relayout() -> void:
 			for ch in c.get_children():
 				if ch is ScrollContainer: ch.custom_minimum_size.y = minf(ch.get_combined_minimum_size().y if false else 10000.0, h - 32 - 44)
 	# menu: @media(max-height:760px)
+	for b in W.get('champBtns', []): b.custom_minimum_size.y = 36 if h <= 480 else 50
 	if W.has("title"):
 		var small := h <= 760
 		W.title.fs = clampf(h * .07, 34, 60) if small else clampf(w * .09, 40, 84)

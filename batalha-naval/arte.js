@@ -6,7 +6,7 @@ const PADS=26/128;                         // sobra em volta de cada navio, em c
 const SHEET={explosao:[192,8,40],fogo:[128,8,24],jorro:[160,6,30]};
 const SEA=[];
 function loadArt(){
-  const names=["explosao","fogo","jorro","mar"]; for(const t in TYPES) for(let r=0;r<4;r++) names.push(t+r,t+r+"x");
+  const names=["explosao","fogo","jorro","mar","carta_linhas"]; for(const t in TYPES) for(let r=0;r<4;r++) names.push(t+r,t+r+"x");
   return Promise.all(names.map(n=>new Promise(ok=>{ const i=new Image(); i.onload=()=>{ IMG[n]=i; ok(); }; i.onerror=()=>ok(); i.src="img/"+n+".webp"; })))
     .then(()=>{ if(IMG.mar) for(let f=0;f<32;f++){ const c=document.createElement("canvas"); c.width=c.height=224; c.getContext("2d").drawImage(IMG.mar,f%8*224,(f>>3)*224,224,224,0,0,224,224); SEA.push(c); } IMG_READY=true; });
 }
@@ -23,6 +23,8 @@ function drawSea(g,x,y,w,h,tile,t){
     for(let j=0;j*tile<h;j++) for(let i=0;i*tile<w;i++) g.drawImage(s,x+i*tile,y+j*tile,tile+.6,tile+.6); }
   g.globalAlpha=1;
 }
+// linhas da carta (profundidade, rumos, rosa dos ventos) pousadas sobre o mar vivo
+function drawChart(g,x,y,w,h,off,a){ const im=IMG.carta_linhas; if(!im) return; const k=Math.min(1,Math.max(.62,h/900)), sw=Math.min(im.width,im.width*k*Math.min(1,w/h)), sh=Math.min(im.height,sw*h/w), sx=Math.max(0,Math.min(im.width-sw,im.width*(off?.27:.525)-sw/2)), sy=Math.max(0,Math.min(im.height-sh,im.height*(off?.70:.515)-sh/2)); g.globalAlpha=a; g.drawImage(im,sx,sy,sw,sh,x,y,w,h); g.globalAlpha=1; }
 function drawShip(g,t,rot,x,y,u,wreck,alpha=1,k=1){
   const im=IMG[t+(rot%4)+(wreck?"x":"")]; if(!im) return; const [h,w]=box(t,rot), W=(w+2*PADS)*u*k, H=(h+2*PADS)*u*k;
   g.globalAlpha=alpha; g.drawImage(im,x+w*u/2-W/2,y+h*u/2-H/2,W,H); g.globalAlpha=1;
@@ -60,6 +62,7 @@ class Board{
     g.beginPath(); g.rect(pad,pad,w,h); g.clip(); g.translate(pad+sx,pad+sy);
     drawSea(g,-4,-4,w+8,h+8,Math.max(u*5.2,mini?60:110),t+(this.kind==="sea"?0:1700));
     g.fillStyle=this.kind==="sea"?"rgba(4,28,48,.20)":"rgba(20,90,100,.06)"; g.fillRect(-4,-4,w+8,h+8);
+    if(!mini) drawChart(g,0,0,w,h,this.kind==="sea"?0:.45,.34);
     if(!mini||u>8){ g.strokeStyle="rgba(235,250,255,.20)"; g.lineWidth=1; g.beginPath(); for(let c=1;c<M.cols;c++){ g.moveTo(c*u+.5,0); g.lineTo(c*u+.5,h); } for(let r=1;r<M.rows;r++){ g.moveTo(0,r*u+.5); g.lineTo(w,r*u+.5); } g.stroke(); }
     const S=this.snap; if(S){ if(this.kind==="sea") this.drawEnemy(g,S,u,t,mini); else this.drawFleet(g,S,u,t,mini); }
     if(this.last&&!mini){ const [r,c]=this.last; g.strokeStyle="rgba(255,214,90,.9)"; g.lineWidth=2; g.strokeRect(c*u+2,r*u+2,u-4,u-4); }

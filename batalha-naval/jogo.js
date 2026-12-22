@@ -324,7 +324,7 @@ $("b-fire").onclick=fire;
 /* ---------- quadro a quadro ---------- */
 const hero=$("hero"), HERO=[["pa",0,.10,.30,1.9],["de",0,-.35,.62,2.6],["en",0,-.05,.80,2.2],["de",0,.55,.80,2.4],["su",0,.62,.52,1.6]];
 const hb=new Board(document.createElement("canvas"),"fleet"); let hNext=1500;
-function drawHero(t,dt){ const w=hero.clientWidth,h=hero.clientHeight,d=Math.min(2,devicePixelRatio||1); if(!w) return; if(hero.width!==Math.round(w*d)||hero.height!==Math.round(h*d)){ hero.width=Math.round(w*d); hero.height=Math.round(h*d); } const g=hero.getContext("2d"), u=Math.max(46,Math.min(92,w/11)); g.setTransform(d,0,0,d,0,0); drawSea(g,0,0,w,h,u*4.2,t);
+function drawHero(t,dt){ const w=hero.clientWidth,h=hero.clientHeight,d=Math.min(2,devicePixelRatio||1); if(!w) return; if(hero.width!==Math.round(w*d)||hero.height!==Math.round(h*d)){ hero.width=Math.round(w*d); hero.height=Math.round(h*d); } const g=hero.getContext("2d"), u=Math.max(46,Math.min(92,w/11)); g.setTransform(d,0,0,d,0,0); drawSea(g,0,0,w,h,u*4.2,t); drawChart(g,0,0,w,h,0,.62);
   const L=w+u*7; HERO.forEach(([ty,r,x,y,v],i)=>{ const X=((x*w+(CALM?0:t/1000*v*u*.05)+u*6)%L+L)%L-u*6, Y=y*h, n=TYPES[ty].s; for(let k=0;k<7;k++){ g.globalAlpha=.30*(1-k/7); const s=u*(.5+k*.12); g.drawImage(SPR.foam,X-k*u*.34-s*.4,Y+u*.5-s/2+Math.sin(t/500+k)*2,s,s); } g.globalAlpha=1; drawShip(g,ty,0,X,Y+hb.bob(i,t,u),u,false); });
   if(!CALM&&t>hNext&&IMG_READY){ hNext=t+2600+Math.random()*2500; hb.splash(Math.random()*h/u*.8,Math.random()*w/u,false); } hb.drawFx(g,u,t,dt,false);
   const q=g.createLinearGradient(0,h*.35,0,h); q.addColorStop(0,"rgba(6,34,50,0)"); q.addColorStop(1,"rgba(6,34,50,.62)"); g.fillStyle=q; g.fillRect(0,0,w,h); }

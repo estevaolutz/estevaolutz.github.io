@@ -49,6 +49,8 @@ Constantes no topo de `game/race.gd`:
 - **Drift** (freio + curva): se a curva é mais fechada do que o drift aguenta (`vh`), ele freia de verdade. Antes acelerava e
   jogava na mureta. Carrega mais rápido em curva de verdade, avisa cada nível (som e vibração), tolera 0,2 s de dedo solto.
 - **No ar**: segurar o freio levanta o bico e plana (gravidade 75%, quase sem perder velocidade).
+- **Saltos** (`jumpV`): a rampa garante a velocidade mínima para cruzar o vão e um tiro no ar não tira esse embalo (`r.gv`); `gapK` é
+  zerado ao renascer (ficava preso e a nave caía também no vão seguinte).
 - **Largada**: apertar acelerar nos últimos 0,6 s da contagem = `Largada perfeita!`. Segurar desde antes não dá nada nem pune.
 - **Contato entre naves**: largura real da asa (`r.hw`), troca de velocidade lateral e de frente/trás; de lado a nave é fina.
 - **Itens**: primeiros `CALM` = 10 s só turbo/escudo; `r.inv` depois de um tiro; `MERCY` = trégua dos rivais por dificuldade.
@@ -59,7 +61,7 @@ Constantes no topo de `game/race.gd`:
 - **Vibração**: `Race.rumble` → `Inp.rumble`, só se o jogador usou o joystick nos últimos 6 s.
 - **Medir antes de mexer**: `tools/piloto.gd` é um piloto simulado (0,18–0,22 s de reação, teclado ou analógico, com erros):
   `godot --headless --audio-driver Dummy --path . -- --test=fis_solo` (também `fis_corrida`, `fis_solta`, `fis_resp`,
-  `fis_camera`, `fis_ia`; opções `--pistas=0,2 --pil=tecl,anal --dif=0,1,2 --sem=2 --voltas=2 --v=1`).
+  `fis_camera`, `fis_ia`, `fis_unid`, `fis_elim`; opções `--pistas=0,2 --pil=tecl,anal --dif=0,1,2 --sem=2 --voltas=2 --v=1`).
 
 ## Telas e plataforma
 - Android em **paisagem** (sensor). Tecla **F** = tela cheia (regra do Estevão em todos os projetos; nunca usar F

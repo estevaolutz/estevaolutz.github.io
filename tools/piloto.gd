@@ -183,6 +183,7 @@ func go(mode: String) -> void:
 		'resp': resp()
 		'camera': camera(pis)
 		'unid': unid()
+		'elim': elim(sem)
 		'ia': ia(pis, dif)
 
 ## degrau: numa reta, a 90 m/s, comando total → tempo até 80% da velocidade lateral final; solta; inverte
@@ -287,3 +288,13 @@ func unid() -> void:
 			if r.air and s0 == 0.0: s0 = r.s; v0 = r.v
 			if s0 > 0.0 and not r.air: break
 		print("salto %s: voou %.0f m, altura %.1f m, v %.0f -> %.0f, quedas %d" % ['planando' if br else 'normal', r.s - s0, hm, v0, r.v, r.falls])
+
+## eliminação com a IA pilotando o jogador: lista toda queda (peça, no ar "a", girando "s", explosão "X", altura, posição, velocidade)
+func elim(sem: int) -> void:
+	for k in sem:
+		var r := setup(1, 5, 1, 1, 500 + k); G.cfg.gm = 'elim'; Race.startRace({name=Trk.PRESETS[1].name, pieces=Trk.PRESETS[1].pieces}, {from='select'}); Inp.autopilot = true; var R: Dictionary = G.race; var pf := {}
+		while G.mode == 'race' and R.time < 480 and not R.end:
+			Race.updRace(DT)
+			for o in R.racers:
+				if o.falls > pf.get(o.id, 0): pf[o.id] = o.falls; print("t=%.1f %s s=%.0f lap=%d en=%.0f %s" % [R.time, o.name, o.s, o.lap, o.en, o.fl[-1]])
+		print("fim em ", R.time)

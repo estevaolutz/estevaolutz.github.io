@@ -8,7 +8,7 @@ extends RefCounted
 const DT := 1.0 / 60
 var kind := 'tecl'; var buf := []; var react := 12; var errK := 1.0; var errV := 1.0; var wander := 0.0; var noise := 0.0
 var tErr := 0.0; var key := 0; var tKey := 0.0; var itT := 1.0; var ltT := 0.0; var brk := 0; var tBrk := 0.0; var kn := 0
-var skill := 1.0      # 1 = pessoa mediana; menor = mais erros
+var skill := float(arg("hab", "1"))      # 1 = pessoa mediana; menor = mais erros
 
 func arg(n: String, d: String) -> String:
 	for a in OS.get_cmdline_user_args():

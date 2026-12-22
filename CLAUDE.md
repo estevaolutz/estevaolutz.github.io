@@ -54,6 +54,8 @@ Constantes no topo de `game/race.gd`:
 - **Largada**: apertar acelerar nos últimos 0,6 s da contagem = `Largada perfeita!`. Segurar desde antes não dá nada nem pune.
 - **Contato entre naves**: largura real da asa (`r.hw`), troca de velocidade lateral e de frente/trás; de lado a nave é fina.
 - **Itens**: primeiros `CALM` = 10 s só turbo/escudo; `r.inv` depois de um tiro; `MERCY` = trégua dos rivais por dificuldade.
+- **Dificuldade (22/12/2026)**: o Estevão achou o Normal muito fácil; subiu. Piloto simulado agora chega em média em 1º no Fácil, 4,5º no
+  Normal e 5,5º no Difícil. Ele pilota melhor que o piloto simulado: usar o número só para comparar níveis.
 - **IA**: `DIFF`, `AICURVE` (aderência usada), `RBFRONT`/`RBBACK` (elástico gradual, zero perto do jogador), linha própria `off`
   que muda a cada 4–9 s, caixa mais próxima, ultrapassa pelo lado livre, escolhe o lado da bifurcação de longe (antes ficava
   presa esfregando na divisória a 29 m/s e perdia 400 m).

@@ -313,7 +313,7 @@ function leiaute() {
   DPR = LEVE ? Math.min(window.devicePixelRatio || 1, 1.25) : Math.min(window.devicePixelRatio || 1, 2);
   if (cv.width !== Math.round(W * DPR) || cv.height !== Math.round(H * DPR)) { cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); }
   if (!J) return;
-  const n = J.n;
+  const n = J.n, cMax = Math.round(clamp(Math.min(W, H) / 11.5, 68, 110));     // em tela grande as casas crescem
   let melhor = null;
   if (J.demo) {
     // vitrine da abertura: só a caixa, no espaço que sobra ao lado/acima do menu
@@ -321,7 +321,7 @@ function leiaute() {
     const ar = deit ? { x: 12, y: 12, w: capa.left - 24, h: H - 24 } : { x: 12, y: 46, w: W - 24, h: capa.top - 46 - 14 };
     for (const tr of [false, true]) {
       const h = tr ? n.w : n.h, w = tr ? n.h : n.w;
-      const c = Math.floor(Math.min(64, ar.w / (w + 0.9), ar.h / (h + 0.9)));
+      const c = Math.floor(Math.min(cMax, ar.w / (w + 0.9), ar.h / (h + 0.9)));
       if (!melhor || c > melhor.c) melhor = { c, tr, ar, modo: 'demo' };
     }
     if (melhor.tr !== J.tr) transpoe();
@@ -332,22 +332,25 @@ function leiaute() {
     const lateral = ra.height > ra.width;     // ações em coluna (celular deitado)
     const ar = lateral ? { x: ra.right + 6, y: rt.bottom + 2, w: W - ra.right - 14, h: H - rt.bottom - 8 } : { x: 8, y: rt.bottom + 4, w: W - 16, h: ra.top - rt.bottom - 8 };
     const ids = ordemBandeja(n.ids), gap = 10;
+    for (const minimo of [0.52, 0.3, 0]) {      // a peça solta não deve ficar menor que metade da casa; em tela muito pequena, afrouxa
+    if (melhor) break;
     for (const tr of [false, true]) {
       const h = tr ? n.w : n.h, w = tr ? n.h : n.w;
       if (tr && n.h === n.w) continue;
       for (const modo of ['baixo', 'lado']) {
-        for (let c = 68; c >= 12; c--) {
+        for (let c = cMax; c >= 12; c--) {
           const pad = Math.round(c * 0.3), bw = w * c + 2 * pad, bh = h * c + 2 * pad;
           if (bw > ar.w || bh > ar.h) continue;
           const rw = modo === 'baixo' ? ar.w : ar.w - bw - gap, rh = modo === 'baixo' ? ar.h - bh - gap : ar.h;
           const f = cabeBandeja(ids, rw - 8, rh - 8, c * 0.8);
-          if (!f || (f.t < c * 0.52 && c > 12)) continue;
+          if (!f || (f.t < c * minimo && c > 12)) continue;
           const natural = (W >= H) === (w >= h);     // caixa deitada em tela larga, em pé em tela alta
           const nota = (c + f.t * 0.25) * (natural ? 1.25 : 1) + (tr === J.tr ? 0.4 : 0);
           if (!melhor || nota > melhor.nota) melhor = { nota, c, tr, modo, f, pad, bw, bh, rw, rh, ar };
           break;
         }
       }
+    }
     }
     if (!melhor) return;
     if (melhor.tr !== J.tr) transpoe();
@@ -468,9 +471,13 @@ function pintaCaixa(g) {
   mg.addColorStop(0, '#2c3350'); mg.addColorStop(0.5, '#191d30'); mg.addColorStop(1, '#0e111d');
   g.lineWidth = pad * 2; g.strokeStyle = mg; caminho(0); g.stroke(); g.fillStyle = '#191d30'; g.fill();
   g.lineWidth = pad * 2 - 2; g.strokeStyle = 'rgba(255,255,255,.035)'; caminho(0); g.stroke();
-  g.save(); caminho(0); g.lineWidth = Math.max(1.5, pad * 0.36); g.strokeStyle = '#0a0c15'; g.stroke();
-  g.lineWidth = Math.max(1, pad * 0.1); const og = g.createLinearGradient(bx, by, bx + J.w * c, by + J.h * c);
-  og.addColorStop(0, '#f6dca0'); og.addColorStop(0.5, '#b8883c'); og.addColorStop(1, '#e7b75f'); g.strokeStyle = og; g.globalAlpha = 0.8; g.stroke(); g.restore();
+  // janelas (casas fechadas por dentro): bloco da própria moldura, em relevo
+  for (const [r, q] of corpo) {
+    if (tem(r, q)) continue;
+    const x = bx + q * c, y = by + r * c;
+    g.fillStyle = mg; g.fillRect(x - 0.5, y - 0.5, c + 1, c + 1);
+    g.fillStyle = 'rgba(255,255,255,.035)'; g.fillRect(x, y, c, c);
+  }
   // fundo da caixa, casa por casa
   for (const [r, q] of J.casas) {
     const x = bx + q * c, y = by + r * c;
@@ -481,6 +488,15 @@ function pintaCaixa(g) {
     if (!tem(r - 1, q)) { const s = g.createLinearGradient(0, y, 0, y + c * 0.3); s.addColorStop(0, 'rgba(0,0,0,.55)'); s.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = s; g.fillRect(x, y, c, c * 0.3); }
     if (!tem(r, q - 1)) { const s = g.createLinearGradient(x, 0, x + c * 0.22, 0); s.addColorStop(0, 'rgba(0,0,0,.4)'); s.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = s; g.fillRect(x, y, c * 0.22, c); }
   }
+  // filete dourado só na borda entre casa e moldura
+  const og = g.createLinearGradient(bx, by, bx + J.w * c, by + J.h * c);
+  og.addColorStop(0, '#f6dca0'); og.addColorStop(0.5, '#b8883c'); og.addColorStop(1, '#e7b75f');
+  const borda = () => { g.beginPath(); for (const [r, q] of J.casas) { const x = bx + q * c, y = by + r * c;
+    if (!tem(r - 1, q)) { g.moveTo(x, y); g.lineTo(x + c, y); } if (!tem(r + 1, q)) { g.moveTo(x, y + c); g.lineTo(x + c, y + c); }
+    if (!tem(r, q - 1)) { g.moveTo(x, y); g.lineTo(x, y + c); } if (!tem(r, q + 1)) { g.moveTo(x + c, y); g.lineTo(x + c, y + c); } } };
+  g.save(); g.lineCap = 'square';
+  borda(); g.lineWidth = Math.max(2.5, pad * 0.3); g.strokeStyle = '#07080f'; g.stroke();
+  borda(); g.lineWidth = Math.max(1, pad * 0.09); g.strokeStyle = og; g.globalAlpha = 0.85; g.stroke(); g.restore();
 }
 function rr(g, x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 
@@ -602,14 +618,16 @@ function desenhaPeca(p, T) {
   if (p.trem) x += Math.sin(p.trem * 34) * p.trem * c * 0.12;
   const esc = p.s * (1 + 0.035 * Math.min(1, Math.max(0, p.alt - 0.3) / 0.7));
   const fx = p.fl ? Math.cos(Math.PI * p.fl) : 1;
-  ctx.save(); ctx.globalAlpha = p.a;
+  ctx.save();
+  if (arr && arr.movido && arr.id === p.id && J.previa && !J.previa.ok) p.a = 0.8;      // sem lugar ali: deixa ver o que está embaixo
+  ctx.globalAlpha = p.a;
   // sombra: mais longe e mais larga quanto mais alta a peça
   if (p.alt > 0.02) {
     const d = p.alt * c * 0.34 * p.s + 1;
-    ctx.save(); ctx.translate(x + d * 0.55, y + d); ctx.rotate(p.ang); ctx.scale(esc * fx, esc); ctx.globalAlpha = p.a * Math.min(0.55, 0.22 + p.alt * 0.36);
+    ctx.save(); ctx.translate(x + d * 0.55, y + d); ctx.rotate(p.ang); ctx.scale(p.flY ? esc : esc * fx, p.flY ? esc * fx : esc); ctx.globalAlpha = p.a * Math.min(0.55, 0.22 + p.alt * 0.36);
     const sw = sp.sh.width / DPR, sh2 = sp.sh.height / DPR; ctx.drawImage(sp.sh, -sw / 2, -sh2 / 2, sw, sh2); ctx.restore();
   }
-  ctx.translate(x, y); ctx.rotate(p.ang); ctx.scale(esc * fx, esc);
+  ctx.translate(x, y); ctx.rotate(p.ang); ctx.scale(p.flY ? esc : esc * fx, p.flY ? esc * fx : esc);
   ctx.drawImage(sp.cvs, -w / 2, -h / 2, w, h);
   if (p.flash) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = p.a * Math.min(1, p.flash) * 0.55; ctx.drawImage(sp.cvs, -w / 2, -h / 2, w, h); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = p.a; }
   const selec = J.sel === p.id && !J.demo && !J.resolvido;
@@ -659,7 +677,7 @@ function age(tipo, id, pivo) {
   if (J.resolvido && p.pos) return;
   const antes = cel(p), [w0, h0] = dims(p);
   if (!emArrasto && !naMao) marca();
-  if (tipo === 'gira') { p.rot = (p.rot + 1) % 4; p.ang = -Math.PI / 2; } else { p.flip = !p.flip; p.fl = 1; }
+  if (tipo === 'gira') { p.rot = (p.rot + 1) % 4; p.ang = -Math.PI / 2; } else { p.flip = !p.flip; p.fl = 1; p.flY = p.rot % 2 === 1; }   // o espelho é no eixo que a peça mostra na tela
   const dep = cel(p), [w1, h1] = dims(p);
   comeca();
   if (emArrasto) { arr.cells = dep; arr.lx = clamp(arr.lx, -w1 / 2, w1 / 2); arr.ly = clamp(arr.ly, -h1 / 2, h1 / 2); moveArrasto(); }
@@ -1042,7 +1060,7 @@ function vence() {
       (pr.t && !recorde && limpa && pr.t !== t ? `<div><b>${fmtT(pr.t)}</b><span>seu melhor</span></div>` : '') +
       `<div><b>${J.d}</b><span>${J.d === 1 ? 'dica' : 'dicas'}</span></div><div><b>${fmtN(f.length)}<small style="font-size:.6em;opacity:.7"> / ${fmtN(n.total)}</small></b><span>soluções suas</span></div>`;
     const prox = proximo(); $('#vProx').hidden = !prox; if (prox) $('#vProx').textContent = 'Próximo: ' + prox.nome;
-    $('#vDeNovo').textContent = n.total > 1 ? 'Procurar outra solução' : 'Jogar de novo';
+    $('#vDeNovo').textContent = n.total > 1 ? 'Mais uma' : 'De novo';
     $('#tVitoria').dataset.pos = L.modo; abre('tVitoria');
   }, 1500 + ord.length * 95);
 }
@@ -1062,7 +1080,7 @@ function volta() {
   const id = pilha.pop(); $('#' + id).classList.remove('on');
   if (id === 'tVitoria') Som.musica.cena('jogo');
   if (pilha.length) $('#' + pilha[pilha.length - 1]).classList.add('on');
-  else if (cena === 'abertura') { $('#tAbertura').classList.add('on'); resumoAbertura(); }
+  else if (cena === 'abertura') { $('#tAbertura').classList.add('on'); resumoAbertura(); leiaute(); }
   Som.fx('fechar');
   if (modoEntrada !== 'ponteiro') setTimeout(() => focoMenu(0, 1), 30); else if (document.activeElement) document.activeElement.blur();
   sujo = true;
@@ -1212,7 +1230,7 @@ clique('#vDeNovo', () => { const id = J.n.id; delete andamento[id]; comecaNivel(
 clique('#vAdmirar', volta);
 clique('#vFases', () => { volta(); montaFases(); abre('tFases'); });
 $('#tAbertura').addEventListener('pointerdown', () => Som.gesto());
-window.addEventListener('pointerdown', () => { Som.gesto(); }, { capture: true });
+for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click']) window.addEventListener(ev, () => Som.gesto(), { capture: true, passive: true });   // o iPhone só libera o áudio ao soltar o dedo
 window.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) modo('ponteiro'); }, { passive: true });
 
 let tRz;
@@ -1227,7 +1245,8 @@ poeIcones();
 Som.vol('mus', cfg.mus); Som.vol('sfx', cfg.sfx); Som.mudo(cfg.mudo);
 pintaOpcoes();
 vaiAbertura();
-if (location.hash === '#clarke') abre('tLivro');
+// #clarke abre direto no texto do livro (depois do /lib/voltar.js ter visto o Voltar da abertura)
+if (location.hash === '#clarke') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => abre('tLivro')); else abre('tLivro'); }
 requestAnimationFrame(quadro);
 // para os testes automáticos
 window.__pento = { get J() { return J; }, get L() { return L; }, comecaNivel, vaiAbertura, pedeDica, cfg, get cena() { return cena; }, get pilha() { return pilha; } };

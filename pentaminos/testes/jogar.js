@@ -149,6 +149,22 @@ const clica = async (p, sel, comToque) => { const [x, y] = await centro(p, sel);
     await p.waitForTimeout(2400); await aperta(CIRC); await aperta(LT); await aperta(START); await p.waitForTimeout(200); e = await est(p); ok(e.pilha[0] === 'tPausa', 'Start abre o menu');
     ok(p.erros.length === 0, 'sem erros no console' + (p.erros.length ? ': ' + p.erros.join(' | ') : '')); await p.context().close(); }
 
+  console.log('\n== girar o celular no meio da partida, modo leve, mostrar solução ==');
+  { const p = await abre(b, 'celular-em-pe'); await p.evaluate(() => __pento.comecaNivel('6x10')); await p.waitForTimeout(900);
+    const sol = await solucao(p); for (const s of sol.slice(0, 4)) await poePeca(p, s, true);
+    const antes = await p.evaluate(() => { const J = __pento.J; return { tr: J.tr, n: J.ordem.length, g: Pento.canonica(Pento.gradeDe(J.h, J.w, J.ordem.map(id => ({ id, rot: J.P[id].rot, flip: J.P[id].flip, pos: J.P[id].pos })))) }; });
+    await p.setViewportSize({ width: 844, height: 390 }); await p.waitForTimeout(900);
+    const dep = await p.evaluate(() => { const J = __pento.J; const g0 = Pento.gradeDe(J.h, J.w, J.ordem.map(id => ({ id, rot: J.P[id].rot, flip: J.P[id].flip, pos: J.P[id].pos }))); return { tr: J.tr, n: J.ordem.length, g: Pento.canonica(g0[0].map((_, c) => g0.map(l => l[c]))), g2: Pento.canonica(g0) }; });
+    ok(antes.n === 4 && dep.n === 4 && antes.tr !== dep.tr, `caixa muda de em pé para deitada (${antes.tr} → ${dep.tr}) com as 4 peças no lugar`);
+    ok(antes.g === dep.g || antes.g === dep.g2, 'a arrumação é a mesma depois de girar o aparelho'); await p.foto('12-girou');
+    const sol2 = await solucao(p); ok(!!sol2 && sol2.length === 8, 'a posição continua tendo solução');
+    await p.evaluate(() => { __pento.cfg.qual = 'leve'; document.querySelector('#oQual button[data-v=leve]').click(); }); await p.waitForTimeout(500);
+    ok(await p.evaluate(() => document.body.classList.contains('leve')), 'modo leve liga'); await p.foto('13-leve');
+    await p.evaluate(() => document.querySelector('#pSol').click()); await p.waitForTimeout(3200);
+    const fim = await p.evaluate(() => ({ n: __pento.J.ordem.length, aj: __pento.J.aj, res: __pento.J.resolvido, pilha: __pento.pilha.length, f: localStorage.getItem('pento-found-6x10') }));
+    ok(fim.n === 12 && fim.aj && fim.res && !fim.pilha && !fim.f, 'mostrar uma solução enche a caixa e não conta como solução do jogador'); await p.foto('14-solucao-mostrada');
+    ok(p.erros.length === 0, 'sem erros no console' + (p.erros.length ? ': ' + p.erros.join(' | ') : '')); await p.context().close(); }
+
   console.log('\n== jogo salvo da primeira versão ==');
   { const p = await abre(b, 'computador', () => { if (!localStorage.getItem('pento-config')) { localStorage.setItem('pento-state', JSON.stringify({ key: '6x10', transposed: false, pieces: { F: { rot: 0, flip: false, pos: null }, I: { rot: 1, flip: false, pos: [0, 0] }, L: { rot: 0, flip: false, pos: null }, N: { rot: 0, flip: false, pos: null }, P: { rot: 0, flip: false, pos: [1, 0] }, T: { rot: 0, flip: false, pos: null }, U: { rot: 0, flip: false, pos: null }, V: { rot: 0, flip: false, pos: null }, W: { rot: 0, flip: false, pos: null }, X: { rot: 0, flip: false, pos: null }, Y: { rot: 0, flip: false, pos: null }, Z: { rot: 0, flip: false, pos: null } }, cheated: false })); localStorage.setItem('pento-found-6x10', JSON.stringify(['x'])); } });
     const txt = await p.locator('#mContinuar').innerText(); ok(/Continuar/.test(txt) && /6 × 10/.test(txt), 'abertura oferece continuar a caixa 6 × 10 (' + txt + ')');

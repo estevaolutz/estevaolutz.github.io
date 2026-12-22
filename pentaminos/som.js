@@ -25,8 +25,8 @@ function criaMotor(ctx, op) {
   const soma = ctx.createGain();
   const passaAlta = ctx.createBiquadFilter(); passaAlta.type = 'highpass'; passaAlta.frequency.value = 28; passaAlta.Q.value = 0.7;
   const limit = ctx.createDynamicsCompressor();
-  limit.threshold.value = -10; limit.knee.value = 4; limit.ratio.value = 14; limit.attack.value = 0.002; limit.release.value = 0.2;
-  const pos = ctx.createGain(); pos.gain.value = op.posGanho || 0.571;      // desfaz o ganho de compensação do compressor (medido: ver testes/som.js)
+  limit.threshold.value = -8; limit.knee.value = 4; limit.ratio.value = 14; limit.attack.value = 0.002; limit.release.value = 0.2;
+  const pos = ctx.createGain(); pos.gain.value = op.posGanho || 0.65;      // desfaz o ganho de compensação do compressor (medido: ver testes/som.js)
   const teto = ctx.createWaveShaper();                                   // rede de segurança: nunca passa de ±0,98
   { const n = 2049, c = new Float32Array(n); for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1, a = Math.abs(x); c[i] = Math.sign(x) * (a < 0.75 ? a : 0.75 + 0.23 * Math.tanh((a - 0.75) / 0.23)); } teto.curve = c; teto.oversample = '2x'; }
   soma.connect(passaAlta); passaAlta.connect(limit); limit.connect(pos); pos.connect(teto); teto.connect(op.destino || ctx.destination);
@@ -242,7 +242,9 @@ function criaMotor(ctx, op) {
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(pico, t + at); g.gain.setValueAtTime(pico, t + Math.max(at, dur)); g.gain.exponentialRampToValueAtTime(pico * 1e-4, fim - 0.03); g.gain.setValueAtTime(0, fim - 0.02);
       osc('triangle', f, t, fim, rr(-7, -3)).connect(lp); osc('sine', f, t, fim, rr(3, 7)).connect(lp);
       const o3 = osc('sine', f * 2, t, fim, rr(-4, 4)), g3 = ctx.createGain(); g3.gain.value = 0.22; o3.connect(g3); g3.connect(lp);
-      lp.connect(g); saida(g, t, n > 1 ? -0.5 + i / (n - 1) : 0, busMus, 0.5);
+      // respiração lenta, diferente em cada nota (o acorde nunca fica parado)
+      const lfo = osc('sine', rr(0.11, 0.31), t, fim), gl = ctx.createGain(), trem = ctx.createGain(); gl.gain.value = rr(0.12, 0.25); lfo.connect(gl); gl.connect(trem.gain);
+      lp.connect(trem); trem.connect(g); saida(g, t, n > 1 ? -0.5 + i / (n - 1) : 0, busMus, 0.5);
     });
   }
   function baixo(t, gr, v, dur) {
@@ -326,7 +328,7 @@ function criaMotor(ctx, op) {
     } else if (tipo === 'solo') {
       const n = esc([3, 4, 5]), vs = ['', 'pausa', esc(['inverte', 'desce', 'sobe']), 'pausa', 'cauda'];
       for (let i = 0; i < n; i++) cs.push(t => {
-        if (vs[i] === 'pausa') { if (R() < 0.6) sino(t + c8 * ri(1, 4), mtof(grau(pr[0] + esc([0, 4, 7]), W.reg - 1)), V * 0.4, timbre); if (R() < 0.4) cintila(t + rr(1.5, comp - 1), 0.3); return; }
+        if (vs[i] === 'pausa') { if (R() < 0.85) sino(t + c8 * ri(1, 4), mtof(grau(pr[0] + esc([0, 4, 7]), W.reg - 1)), V * 0.4, timbre); if (R() < 0.4) cintila(t + rr(1.5, comp - 1), 0.3); return; }
         frase(t + rr(0, c8), varia(M, vs[i]), pr[0], W.reg, V * 0.62, c8 * rr(1.05, 1.25), Object.assign({ eco: 0.25 }, timbre));
       });
     } else { // silêncio: só a cauda do que veio antes
@@ -345,7 +347,7 @@ function criaMotor(ctx, op) {
     mus.ult = tipo; mus.nSec++;
     const c8 = 60 / mus.mundo.bpm / 2;
     // respiro entre seções: de meio compasso a quase dois, em silêncio
-    const resp = { f: () => {}, dur: c8 * 10 * (tipo === 'constelacao' ? rr(0.3, 0.7) : rr(0.25, 0.9)) };
+    const resp = { f: () => {}, dur: c8 * 10 * (tipo === 'constelacao' ? rr(0.25, 0.6) : rr(0.15, 0.7)) };
     mus.fila.push(...secao(tipo), resp);
   }
   function avanca(ate) {

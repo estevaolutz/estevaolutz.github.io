@@ -367,9 +367,9 @@ function criaMotor(ctx, op) {
       t = t || agora();
       const d0 = esc([QUINTA, 2, N]);
       const tb = Object.assign({}, COR.corda, { brilho: 2.4, corpo: 1.1 });
-      corda(t, grau(d0), { v: 0.75, dur: 0.9, pan: 0.15, timbre: tb, rev: 0.3 });
-      corda(t + rr(0.2, 0.26), grau(d0 - esc([1, 2])), { v: 0.65, dur: 1.2, pan: 0.2, timbre: tb, rev: 0.35 });
-      tambor(t + 0.02, COR.grave.f * 0.9, 0.55, { dur: 0.35, pele: 0.2, rev: 0.25 });
+      corda(t, grau(d0), { v: 0.95, dur: 0.9, pan: 0.15, timbre: tb, rev: 0.3 });
+      corda(t + rr(0.2, 0.26), grau(d0 - esc([1, 2])), { v: 0.85, dur: 1.2, pan: 0.2, timbre: tb, rev: 0.35 });
+      tambor(t + 0.02, COR.grave.f * 0.9, 0.7, { dur: 0.35, pele: 0.2, rev: 0.25 });
     },
     // empate: a mesma nota dos dois lados, sem resolver
     empate(t) {

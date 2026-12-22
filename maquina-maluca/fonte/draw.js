@@ -210,6 +210,8 @@ function shadowOf(g, b) {
   for (const p of parts) { if (p.isSensor) continue; const v = p.vertices; g.moveTo(v[0].x + 5, v[0].y + 6); for (let i = 1; i < v.length; i++) g.lineTo(v[i].x + 5, v[i].y + 6); g.closePath(); }
   g.fill();
 }
+const bbCache = new Map();
+function bbDe(p) { const k = p.type + '|' + p.x + '|' + p.y + '|' + (p.angle || 0) + '|' + (p.flip ? 1 : 0); let b = bbCache.get(k); if (!b) { if (bbCache.size > 400) bbCache.clear(); b = boundsOf(partBodies(p)); bbCache.set(k, b); } return b; }
 function boundsOf(bodies) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const b of bodies) { x0 = Math.min(x0, b.bounds.min.x); y0 = Math.min(y0, b.bounds.min.y); x1 = Math.max(x1, b.bounds.max.x); y1 = Math.max(y1, b.bounds.max.y); }
@@ -376,7 +378,7 @@ function render() {
       ctx.setLineDash([4, 5]); for (const p of level.sol) { const bb = boundsOf(partBodies(p)); rr(ctx, bb.x0 - 6, bb.y0 - 6, bb.x1 - bb.x0 + 12, bb.y1 - bb.y0 + 12, 6); ctx.lineWidth = 2; ctx.strokeStyle = COL.green; ctx.stroke(); } ctx.setLineDash([]); }
     placed.forEach((p, k) => {
       if (drag && drag.idx === k) return;
-      const bb = boundsOf(partBodies(p));
+      const bb = bbDe(p);
       rr(ctx, bb.x0 - 6, bb.y0 - 6, bb.x1 - bb.x0 + 12, bb.y1 - bb.y0 + 12, 6);
       if (k === sel) { ctx.fillStyle = 'rgba(246,195,48,.14)'; ctx.fill(); }
       ctx.setLineDash(k === sel ? [] : [6, 5]); ctx.strokeStyle = k === sel ? INK : 'rgba(30,27,24,.45)'; ctx.lineWidth = k === sel ? 2.4 : 1.6; ctx.stroke(); ctx.setLineDash([]);
@@ -385,17 +387,20 @@ function render() {
     const hp = drag && drag.rot ? drag.p : (!drag && sel >= 0 ? placed[sel] : null);
     const h = hp && handleOf(hp);
     if (h) {
-      ctx.beginPath(); ctx.arc(hp.x, hp.y, h.r, 0, 7); ctx.setLineDash([3, 6]); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(30,27,24,.35)'; ctx.stroke(); ctx.setLineDash([]);
-      ctx.beginPath(); ctx.moveTo(hp.x, hp.y); ctx.lineTo(h.x, h.y); ink(ctx, 2);
-      ctx.beginPath(); ctx.arc(h.x, h.y, 13, 0, 7); fill(ctx, COL.yel); ink(ctx, 2.6);
-      ctx.beginPath(); ctx.arc(h.x, h.y, 6, -2.4, 1.2); ink(ctx, 2);
-      const ex = h.x + Math.cos(1.2) * 6, ey = h.y + Math.sin(1.2) * 6;
+      const u = UIK();
+      ctx.beginPath(); ctx.arc(hp.x, hp.y, h.r, 0, 7); ctx.setLineDash([3 * u, 6 * u]); ctx.lineWidth = 1.5 * u; ctx.strokeStyle = 'rgba(30,27,24,.35)'; ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); ctx.moveTo(hp.x, hp.y); ctx.lineTo(h.x, h.y); ink(ctx, 2 * u);
+      ctx.save(); ctx.translate(h.x, h.y); ctx.scale(u, u);
+      ctx.beginPath(); ctx.arc(0, 0, 13, 0, 7); fill(ctx, COL.yel); ink(ctx, 2.6);
+      ctx.beginPath(); ctx.arc(0, 0, 6, -2.4, 1.2); ink(ctx, 2);
+      const ex = Math.cos(1.2) * 6, ey = Math.sin(1.2) * 6;
       ctx.beginPath(); ctx.moveTo(ex - 3.5, ey - 1); ctx.lineTo(ex + 1, ey + 3.5); ctx.lineTo(ex + 2.5, ey - 2.5); ctx.closePath(); fill(ctx, INK);
       if (drag && drag.rot) {
-        const lbl = `${drag.p.angle}°`; ctx.font = '22px Bangers, Impact, sans-serif'; const w = ctx.measureText(lbl).width + 18;
-        rr(ctx, h.x - w / 2, h.y - 46, w, 28, 6); fill(ctx, '#fff'); ink(ctx, 2.2);
-        ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(lbl, h.x, h.y - 31);
+        const lbl = `${drag.p.angle}°`; ctx.font = '22px Bangers, Impact, sans-serif'; const w = ctx.measureText(lbl).width + 18, ly = h.y < 70 * u ? 46 : -46;
+        rr(ctx, -w / 2, ly - 14, w, 28, 6); fill(ctx, '#fff'); ink(ctx, 2.2);
+        ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(lbl, 0, ly + 1);
       }
+      ctx.restore();
     }
     if (drag && drag.inside) {
       const bs = partBodies(drag.p);

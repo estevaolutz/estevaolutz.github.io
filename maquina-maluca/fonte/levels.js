@@ -20,14 +20,14 @@
     {
     nome: 'Efeito dominó', nivel: 'F',
     dica: 'Os dominós estão debaixo de um telhado. A bola só entra pela direita: leve-a para lá e faça-a voltar.',
-    fixed: [...inicio, piso(), { type: 'tijolos', x: 380, y: 452, len: 360 }, { type: 'tijolos', x: 380, y: 360, len: 360 }, ...[0, 1, 2, 3, 4, 5, 6, 7].map(i => ({ type: 'domino', x: 250 + i * 32, y: 416 }))],
+    fixed: [...inicio, piso(), { type: 'tijolos', x: 430, y: 452, len: 460 }, { type: 'tijolos', x: 380, y: 350, len: 360 }, ...[0, 1, 2, 3, 4, 5, 6, 7].map(i => ({ type: 'domino', x: 250 + i * 32, y: 416 }))],
     bin: { rampa_longa: 1, rampa: 1 }, goals: [{ type: 'derrubar' }],
     sol: [{ type: 'rampa_longa', x: 430, y: 290, angle: 12 }, { type: 'rampa', x: 620, y: 390, angle: -25 }],
   },
     {
     nome: 'Pula, pula', nivel: 'F',
     dica: 'Pegue a estrela e faça a bola de basquete pular o muro até a cesta. A cama elástica lança; a rampa leva a bola até ela.',
-    fixed: [{ type: 'basquete', x: 120, y: 60 }, { type: 'tijolos', x: 600, y: 500, len: 240, angle: 90 }, piso(), { type: 'cesta', id: 'c', x: 820, y: 584 }, { type: 'estrela', x: 541, y: 143 }],
+    fixed: [{ type: 'basquete', x: 120, y: 60 }, { type: 'tijolos', x: 600, y: 500, len: 240, angle: 90 }, piso(), { type: 'cesta', id: 'c', x: 820, y: 584 }, { type: 'funil', x: 820, y: 500 }, { type: 'estrela', x: 541, y: 143 }],
     bin: { cama: 1, rampa: 1 }, goals: [{ type: 'cesta', id: 'c', kind: 'basquete' }, { type: 'estrelas' }],
     sol: [{"type": "rampa", "x": 148, "y": 243, "angle": 30}, {"type": "cama", "x": 447, "y": 500, "angle": -9}],
   },
@@ -142,10 +142,10 @@
   },
   {
     nome: 'Vidraça', nivel: 'M',
-    dica: 'Os pinos estão atrás do vidro. A bola de boliche precisa chegar rápido para quebrá-lo e fazer um strike.',
-    fixed: [...inicio, piso(), { type: 'vidro', x: 600, y: 561 }, { type: 'pinos', id: 'p', x: 760, y: 596 }],
-    bin: { rampa_longa: 1 }, goals: [{ type: 'pinos', id: 'p' }],
-    sol: [{ type: 'rampa_longa', x: 400, y: 380, angle: 25 }],
+    dica: 'O gol está atrás da vidraça. A bola de futebol é leve: só quebra o vidro se chegar com muita velocidade. A rampa curva transforma queda em corrida.',
+    fixed: [{ type: 'futebol', x: 200, y: 60 }, piso(), { type: 'vidro', x: 560, y: 561 }, { type: 'gol', id: 'g', x: 800, y: 571 }],
+    bin: { curva: 1, rampa: 1 }, goals: [{ type: 'quebrar' }, { type: 'gol', id: 'g', kind: 'futebol' }],
+    sol: [{ type: 'curva', x: 250, y: 540, angle: 0 }],
   },
   {
     nome: 'Tique-taque', nivel: 'M',
@@ -164,9 +164,9 @@
   {
     nome: 'Kabum!', nivel: 'M',
     dica: 'Quebre as duas vidraças. Uma dinamite explode quando leva uma pancada.',
-    fixed: [...inicio, piso(), { type: 'vidro', x: 640, y: 561 }, { type: 'vidro', x: 780, y: 561 }],
+    fixed: [...inicio, piso(), { type: 'vidro', x: 610, y: 561 }, { type: 'tijolos', x: 690, y: 576, len: 80, angle: 90 }, { type: 'vidro', x: 770, y: 561 }],
     bin: { dinamite: 1, rampa_longa: 1 }, goals: [{ type: 'quebrar' }],
-    sol: [{ type: 'dinamite', x: 665, y: 595, angle: 0 }, { type: 'rampa_longa', x: 430, y: 300, angle: 12 }],
+    sol: [{ type: 'dinamite', x: 645, y: 595, angle: 0 }, { type: 'rampa_longa', x: 430, y: 300, angle: 12 }],
   },
   {
     nome: 'Sobe!', nivel: 'M',
@@ -252,7 +252,7 @@
   {
     nome: 'Reação em cadeia', nivel: 'G',
     dica: 'Uma dinamite explode a vizinha… mas falta uma no meio do caminho. Quebre as duas vidraças.',
-    fixed: [...inicio, piso(), { type: 'dinamite', x: 665, y: 595 }, { type: 'dinamite', x: 905, y: 595 }, { type: 'vidro', x: 940, y: 561 }, { type: 'vidro', x: 870, y: 480 }],
+    fixed: [...inicio, piso(), { type: 'dinamite', x: 665, y: 595 }, { type: 'dinamite', x: 905, y: 595 }, { type: 'tijolos', x: 900, y: 548, len: 120 }, { type: 'vidro', x: 870, y: 481 }, { type: 'vidro', x: 935, y: 481 }],
     bin: { rampa_longa: 1, dinamite: 1 }, goals: [{ type: 'quebrar' }],
     sol: [{ type: 'rampa_longa', x: 430, y: 300, angle: 12 }, { type: 'dinamite', x: 780, y: 595, angle: 0 }],
   },

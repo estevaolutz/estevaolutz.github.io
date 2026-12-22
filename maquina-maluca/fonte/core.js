@@ -235,7 +235,7 @@
     portals.forEach((b, i) => { const m = b.plugin.tim; m.pair = i % 2 === 0 ? portals[i + 1] : portals[i - 1]; m.cor = Math.floor(i / 2); m.lado = i % 2; });
 
     const st = { t: 0, won: false, wonAt: 0, power: false, powerAt: -1, popped: new Set(), rung: new Set(), stars: new Set(), glass: new Set(), eggs: new Set(), goals: (level.goals || []).map(() => false), fx: [], events: [] };
-    const emit = (type, x, y, v) => { st.events.push({ type, x, y, v: v || 1 }); };
+    const emit = (type, x, y, v, ex) => { st.events.push({ type, x, y, v: v || 1, ex }); };
     const metaOf = (b) => (b.parent && b.parent.plugin && b.parent.plugin.tim) || (b.plugin && b.plugin.tim) || {};
     const active = (m) => !m.botao || st.power;
     const remove = (b) => { if (b.removed) return; b.removed = true; Composite.remove(world, b); };
@@ -318,6 +318,12 @@
               Body.setVelocity(other, Vector.add(other.velocity, Vector.mult(t, (3.6 - vt) * 0.25)));
             }
           }
+          // só para o som: maior velocidade de algo redondo rolando encostado (não mexe na física)
+          if (!(A.isSensor || B.isSensor)) for (const [m, self, other] of [[ma, pa, pb], [mb, pb, pa]]) {
+            if (!m.r || self.isStatic || m.kind === 'balao') continue;
+            const n = pr.collision.normal, vt = Math.abs((self.velocity.x - other.velocity.x) * -n.y + (self.velocity.y - other.velocity.y) * n.x);
+            if (vt > st.roll) { st.roll = vt; st.rollK = m.kind; }
+          }
           continue;
         }
         const rv = Vector.magnitude(Vector.sub(pa.velocity, pb.velocity));
@@ -351,7 +357,7 @@
             if (Vector.dot(other.velocity, n) < 0) { const vt = Vector.dot(other.velocity, t); boosts.push({ b: other, v: Vector.mult(t, vt + (3.6 - vt) * 0.5) }); }
           }
           if ((m.kind === 'sino' || m.kind === 'alvo') && dynOther) {
-            st.rung.add(m.pid); st.rung.add(m.pid + ':' + o.kind); m.ring = st.t; emit(m.kind, self.position.x, self.position.y);
+            st.rung.add(m.pid); if (o.kind !== 'foguete' || o.ignAt != null) st.rung.add(m.pid + ':' + o.kind);   // foguete só vale aceso (tem de voar até lá) m.ring = st.t; emit(m.kind, self.position.x, self.position.y, 1, m.bola);
           }
           // pino de boliche tomba para o lado da pancada (e derruba o vizinho)
           if (m.kind === 'pino' && dynOther && !m.caiu && rv > 1.2 && !S2.isSensor) {
@@ -364,7 +370,8 @@
           if (m.kind === 'portal' && dynOther && m.pair && !m.pair.removed && !(other.plugin.tpUntil > st.t)) tps.push({ b: other, to: m.pair });
           if (m.kind === 'vidro' && dynOther && rv * other.mass > 12) { boosts.push({ b: other, v: Vector.mult(other.velocity, 0.85) }); breakGlass(self); }
           if (m.kind === 'ovo' && rv > 6.5 && o.kind !== 'almofada' && o.kind !== 'balde' && o.kind !== 'cesta' && o.kind !== 'alavanca' && !S2.isSensor) breakEgg(self);
-          if (m.kind === 'dinamite' && !S2.isSensor && (rv > 3.5 || o.kind === 'canhao_bala')) booms.push({ b: self, at: st.t + 1 });
+          // a dinamite só explode com pancada de algo em movimento (cair sozinha no chão não conta)
+          if (m.kind === 'dinamite' && !S2.isSensor && dynOther && (rv > 3.5 || o.kind === 'canhao_bala')) booms.push({ b: self, at: st.t + 1 });
           if (m.kind === 'foguete' && m.ignAt == null && dynOther && !S2.isSensor && !m.botao) { m.ignAt = st.t; emit('foguete', self.position.x, self.position.y); }
           if (m.kind === 'tesoura' && dynOther && st.t - m.snapAt > 30) { m.snapAt = st.t; emit('tesoura', self.position.x, self.position.y); }
           if (m.kind === 'gatilho' && !m.fired && dynOther && o.kind !== 'balao') {
@@ -380,6 +387,11 @@
           const k = ma.kind === 'cama' || mb.kind === 'cama' ? 'cama' : 'toc';
           const sp = pr.collision.supports && pr.collision.supports[0];
           emit(k, sp ? sp.x : pa.position.x, sp ? sp.y : pa.position.y, Math.min(1, rv / 12));
+        }
+        // só para o som: força do choque ao longo da normal e o material dos dois lados
+        if (!(A.isSensor || B.isSensor)) {
+          const n = pr.collision.normal, vn = Math.abs((pa.velocity.x - pb.velocity.x) * n.x + (pa.velocity.y - pb.velocity.y) * n.y);
+          if (vn > 0.55) { const sp = pr.collision.supports && pr.collision.supports[0]; emit('bate', sp ? sp.x : pa.position.x, sp ? sp.y : pa.position.y, vn, { a: ma.kind, b: mb.kind, ma: pa.isStatic ? 0 : pa.mass, mb: pb.isStatic ? 0 : pb.mass, ba: ma.bola, bb: mb.bola }); }
         }
       }
     };
@@ -441,7 +453,7 @@
     }
 
     function step() {
-      st.events.length = 0;
+      st.events.length = 0; st.roll = 0; st.rollK = null;
       Engine.update(engine, STEP);
       st.t++;
       for (const b of Composite.allBodies(world)) {

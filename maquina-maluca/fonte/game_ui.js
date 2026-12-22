@@ -7,19 +7,21 @@ const cv = $('cv'), ctx = cv.getContext('2d'), stage = $('stage');
 
 
 // ---------- estado ----------
-let save = { done: [], placed: {}, g: 1, ar: 1, som: true, musica: true };
+let save = { done: [], placed: {}, g: 1, ar: 1, som: true, musica: true, vSom: 0.8, vMus: 0.7 };
 try { const s = JSON.parse(localStorage.getItem('maquinaMaluca.v3')); if (s) save = Object.assign(save, s); } catch (e) {}
 const persist = () => { try { localStorage.setItem('maquinaMaluca.v3', JSON.stringify(save)); } catch (e) {} };
 
 let li = 0, level = LEVELS[0], placed = [], sel = -1, running = false, sim = null, editSim = null;
-let drag = null, acc = 0, last = 0, winShown = false, showSol = false, tries = 0;
+let drag = null, acc = 0, last = 0, winShown = false, lostShown = false, showSol = false, tries = 0, binFoco = -1, entrada = 'mouse';
 const keyOf = () => level.livre ? 'livre' : String(li);
 
 function loadLevel(i) {
   stopRun();
   li = i; level = i < 0 ? FREE : LEVELS[i];
-  placed = ((save.placed[keyOf()]) || []).filter(p => PARTS[p.type]).map(p => { const q = Object.assign({}, p); delete q.len; return q; });
-  sel = -1; winShown = false; showSol = false; tries = 0; layerKey = null; fxList = [];
+  // peças guardadas: só as que ainda existem na caixa desta fase (as fases mudam; o progresso salvo continua valendo)
+  const conta = {};
+  placed = ((save.placed[keyOf()]) || []).filter(p => PARTS[p.type] && (level.bin[p.type] || 0) > (conta[p.type] || 0) && (conta[p.type] = (conta[p.type] || 0) + 1)).map(p => { const q = Object.assign({}, p); delete q.len; return q; });
+  sel = -1; winShown = false; lostShown = false; showSol = false; tries = 0; layerKey = null; fxList = []; binFoco = -1; drag = null;
   const nv = NIVEIS.find(n => n.id === level.nivel);
   $('lvName').textContent = level.livre ? 'Modo livre' : `${nv.nome} · Fase ${i + 1} — ${level.nome}`;
   document.documentElement.dataset.nivel = level.nivel; MUS.tema(level.nivel);
@@ -53,7 +55,7 @@ function renderBin() {
     if (level.livre && PARTS[t].grupo !== grp) { grp = PARTS[t].grupo; const h = document.createElement('div'); h.className = 'grp'; h.textContent = grp; el.append(h); }
     const r = remaining(t);
     const it = document.createElement('div');
-    it.className = 'item' + (r <= 0 ? ' empty' : ''); it.dataset.t = t;
+    it.className = 'item' + (r <= 0 ? ' empty' : '') + (Object.keys(level.bin)[binFoco] === t ? ' foco' : ''); it.dataset.t = t;
     const c = document.createElement('canvas'); c.width = 124; c.height = 88;
     const info = document.createElement('div');
     const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = PARTS[t].nome;
@@ -83,14 +85,18 @@ function toWorld(e) {
   return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height, inside: e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom };
 }
 const snap = (v) => Math.round(v / 5) * 5;
+// em tela pequena a alça de giro e a folga do toque crescem (em unidades do palco) para continuarem do tamanho de um dedo
+const cssW = () => cv.getBoundingClientRect().width || W;
+const UIK = () => Math.max(1, Math.min(2.4, 0.86 * W / cssW()));
+const px2w = (px) => px * W / cssW();
 function validAt(p, idx) {
   if (p.x < 10 || p.x > W - 10 || p.y < 10 || p.y > H - 10) return false;
   const others = (level.fixed || []).concat(placed.filter((_, k) => k !== idx));
   return !overlaps(p, others);
 }
 function hitPart(p, pt) {
-  const bs = partBodies(p);
-  for (const dx of [0, -6, 6]) for (const dy of [0, -6, 6]) {
+  const bs = partBodies(p), f = entrada === 'toque' ? Math.max(8, px2w(9)) : 6;
+  for (const dx of [0, -f, f]) for (const dy of [0, -f, f]) {
     const q = { x: pt.x + dx, y: pt.y + dy };
     for (const b of bs) { const parts = b.parts.length > 1 ? b.parts.slice(1) : [b]; if (M.Query.point(parts, q).length) return true; }
   }
@@ -98,14 +104,14 @@ function hitPart(p, pt) {
 }
 
 // ---------- arrastar ----------
+const tipoDe = (e) => { entrada = e.pointerType === 'touch' ? 'toque' : 'mouse'; document.body.classList.remove('pad'); };
+function novaPeca(t) { const p = { type: t, x: -999, y: -999, angle: 0 }; if (PARTS[t].flip) p.flip = false; return p; }
 function binDown(e, t) {
+  tipoDe(e);
   if (running) { toast('Desligue a máquina para mexer'); return; }
-  if (remaining(t) <= 0) { toast('Acabaram as peças desse tipo'); return; }
-  e.preventDefault();
-  const d = PARTS[t];
-  const p = { type: t, x: -999, y: -999, angle: 0 };
-  if (d.flip) p.flip = false;
-  drag = { p, idx: -1, isNew: true, off: { x: 0, y: 0 }, ok: false, pid: e.pointerId, sx: e.clientX, sy: e.clientY, far: false };
+  if (remaining(t) <= 0) { toast('Acabaram as peças desse tipo'); FX.ui('erro', .35); return; }
+  if (e.pointerType !== 'touch') e.preventDefault();
+  drag = { p: novaPeca(t), idx: -1, isNew: true, off: { x: 0, y: 0 }, ok: false, pid: e.pointerId, sx: e.clientX, sy: e.clientY, far: false, toque: e.pointerType === 'touch' };
   sel = -1; updSel();
   rebuildEdit();
   moveDrag(e);
@@ -113,26 +119,29 @@ function binDown(e, t) {
 const normAng = (v) => { v = ((v + 180) % 360 + 360) % 360 - 180; return Math.round(v); };
 function handleOf(p) {
   if (!p || !PARTS[p.type].rot) return null;
-  const bb = boundsOf(partBodies(Object.assign({}, p, { angle: 0 })));
-  const r = Math.max(bb.x1 - p.x, p.x - bb.x0, 14) + 28;
+  const bb = bbDe(Object.assign({}, p, { angle: 0 }));
+  const r = Math.max(bb.x1 - p.x, p.x - bb.x0, 14) + 28 * UIK();
   const a = (p.angle || 0) * Math.PI / 180;
   return { x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r, r };
 }
 cv.addEventListener('pointerdown', (e) => {
+  tipoDe(e);
   if (running) return;
+  if (drag && drag.kb) { drag = null; rebuildEdit(); }
   const pt = toWorld(e);
   const h = sel >= 0 ? handleOf(placed[sel]) : null;
-  if (h && Math.hypot(pt.x - h.x, pt.y - h.y) < 26) {
+  if (h && Math.hypot(pt.x - h.x, pt.y - h.y) < Math.max(26, px2w(e.pointerType === 'touch' ? 26 : 16))) {
     e.preventDefault();
-    drag = { p: Object.assign({}, placed[sel]), orig: Object.assign({}, placed[sel]), idx: sel, isNew: false, rot: true, ok: true, moved: false, inside: true, pid: e.pointerId };
+    drag = { p: Object.assign({}, placed[sel]), orig: Object.assign({}, placed[sel]), idx: sel, isNew: false, rot: true, ok: true, moved: false, inside: true, pid: e.pointerId, ua: placed[sel].angle || 0 };
     rebuildEdit(sel);
     return;
   }
   for (let k = placed.length - 1; k >= 0; k--) {
     if (hitPart(placed[k], pt)) {
       e.preventDefault();
+      if (sel !== k) FX.ui('pega', .3);
       sel = k; updSel();
-      drag = { p: Object.assign({}, placed[k]), orig: Object.assign({}, placed[k]), idx: k, isNew: false, off: { x: pt.x - placed[k].x, y: pt.y - placed[k].y }, ok: true, moved: false, pid: e.pointerId };
+      drag = { p: Object.assign({}, placed[k]), orig: Object.assign({}, placed[k]), idx: k, isNew: false, off: { x: pt.x - placed[k].x, y: pt.y - placed[k].y }, ok: true, moved: false, pid: e.pointerId, sx: e.clientX, sy: e.clientY, toque: e.pointerType === 'touch', inside: true };
       rebuildEdit(k);
       return;
     }
@@ -142,21 +151,25 @@ cv.addEventListener('pointerdown', (e) => {
   sel = -1; updSel();
 });
 function moveDrag(e) {
-  if (!drag || e.pointerId !== drag.pid) return;
+  if (!drag || drag.kb || e.pointerId !== drag.pid) return;
   const pt = toWorld(e);
-  if (drag.isNew && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 10) drag.far = true;
+  if (drag.isNew && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 10) { if (!drag.far) FX.ui('pega', .3); drag.far = true; }
   if (drag.rot) {
     let ang = Math.atan2(pt.y - drag.p.y, pt.x - drag.p.x) * 180 / Math.PI;
     const near = Math.round(ang / 45) * 45; if (Math.abs(ang - near) < 3) ang = near;
     drag.p.angle = normAng(ang); drag.moved = drag.p.angle !== (drag.orig.angle || 0);
+    if (Math.abs(drag.p.angle - drag.ua) >= 5) { drag.ua = drag.p.angle; FX.ui('gira', .25); }
     drag.ok = validAt(drag.p, drag.idx);
     $('selName').textContent = PARTS[drag.p.type].nome + ` · ${drag.p.angle}°`;
     return;
   }
   drag.inside = pt.inside;
-  const nx = snap(pt.x - drag.off.x), ny = snap(pt.y - drag.off.y);
+  // no toque a peça sobe um pouco acima do dedo (senão o dedo a esconde)
+  if (drag.toque && !drag.sobe && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 8) drag.sobe = true;
+  const nx = snap(pt.x - drag.off.x), ny = snap(pt.y - drag.off.y - (drag.sobe ? px2w(44) : 0));
   if (!drag.isNew && (Math.abs(nx - drag.orig.x) > 2 || Math.abs(ny - drag.orig.y) > 2)) drag.moved = true;
-  drag.p.x = nx; drag.p.y = ny;
+  if (nx === drag.p.x && ny === drag.p.y && drag.insideAnt === pt.inside) return;   // o dedo mexeu menos que a grade: nada a refazer
+  drag.p.x = nx; drag.p.y = ny; drag.insideAnt = pt.inside;
   drag.ok = pt.inside && validAt(drag.p, drag.idx);
 }
 function freeSpot(p0) {
@@ -167,25 +180,26 @@ function freeSpot(p0) {
   return null;
 }
 function endDrag(e) {
-  if (!drag || e.pointerId !== drag.pid) return;
+  if (!drag || drag.kb || e.pointerId !== drag.pid) return;
   const d = drag; drag = null;
   if (d.isNew && !d.far && !d.inside) {
     // clique no ícone: coloca a peça no lugar livre mais perto do meio do palco
     const spot = freeSpot(d.p);
-    if (spot) { placed.push(spot); sel = placed.length - 1; sfx('toc', .5); toast('Arraste a peça para onde quiser'); }
-    else toast('Não há espaço livre no palco');
+    if (spot) { placed.push(spot); sel = placed.length - 1; FX.ui('solta', .5); toast('Arraste a peça para onde quiser'); }
+    else { toast('Não há espaço livre no palco'); FX.ui('erro', .35); }
   } else if (d.isNew) {
-    if (d.inside && d.ok) { placed.push(d.p); sel = placed.length - 1; sfx('toc', .5); }
-    else if (d.inside) toast('Não cabe aí — está encostando em outra peça');
+    if (d.inside && d.ok) { placed.push(d.p); sel = placed.length - 1; FX.ui('solta', .5); }
+    else if (d.inside) { toast('Não cabe aí — está encostando em outra peça'); FX.ui('erro', .35); }
+    else FX.ui('devolve', .3);
   } else if (d.moved) {
-    if (d.ok) placed[d.idx] = d.p;
-    else toast(d.rot ? 'Assim encosta em outra peça' : d.inside ? 'Não cabe aí' : 'Peça voltou para onde estava');
+    if (d.ok) { placed[d.idx] = d.p; if (!d.rot) FX.ui('solta', .45); }
+    else { toast(d.rot ? 'Assim encosta em outra peça' : d.inside ? 'Não cabe aí' : 'Peça voltou para onde estava'); FX.ui('erro', .35); }
   }
   storePlaced(); rebuildEdit(); renderBin(); updSel();
 }
 window.addEventListener('pointermove', moveDrag);
 window.addEventListener('pointerup', endDrag);
-window.addEventListener('pointercancel', (e) => { if (drag && e.pointerId === drag.pid) { drag = null; rebuildEdit(); } });
+window.addEventListener('pointercancel', (e) => { if (drag && !drag.kb && e.pointerId === drag.pid) { drag = null; rebuildEdit(); } });
 
 // ---------- ajustes da peça selecionada ----------
 function updSel() {
@@ -203,43 +217,84 @@ function updSel() {
   btn('del').disabled = false;
 }
 function act(a) {
-  if (running || sel < 0) return;
+  if (running) return;
+  if (drag && drag.kb) {   // peça na mão (teclado/joystick): gira e espelha a própria peça carregada
+    const d = PARTS[drag.p.type];
+    if (a === 'rotL' && d.rot) { drag.p.angle = normAng((drag.p.angle || 0) - 5); FX.ui('gira', .25); }
+    if (a === 'rotR' && d.rot) { drag.p.angle = normAng((drag.p.angle || 0) + 5); FX.ui('gira', .25); }
+    if (a === 'flip' && d.flip) drag.p.flip = !drag.p.flip;
+    if (a === 'del') { drag = null; rebuildEdit(); renderBin(); FX.ui('devolve', .3); updSel(); return; }
+    drag.ok = validAt(drag.p, drag.idx); return;
+  }
+  if (sel < 0) return;
   const p = placed[sel], d = PARTS[p.type], q = Object.assign({}, p);
-  if (a === 'del') { placed.splice(sel, 1); sel = -1; storePlaced(); rebuildEdit(); renderBin(); updSel(); return; }
-  if (a === 'rotL' && d.rot) q.angle = normAng((q.angle || 0) - 5);
-  if (a === 'rotR' && d.rot) q.angle = normAng((q.angle || 0) + 5);
-  if (a === 'flip' && d.flip) q.flip = !q.flip;
-  if (a === 'pw' && d.pw) { q.botao = !q.botao; toast(q.botao ? 'Só liga quando um botão for apertado' : 'Liga sozinha quando a máquina começa'); }
-  if (!validAt(q, sel)) { toast('Assim não cabe'); return; }
-  placed[sel] = q; storePlaced(); rebuildEdit(); updSel();
+  if (a === 'del') { placed.splice(sel, 1); sel = -1; storePlaced(); rebuildEdit(); renderBin(); updSel(); FX.ui('devolve', .3); return; }
+  const passo = a.endsWith('1') ? 1 : 5;
+  if (a.startsWith('rotL') && d.rot) q.angle = normAng((q.angle || 0) - passo);
+  else if (a.startsWith('rotR') && d.rot) q.angle = normAng((q.angle || 0) + passo);
+  else if (a === 'flip' && d.flip) q.flip = !q.flip;
+  else if (a === 'pw' && d.pw) { q.botao = !q.botao; toast(q.botao ? 'Só liga quando um botão for apertado' : 'Liga sozinha quando a máquina começa'); }
+  else return;
+  if (!validAt(q, sel)) { toast('Assim não cabe'); FX.ui('erro', .35); return; }
+  placed[sel] = q; storePlaced(); rebuildEdit(); updSel(); FX.ui(a.startsWith('rot') ? 'gira' : 'ui', .3);
 }
 $('sel').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) act(b.dataset.a); });
+// empurra a peça escolhida pela grade; se o lugar estiver ocupado, pula para o próximo livre naquela direção
+function nudge(dx, dy, passo) {
+  if (running || sel < 0) return false;
+  const p = placed[sel];
+  for (let k = 1; k <= 40; k++) { const q = Object.assign({}, p, { x: p.x + dx * passo * k, y: p.y + dy * passo * k }); if (q.x < 10 || q.x > W - 10 || q.y < 10 || q.y > H - 10) break; if (validAt(q, sel)) { placed[sel] = q; storePlaced(); rebuildEdit(); updSel(); return true; } }
+  return false;
+}
+function ciclo(d) { if (running || !placed.length) return; sel = ((sel < 0 ? (d > 0 ? -1 : 0) : sel) + d + placed.length) % placed.length; updSel(); FX.ui('ui', .3); }
+// pega a peça n da caixa e põe no lugar livre mais perto do meio (teclas 1 a 9)
+function pegaDaCaixa(t) {
+  if (running) { toast('Desligue a máquina para mexer'); return false; }
+  if (!t || remaining(t) <= 0) { toast('Acabaram as peças desse tipo'); FX.ui('erro', .35); return false; }
+  const spot = freeSpot(novaPeca(t)); if (!spot) { toast('Não há espaço livre no palco'); return false; }
+  placed.push(spot); sel = placed.length - 1; storePlaced(); rebuildEdit(); renderBin(); updSel(); FX.ui('solta', .5); return true;
+}
+function telaCheia() {
+  const d = document, el = d.documentElement;
+  try { if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d); else { const r = el.requestFullscreen || el.webkitRequestFullscreen; if (r) { const pr = r.call(el); if (pr && pr.catch) pr.catch(() => {}); } else toast('Este navegador não deixa a página pedir tela cheia'); } } catch (x) {}
+}
+$('bTela').addEventListener('click', telaCheia);
+if (!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)) $('bTela').hidden = true;
 window.addEventListener('keydown', (e) => {
-  if (e.target.tagName === 'INPUT') return;
-  if (document.querySelector('.modal.show')) { if (e.key === 'Escape') closeModals(); return; }
+  if (e.target.tagName === 'INPUT' || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
-  if (k === ' ') { e.preventDefault(); toggleRun(); }
-  else if (k === 'q') act('rotL'); else if (k === 'e') act('rotR'); else if (k === 'f') act('flip');
+  if (k === 'f') { if (!e.repeat) telaCheia(); return; }                       // F = tela cheia e mais nada
+  if (document.querySelector('.modal.show')) { if (e.key === 'Escape') closeModals(); return; }
+  entrada = 'tecla'; document.body.classList.remove('pad');
+  const botao = e.target.tagName === 'BUTTON';
+  if (k === ' ') { if (botao) return; e.preventDefault(); toggleRun(); }
+  else if (k === 'q') act(e.shiftKey ? 'rotL1' : 'rotL'); else if (k === 'e') act(e.shiftKey ? 'rotR1' : 'rotR'); else if (k === 'g') act('flip'); else if (k === 'b') act('pw');
   else if (k === 'delete' || k === 'backspace') act('del');
+  else if (k.startsWith('arrow')) { const v = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k]; if (sel < 0) { if (placed.length && !running) ciclo(1); } else if (!nudge(v[0], v[1], e.shiftKey ? 1 : 5) && !e.repeat) FX.ui('erro', .3); e.preventDefault(); }
+  else if (k === 'z') ciclo(-1); else if (k === 'x') ciclo(1);
+  else if (k >= '1' && k <= '9' && !e.repeat) pegaDaCaixa(Object.keys(level.bin)[+k - 1]);
+  else if (k === 'd' && !e.repeat) $('bSol').click();
+  else if (k === 'm' && !e.repeat) alternaMusica();
+  else if (k === 'escape') { sel = -1; updSel(); }
 });
 
 // ---------- ligar / desligar ----------
 function toggleRun() { running ? stopRun() : startRun(); }
 function startRun() {
   if (drag) return;
-  ensureAudio();
+  ensureAudio(); MUS.iniciar();
   sim = createSim(level, placed, physOpts());
-  running = true; MUS.energia(true); acc = 0; winShown = false; tries++; fxList = []; showSol = false; $('bSol').classList.remove('on');
+  running = true; FX.zerar(); FX.ui('liga', .5); MUS.energia(true); acc = 0; last = 0; winShown = false; lostShown = false; tries++; fxList = []; showSol = false; $('bSol').classList.remove('on');
   $('bGo').textContent = '■ Desligar'; $('bGo').classList.add('stop');
   sel = -1; updSel();
 }
 function stopRun() {
-  if (running) MUS.energia(false); running = false; sim = null;
+  if (running) { MUS.energia(false); FX.ui('desliga', .45); } running = false; sim = null; FX.continuo(null);
   $('bGo').textContent = '▶ Ligar'; $('bGo').classList.remove('stop');
   updSel();
 }
 $('bGo').addEventListener('click', toggleRun);
-$('bReset').addEventListener('click', () => { stopRun(); placed = []; sel = -1; storePlaced(); rebuildEdit(); renderBin(); updSel(); toast('Peças de volta na caixa'); });
+$('bReset').addEventListener('click', () => { stopRun(); if (placed.length) FX.ui('devolve', .4); placed = []; sel = -1; drag = null; storePlaced(); rebuildEdit(); renderBin(); updSel(); toast('Peças de volta na caixa'); });
 
 // ---------- física do modo livre ----------
 $('rg').value = save.g; $('ra').value = save.ar; $('vg').textContent = (+save.g).toFixed(1); $('va').textContent = (+save.ar).toFixed(1);
@@ -247,61 +302,31 @@ $('rg').addEventListener('input', (e) => { save.g = +e.target.value; $('vg').tex
 $('ra').addEventListener('input', (e) => { save.ar = +e.target.value; $('va').textContent = save.ar.toFixed(1); persist(); });
 
 // ---------- som ----------
-let AC = null, lastToc = 0;
-function ensureAudio() { if (!save.som && !save.musica) return; try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) { AC = null; } }
-function env(g, t, a, peak, dec) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec); }
-function noise(dur) { const b = AC.createBuffer(1, AC.sampleRate * dur, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const s = AC.createBufferSource(); s.buffer = b; return s; }
-function sfx(type, v) {
-  if (!save.som || !AC) return;
-  const t = AC.currentTime, out = AC.destination;
-  if (type === 'toc') {
-    if (t - lastToc < 0.045) return; lastToc = t;
-    const o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle'; o.frequency.value = 180 + Math.random() * 120;
-    env(g, t, 0.002, 0.18 * (v || .5), 0.07); o.connect(g).connect(out); o.start(t); o.stop(t + 0.1);
-  } else if (type === 'cama') {
-    const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine';
-    o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(520, t + 0.18);
-    env(g, t, 0.005, 0.3, 0.25); o.connect(g).connect(out); o.start(t); o.stop(t + 0.3);
-  } else if (type === 'pop') {
-    const n = noise(0.15), f = AC.createBiquadFilter(), g = AC.createGain(); f.type = 'highpass'; f.frequency.value = 900;
-    env(g, t, 0.001, 0.6, 0.1); n.connect(f).connect(g).connect(out); n.start(t);
-  } else if (type === 'sino') {
-    for (const [fq, a] of [[880, .22], [1320, .12], [2210, .06]]) { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = fq; env(g, t, 0.003, a, 1.4); o.connect(g).connect(out); o.start(t); o.stop(t + 1.5); }
-  } else if (type === 'canhao') {
-    const n = noise(0.6), f = AC.createBiquadFilter(), g = AC.createGain(); f.type = 'lowpass'; f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(80, t + 0.5);
-    env(g, t, 0.003, 0.9, 0.5); n.connect(f).connect(g).connect(out); n.start(t);
-  } else if (type === 'boom') {
-    const n = noise(1.0), f = AC.createBiquadFilter(), g = AC.createGain(); f.type = 'lowpass'; f.frequency.setValueAtTime(1400, t); f.frequency.exponentialRampToValueAtTime(60, t + 0.9);
-    env(g, t, 0.002, 1, 0.9); n.connect(f).connect(g).connect(out); n.start(t);
-  } else if (type === 'vidro') {
-    for (let i = 0; i < 6; i++) { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle'; o.frequency.value = 2200 + Math.random() * 3000; env(g, t + i * 0.025, 0.001, 0.09, 0.12); o.connect(g).connect(out); o.start(t + i * 0.025); o.stop(t + i * 0.025 + 0.2); }
-    const n = noise(0.25), f = AC.createBiquadFilter(), g = AC.createGain(); f.type = 'highpass'; f.frequency.value = 3000; env(g, t, 0.001, 0.4, 0.2); n.connect(f).connect(g).connect(out); n.start(t);
-  } else if (type === 'clique' || type === 'corte') {
-    const o = AC.createOscillator(), g = AC.createGain(); o.type = 'square'; o.frequency.value = type === 'clique' ? 1400 : 2600; env(g, t, 0.001, 0.15, 0.04); o.connect(g).connect(out); o.start(t); o.stop(t + 0.06);
-  } else if (type === 'foguete') {
-    const n = noise(2.4), f = AC.createBiquadFilter(), g = AC.createGain(); f.type = 'bandpass'; f.frequency.setValueAtTime(400, t); f.frequency.exponentialRampToValueAtTime(1800, t + 2.2);
-    env(g, t, 0.05, 0.4, 2.2); n.connect(f).connect(g).connect(out); n.start(t);
-  } else if (type === 'estrela' || type === 'alvo') {
-    [1319, 1760].forEach((fq, i) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.value = type === 'alvo' ? fq / 2 : fq; env(g, t + i * 0.07, 0.003, 0.18, 0.3); o.connect(g).connect(out); o.start(t + i * 0.07); o.stop(t + i * 0.07 + 0.4); });
-  } else if (type === 'portal') {
-    const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(900, t); o.frequency.exponentialRampToValueAtTime(120, t + 0.3); env(g, t, 0.005, 0.12, 0.3); o.connect(g).connect(out); o.start(t); o.stop(t + 0.35);
-  } else if (type === 'mola' || type === 'bumper') {
-    const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(type === 'mola' ? 180 : 600, t); o.frequency.exponentialRampToValueAtTime(type === 'mola' ? 700 : 300, t + 0.2); env(g, t, 0.003, 0.3, 0.25); o.connect(g).connect(out); o.start(t); o.stop(t + 0.3);
-  } else if (type === 'ovo') {
-    const n = noise(0.2), f = AC.createBiquadFilter(), g = AC.createGain(); f.type = 'bandpass'; f.frequency.value = 1800; env(g, t, 0.001, 0.6, 0.15); n.connect(f).connect(g).connect(out); n.start(t);
-  } else if (type === 'strike') {
-    for (let i = 0; i < 7; i++) { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle'; o.frequency.value = 300 + Math.random() * 500; env(g, t + i * 0.03, 0.001, 0.2, 0.12); o.connect(g).connect(out); o.start(t + i * 0.03); o.stop(t + i * 0.03 + 0.2); }
-  } else if (type === 'vitoria') {
-    [523, 659, 784, 1047].forEach((fq, i) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'square'; o.frequency.value = fq; env(g, t + i * 0.11, 0.005, 0.07, 0.2); o.connect(g).connect(out); o.start(t + i * 0.11); o.stop(t + i * 0.11 + 0.3); });
-  }
+// O contexto de áudio nasce no primeiro toque (exigência do navegador). Efeitos e música têm botão e volume separados.
+let AC = null;
+function ensureAudio() {
+  if (!save.som && !save.musica) return;
+  try { if (!AC) { AC = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); SOM.montar(AC); volumes(); SOM.aquecer(['pega', 'solta', 'gira', 'ui', 'erro', 'liga', 'desliga', 'devolve', 'madeira', 'tijolo', 'oco', 'metal'].flatMap(n => [[n, 0], [n, 1], [n, 2]])); } if (AC.state === 'suspended') AC.resume(); } catch (e) { AC = null; }
 }
-function updSom() { $('bSom').textContent = 'Som'; $('bSom').title = save.som ? 'Efeitos sonoros ligados (clique para desligar)' : 'Efeitos sonoros desligados'; $('bSom').setAttribute('aria-pressed', save.som); }
-$('bSom').addEventListener('click', () => { save.som = !save.som; persist(); updSom(); if (save.som) ensureAudio(); });
+function volumes() { if (!AC) return; SOM.sfx.gain.setTargetAtTime(save.som ? save.vSom : 0, AC.currentTime, 0.05); MUS.volume(0.1); }
+function updSom() {
+  $('bFx').setAttribute('aria-pressed', !!save.som); $('bMus').setAttribute('aria-pressed', !!save.musica);
+  $('rFx').value = Math.round(save.vSom * 100); $('rMus').value = Math.round(save.vMus * 100); $('oFx').textContent = save.som ? Math.round(save.vSom * 100) + '%' : 'mudo'; $('oMus').textContent = save.musica ? Math.round(save.vMus * 100) + '%' : 'mudo';
+  $('bSom').classList.toggle('on', !save.som && !save.musica); $('bSom').textContent = !save.som && !save.musica ? 'Som ✕' : 'Som';
+}
+function alternaMusica() { save.musica = !save.musica; persist(); updSom(); if (save.musica) { ensureAudio(); MUS.iniciar(); } else MUS.parar(); toast(save.musica ? 'Música ligada' : 'Música desligada'); }
+$('bSom').addEventListener('click', () => { closeModals(); $('mSom').classList.add('show'); $('bFecharS').focus(); });
+$('bFecharS').addEventListener('click', () => closeModals());
+$('bFx').addEventListener('click', () => { save.som = !save.som; persist(); updSom(); if (save.som) ensureAudio(); volumes(); FX.ui('solta', .5); });
+$('bMus').addEventListener('click', () => { save.musica = !save.musica; persist(); updSom(); if (save.musica) { ensureAudio(); MUS.iniciar(); } else MUS.parar(); });
+$('rFx').addEventListener('input', (e) => { save.vSom = +e.target.value / 100; save.som = save.vSom > 0; persist(); updSom(); ensureAudio(); volumes(); FX.ui('solta', .5); });
+$('rMus').addEventListener('input', (e) => { save.vMus = +e.target.value / 100; const era = save.musica; save.musica = save.vMus > 0; persist(); updSom(); if (save.musica) { ensureAudio(); MUS.iniciar(); MUS.volume(0.1); } else if (era) MUS.parar(); });
+if (!(save.vSom >= 0 && save.vSom <= 1)) save.vSom = 0.8; if (!(save.vMus >= 0 && save.vMus <= 1)) save.vMus = 0.7;
 updSom();
 
 
 $('bSol').addEventListener('click', () => {
   if (running || !level.sol) return;
-  showSol = !showSol; $('bSol').classList.toggle('on', showSol);
+  showSol = !showSol; $('bSol').classList.toggle('on', showSol); FX.ui('ui', .3);
   if (showSol) toast('Uma solução possível aparece em verde. Monte a sua!');
 });

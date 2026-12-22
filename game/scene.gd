@@ -20,13 +20,14 @@ static var _bolt := 0.0
 static var _bolt_t := 4.0
 static var _gy := 0.0
 static var _st := 80.0
+static var _ground: MeshInstance3D
 
 static func setup(parent: Node2D) -> void:
 	parent.get_viewport().disable_3d = true
 	root = Node2D.new(); root.name = "Mundo"; parent.add_child(root)
 	world = Node3D.new(); world.name = "Mundo3D"; parent.add_child(world)
 	hud_layer = CanvasLayer.new(); hud_layer.layer = 2; parent.add_child(hud_layer)
-	for k in ['deck', 'wall', 'tube', 'ground', 'tower', 'mount', 'hazard', 'sky', 'stars', 'astro']: mats[k] = Solid._mat(k)
+	for k in ['deck', 'wall', 'tube', 'ground', 'tower', 'mount', 'hazard', 'sky', 'stars', 'astro', 'prop', 'jelly']: mats[k] = Solid._mat(k)
 	mats.sky.render_priority = -30; mats.stars.render_priority = -29; mats.astro.render_priority = -28; mats.wall.render_priority = 1
 	# céu pintado uma vez numa textura
 	_sky_vp = SubViewport.new(); _sky_vp.disable_3d = true; _sky_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; parent.add_child(_sky_vp)
@@ -34,6 +35,7 @@ static func setup(parent: Node2D) -> void:
 	mats.sky.set_shader_parameter("pano", _sky_vp.get_texture())
 	for e in [[Rd.quad(), 'sky'], [Solid.star_mesh(620), 'stars'], [Rd.quad(), 'astro'], [Solid.grid_plane(72, 1500.0), 'ground']]:
 		var mi := MeshInstance3D.new(); mi.mesh = e[0]; mi.material_override = mats[e[1]]; mi.custom_aabb = Rd.BIG; world.add_child(mi)
+		if e[1] == 'ground': _ground = mi
 	Fx.setup(world)
 	for i in 2:
 		var v := VIEW.new(); v.idx = i; v.visible = i == 0; views.append(v); parent.add_child(v)
@@ -49,7 +51,7 @@ static func _theme(i: int) -> void:
 	var big: int = [1536, 2048, 4096][Q.level()]
 	_sky_vp.size = Vector2i(big, big / 2); _sky_rect.size = _sky_vp.size
 	var sm: ShaderMaterial = _sky_rect.material
-	sm.set_shader_parameter("theme", i)
+	sm.set_shader_parameter("theme", t.get("sky", i)); sm.set_shader_parameter("v1", t.get("v1", .5)); sm.set_shader_parameter("low", t.get("low", 0.0))
 	for k in ['horizon', 'zenith', 'ca', 'cb']: sm.set_shader_parameter(k, _v3(t[k]))
 	sm.set_shader_parameter("astro", t.dir); sm.set_shader_parameter("astro_col", _v3(t.a1))
 	_sky_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -60,6 +62,11 @@ static func _theme(i: int) -> void:
 	for m in P:
 		for k in P[m]: mats[m].set_shader_parameter(k, Tema.c(P[m][k]))
 	mats.ground.set_shader_parameter("swell", t.swell); mats.tower.set_shader_parameter("windows", t.windows)
+	mats.ground.set_shader_parameter("mode", t.get("gm", 0)); _ground.visible = not t.has("vazio")
+	for k in ['body', 'edge', 'horizon']: mats.prop.set_shader_parameter(k, Tema.c(k))
+	mats.prop.set_shader_parameter("glow", Tema.c('wb')); mats.prop.set_shader_parameter("key_dir", t.dir); mats.prop.set_shader_parameter("key_col", Tema.c('key'))
+	mats.prop.set_shader_parameter("clear_k", 1.0 if t.get('obj', '') == 'shard' or t.get('float', '') == 'gem' else 0.0); mats.prop.set_shader_parameter("base_fog", 0.0 if t.has("vazio") else 14.0)
+	mats.jelly.set_shader_parameter("edge", Tema.c('a1')); mats.jelly.set_shader_parameter("glow", Tema.c('a2'))
 	for v in views:
 		for s in v.ships:
 			var m: ShaderMaterial = s.material_override
@@ -74,10 +81,13 @@ static func _build(T: Trk.TrackT, o: Dictionary) -> void:
 	var gy := T.minY - 24; _gy = gy; var bld: bool = o.get("builder", false)
 	mats.deck.set_shader_parameter("total", T.L); mats.deck.set_shader_parameter("hl", 1.0 if bld else 0.0)
 	mats.ground.set_shader_parameter("gy", gy); _st = o.get("grid", 80.0); mats.ground.set_shader_parameter("st", _st)
-	var R := Solid.ridge(T, 1.25)
-	var tw: Array = T.towers.duplicate()
-	if not bld: tw.append_array(Solid.extra_towers(T, [0, 70, 150][Q.level()]))
-	for mi in [Solid.mounts(R, gy, mats.mount), Solid.towers(tw, gy, mats.tower, Tema.t.taper)]:
+	var vz := Tema.t.has("vazio"); mats.prop.set_shader_parameter("gy", gy)
+	var R := Solid.ridge(T, 1.25 * Tema.t.get("amp", 1.0)) if not vz else PackedVector3Array()
+	var tw: Array = T.towers.duplicate() if not vz and Tema.t.get('obj', '') == '' else []
+	if not bld:
+		for mi in Props.build(T, gy, mats): world.add_child(mi); _fixed.append(mi)
+	if not bld and tw.size(): tw.append_array(Solid.extra_towers(T, [0, 70, 150][Q.level()]))
+	for mi in [Solid.mounts(R, gy, mats.mount) if not vz else null, Solid.towers(tw, gy, mats.tower, Tema.t.taper)]:
 		if mi != null: world.add_child(mi); _fixed.append(mi)
 	for ch in Rd.buildStatic(T, o, R, tw): _add_lines(ch)
 	var i := 0
@@ -118,8 +128,8 @@ static func frame(cams: Array, far: float) -> void:
 			if (ch.c - c.pos).length() - ch.rad < c.far + 2: on = true
 		for n in ch.nodes: n.visible = on
 	var now := fmod(G.NOW, 1000.0)
-	for k in ['deck', 'wall', 'tube', 'ground', 'tower', 'hazard', 'stars', 'astro']: mats[k].set_shader_parameter("now", now)
-	for k in ['deck', 'wall', 'tube', 'tower', 'hazard']: mats[k].set_shader_parameter("far", far)
+	for k in ['deck', 'wall', 'tube', 'ground', 'tower', 'hazard', 'stars', 'astro', 'prop', 'jelly']: mats[k].set_shader_parameter("now", now)
+	for k in ['deck', 'wall', 'tube', 'tower', 'hazard', 'prop', 'jelly']: mats[k].set_shader_parameter("far", far)
 	mats.stars.set_shader_parameter("pxs", views[0].px)
 	Rd.line_uniforms(far, now, views[0].lpx)
 	Fx.submit(views[0].lpx)

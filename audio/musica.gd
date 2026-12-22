@@ -60,7 +60,7 @@ static func level() -> void:
 		if G.paused and G.mode == 'race': alvo = V_PAUSA * G.volM / 7.0
 
 static func tema_atual() -> String:
-	return LUGAR[Tema.cur % LUGAR.size()] if G.mode == 'race' or G.mode == 'results' else 'menu'
+	return LUGAR[int(Tema.t.get('mus', Tema.cur)) % LUGAR.size()] if G.mode == 'race' or G.mode == 'results' else 'menu'
 
 func _trocar(t: String) -> void:
 	if _deck[1 - _on].s != null:              # ainda saindo de uma troca anterior: apressa e tenta no próximo quadro

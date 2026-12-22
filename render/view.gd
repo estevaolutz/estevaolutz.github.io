@@ -53,9 +53,9 @@ func _ready() -> void:
 	var pi := MeshInstance3D.new(); pi.mesh = _pm; pi.material_override = Scene.mats.hazard; pi.layers = _bit(); pi.custom_aabb = Rd.BIG; w.add_child(pi)
 	for i in 10:
 		var s := MeshInstance3D.new(); s.layers = _bit(); s.visible = false; s.material_override = Solid._mat("ship"); w.add_child(s); ships.append(s)
-	var dm := Rd.new_mm(); dm.instance_count = 260; dm.custom_aabb = Rd.BIG
-	var da := PackedFloat32Array(); da.resize(260 * 16)
-	for i in 260: da[i * 16] = randf(); da[i * 16 + 1] = randf(); da[i * 16 + 2] = randf()
+	var dm := Rd.new_mm(); dm.instance_count = 520; dm.custom_aabb = Rd.BIG
+	var da := PackedFloat32Array(); da.resize(520 * 16)
+	for i in 520: da[i * 16] = randf(); da[i * 16 + 1] = randf(); da[i * 16 + 2] = randf()
 	dm.buffer = da
 	_dust = MultiMeshInstance3D.new(); _dust.multimesh = dm; _dust.material_override = Solid._mat("dust"); _dust.layers = _bit(); _dust.custom_aabb = Rd.BIG; w.add_child(_dust)
 	clip = Control.new(); clip.clip_contents = true; clip.mouse_filter = Control.MOUSE_FILTER_IGNORE; Scene.hud_layer.add_child(clip)
@@ -85,9 +85,9 @@ func set_cam(c: Rd.Cam) -> void:
 	var m: ShaderMaterial = _dust.material_override; var t := Tema.t
 	var sp := 0.0; var bo := false
 	if not data.is_empty(): sp = clampf(data.r.v / 110.0, 0, 1); bo = data.r.boost > 0
-	_dust.visible = not builder; _dust.multimesh.visible_instance_count = [70, 160, 240][Q.level()]
-	m.set_shader_parameter("vel", _vel); m.set_shader_parameter("drift", t.drift); m.set_shader_parameter("now", G.NOW); m.set_shader_parameter("pxs", lpx)
-	m.set_shader_parameter("speed_k", 1.7 if bo else sp); m.set_shader_parameter("amt", .85 if bo else .3 + .2 * sp); m.set_shader_parameter("col", Tema.c('dust'))
+	_dust.visible = not builder; _dust.multimesh.visible_instance_count = mini(520, int([70, 160, 240][Q.level()] * t.get("dens", 1.0)))
+	m.set_shader_parameter("vel", _vel); m.set_shader_parameter("drift", t.drift); m.set_shader_parameter("sz", t.get("dsz", 1.0)); m.set_shader_parameter("ring", float(t.get("bub", 0))); m.set_shader_parameter("now", G.NOW); m.set_shader_parameter("pxs", lpx)
+	m.set_shader_parameter("speed_k", 1.7 if bo else sp); m.set_shader_parameter("amt", (.85 if bo else .3 + .2 * sp) * float(t.get("dam", 1.0))); m.set_shader_parameter("col", Tema.c('dust'))
 
 func begin() -> void:
 	buf.n = 0; glo.n = 0; pan.clear()

@@ -235,7 +235,7 @@ static func buildStatic(T: Trk.TrackT, o := {}, ridge := PackedVector3Array(), t
 						if dy < 5: continue
 						var dx: float = P[k].x - tp3.x; var dz: float = P[k].z - tp3.z; var lim := T.W[k] / 2 + 7
 						if dx * dx + dz * dz < lim * lim: free = false; break
-					if free: b.add(tp3, Vector3(tp3.x, gy, tp3.z), sty('pylon'), C)
+					if free and not Tema.t.has("vazio"): b.add(tp3, Vector3(tp3.x, gy, tp3.z), sty('pylon'), C)
 			if builder: continue
 			var hw2 := T.W[i] / 2
 			if i % 36 == 18 and Ui.y > .5 and not T.gap[i] and not T.tunnel[i]:

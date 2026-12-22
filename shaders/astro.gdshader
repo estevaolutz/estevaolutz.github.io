@@ -1,6 +1,7 @@
 shader_type spatial;
 // O astro de cada pista (um quad só, no infinito). kind 0 planeta com anéis · 1 sol em faixas · 2 lua dupla ·
-// 3 buraco negro · 4 gigante rachado
+// 3 buraco negro · 4 gigante rachado · 5 claridade difusa (sol visto da água ou da neve) · 6 olho do leviatã ·
+// 7 medusa gigante · 8 sol com halo de gelo · 9 pulsar
 render_mode blend_mix, unshaded, skip_vertex_transform, cull_disabled, depth_draw_never, shadows_disabled, ambient_light_disabled, fog_disabled;
 uniform vec3 dir = vec3(0.56, 0.3, -0.8);
 uniform float size = 0.42;           // meia-largura do quad (tangente do ângulo)
@@ -81,6 +82,59 @@ void fragment() {
 		o = over(o, vec4(0.0, 0.0, 0.005, smoothstep(R * 1.08 + aa, R * 1.08 - aa, r)));
 		float front = k.y < 0.0 ? 1.0 : smoothstep(R * 1.0, R * 1.25, r);
 		o = over(o, vec4(dc, clamp(disk * sw * dop * 1.3, 0.0, 1.0) * front));
+	} else if (kind == 5) {
+		float a = atan(p.y, p.x);
+		float ry = 0.7 + 0.3 * noise(vec2(a * 5.0, now * 0.25)) ;
+		o = vec4(mix(c1, vec3(1.0), exp(-r * 7.0)), clamp(exp(-r * 4.2) * ry * 1.25, 0.0, 1.0) * soft);
+	} else if (kind == 6) {
+		float bl = pow(max(sin(now * 0.23), 0.0), 60.0);              // pisca de vez em quando
+		vec2 e = vec2(p.x, p.y * (1.0 + 9.0 * bl));
+		float lid = 0.46 * (1.0 - pow(abs(e.x) / 0.86, 1.8));           // contorno das pálpebras
+		float ins = smoothstep(0.0, 0.03, lid - abs(e.y));
+		float re = length(e - vec2(0.05 * sin(now * 0.4), 0.0)); float a = atan(e.y, e.x);
+		float ir = smoothstep(0.42, 0.40, re);
+		vec3 col = mix(c1, c2, smoothstep(0.12, 0.42, re)) * (0.55 + 0.75 * fbm(vec2(a * 9.0, re * 5.0)));
+		col += c1 * exp(-abs(re - 0.40) * 40.0) * 0.6;
+		float pu = smoothstep(0.02, 0.0, abs(e.x - 0.05 * sin(now * 0.4)) - 0.06 * sqrt(max(0.0, 1.0 - pow(e.y / 0.36, 2.0))));
+		col = mix(col, vec3(0.0, 0.01, 0.02), pu);
+		vec3 white = c2 * 0.10 * (0.6 + 0.8 * fbm(e * 9.0));
+		o = vec4(c1, 0.34 * exp(-r * 3.0) * soft);
+		o = over(o, vec4(mix(white, col, ir), ins));
+		o = over(o, vec4(c1, exp(-abs(lid - abs(e.y)) * 70.0) * step(abs(e.x), 0.86) * 0.9));
+	} else if (kind == 7) {
+		vec2 e = p - vec2(0.0, 0.28 + 0.03 * sin(now * 0.7)); float sq = 1.0 + 0.07 * sin(now * 1.4);
+		e.x /= sq; float rb = length(vec2(e.x, e.y * 1.25)); float up = smoothstep(-0.06, 0.0, e.y + 0.05 * cos(e.x * 26.0));
+		float bell = smoothstep(0.44, 0.42, rb) * up;
+		float rim = exp(-abs(rb - 0.42) * 26.0) * up;
+		float rib = pow(abs(cos(atan(e.x, e.y + 0.25) * 9.0)), 12.0);
+		o = vec4(c1, 0.30 * exp(-length(e) * 3.4) * soft);
+		o = over(o, vec4(mix(c1, c2, smoothstep(0.0, 0.42, rb)), bell * (0.30 + 0.30 * rib)));
+		o = over(o, vec4(mix(c2, vec3(1.0), 0.3), clamp(rim, 0.0, 1.0) * 0.85));
+		if (e.y < 0.02) {
+			float t = -e.y; float tn = 0.0;
+			for (int i = 0; i < 9; i++) {
+				float x0 = (float(i) - 4.0) * 0.082; float x = x0 * (1.0 - t * 0.35) + 0.05 * sin(t * 9.0 - now * 1.3 + float(i) * 1.9) * t * 1.6;
+				tn += exp(-pow((e.x - x) / (0.006 + 0.010 * step(2.5, abs(float(i) - 4.0) )), 2.0)) * smoothstep(1.15, 0.2, t + 0.05 * abs(float(i) - 4.0));
+			}
+			o = over(o, vec4(mix(c2, c1, clamp(t * 1.4, 0.0, 1.0)), clamp(tn, 0.0, 1.0) * 0.75 * smoothstep(1.0, 0.8, abs(p.y))));
+		}
+	} else if (kind == 8) {
+		float a = atan(p.y, p.x);
+		float sun = exp(-r * 13.0) * 1.5 + 0.35 * exp(-r * 3.5);
+		float h1 = exp(-pow((r - 0.55) / 0.022, 2.0)) * 0.55 + exp(-max(r - 0.55, 0.0) * 14.0) * step(0.55, r) * 0.25;
+		float dog = exp(-pow((abs(p.x) - 0.56) / 0.05, 2.0) - pow(p.y / 0.045, 2.0));
+		float pil = exp(-abs(p.x) * 34.0) * exp(-abs(p.y) * 2.6) * 0.5 + exp(-abs(p.y) * 60.0) * 0.25;
+		vec3 cc = mix(vec3(1.0, 0.97, 0.9), mix(c1, c2, smoothstep(0.53, 0.60, r)), smoothstep(0.1, 0.5, r));
+		o = vec4(cc, clamp(sun + h1 + dog + pil, 0.0, 1.0) * soft);
+	} else if (kind == 9) {
+		float an = now * 0.55; vec2 ax = vec2(cos(an) * 0.45, 0.89); ax = normalize(ax);
+		float al = dot(p, ax); float pr = abs(dot(p, vec2(-ax.y, ax.x)));
+		float beam = exp(-pr / (0.008 + abs(al) * 0.085)) * exp(-abs(al) * 1.5);
+		float pul = 0.6 + 0.4 * pow(0.5 + 0.5 * sin(now * 7.0), 6.0);
+		float ds = length(vec2(p.x, p.y / 0.22)); float tor = exp(-pow((ds - 0.42) / 0.09, 2.0)) * (0.4 + 0.6 * noise(vec2(atan(p.y / 0.22, p.x) * 5.0 + now, ds * 20.0)));
+		float st = exp(-r * 26.0) * 2.2 + 0.3 * exp(-r * 6.0);
+		vec3 cc = mix(c1, vec3(1.0), clamp(st, 0.0, 1.0)); cc = mix(cc, c2, clamp(tor * 0.8 - st, 0.0, 1.0));
+		o = vec4(cc, clamp(st + beam * pul * 0.85 + tor * 0.5, 0.0, 1.0) * soft);
 	} else {
 		o = vec4(c1, 0.35 * exp(-max(r - 0.55, 0.0) * 8.0) * soft);
 		vec4 g = globe(p, vec2(0.0), 0.55, vec3(0.5, 0.6, 0.35), vec3(0.22, 0.12, 0.2), c1, 5.0);

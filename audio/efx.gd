@@ -255,10 +255,10 @@ static func _world(R: Dictionary, dt: float) -> void:
 	if scrT > 0: L.scr.tg = .34 * clampf(h0.v / 60, .3, 1); L.scr.ps = .75 + h0.v / 260
 	if chgT > 0: L.chg.tg = .2; L.chg.ps = .8 + .6 * clampf(h0.en / Race.EMAX, 0, 1)
 	# ---- lugar
-	var c := clampi(Tema.cur, 0, 4)
+	var c := clampi(int(Tema.t.get('amb', Tema.cur)), 0, 4)
 	if ambK != c and L.amb.g < .01: ambK = c; L.amb.p.stop(); L.amb.p.stream = Snd._st('amb_' + str(c))
 	L.amb.tg = (AMB[c] * (1 - .75 * inT)) if ambK == c else 0.0
-	if c == 4:
+	if Tema.t.has('bolt'):
 		thT -= dt
 		if thT <= 0: thT = 9 + randf() * 14; shot('thunder', .5 + randf() * .5, null, 0, .85 + randf() * .25)
 

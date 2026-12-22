@@ -21,6 +21,7 @@ func _enter_tree() -> void:
 func _ready() -> void:
 	G.main = self
 	G.ISTOUCH = OS.has_feature("mobile") or OS.get_cmdline_user_args().has("--touch")
+	if OS.has_feature("web"): G.ISTOUCH = bool(JavaScriptBridge.eval("matchMedia('(pointer:coarse)').matches", true))      # celular ou tablet no navegador
 	get_tree().set_auto_accept_quit(false)
 	get_tree().set_quit_on_go_back(false)
 	G.load_all(); Inp.load_pad()
@@ -36,6 +37,9 @@ func _dpr() -> float:
 		# a tela lógica do celular nunca é menor que 860 × 430: tudo foi arrumado para caber nesse tamanho
 		var ws := DisplayServer.window_get_size()
 		return maxf(.5, minf(clampf(DisplayServer.screen_get_dpi() / 160.0, 1.0, 4.0), minf(ws.x / 860.0, ws.y / 430.0)))
+	if OS.has_feature("web"):      # no navegador a janela pode ser pequena (celular, painel ao lado da conversa): vale o mesmo mínimo
+		var wz := DisplayServer.window_get_size()
+		return maxf(.4, minf(maxf(1.0, DisplayServer.screen_get_scale()), minf(wz.x / 860.0, wz.y / 430.0)))
 	return maxf(1.0, DisplayServer.screen_get_scale())
 
 var _ws := Vector2i.ZERO

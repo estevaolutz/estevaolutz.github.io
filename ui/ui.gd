@@ -435,6 +435,7 @@ static func _card_h() -> float:
 	return 76.0
 
 # ---------- como jogar ----------
+const HELPWEB := 'Setas ◀ ▶ viram (arraste entre elas para dosar). A nave acelera sozinha e freia nas curvas fechadas, onde faz o drift e sai com um turbo. TIRO usa o item que você pegou · TURBO solta o turbo da volta · 90◀ ▶90 deixam a nave de lado · CAM troca a câmera. A direção por inclinação só existe no aplicativo Android.'
 const HELP := [['Jogador 1', 'A / D inclina · Z / C gira 90° · V cockpit · W acelera · S freia · Q / E freio aerodinâmico · Espaço usa item · F tela cheia · R ou Shift turbo da volta'],
 	['Jogador 2', '← / → inclina · [ / ] gira 90° · \' cockpit · ↑ acelera · ↓ freia · , / . freio aerodinâmico · Enter usa item · Shift direito turbo da volta'],
 	['Sozinho', 'Setas e WASD funcionam; Espaço ou Enter usa item'],
@@ -462,7 +463,7 @@ static func _help() -> void:
 	var g := vbox(0); W.helpRows = []
 	for row in HELP:
 		var a := lbl(row[0], 15, CY); a.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		var b := lbl(row[1], 15, INK, 400, true)
+		var b := lbl(HELPWEB if row[0] == 'Celular' and Inp.WEB else row[1], 15, INK, 400, true)
 		var tr := trow([a, b], [128, -1], Vector2(8, 6)); g.add_child(tr)
 		W.helpRows.append([tr, 'cel' if row[0] == 'Celular' else ('tecla' if row[0] in ['Jogador 1', 'Jogador 2', 'Sozinho', 'Controle', 'Tela cheia', 'Menus', 'Freio aerodinâmico', 'Drift'] else '')])
 	v.add_child(g)
@@ -606,13 +607,13 @@ static func _ctl() -> void:
 	var v := vbox(8); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.add_child(v)
 	var ph := vbox(8); W.ctlPhone = ph; v.add_child(ph)
 	ph.add_child(lbl('Controles do celular', 26, INK, 700))
-	ph.add_child(_cfg_row('Direção', 'dir', false)); W.sensR = _cfg_row('Sensibilidade da inclinação', 'sens', false); ph.add_child(W.sensR)
+	var dr := _cfg_row('Direção', 'dir', false); dr.visible = not Inp.WEB; ph.add_child(dr); W.sensR = _cfg_row('Sensibilidade da inclinação', 'sens', false); ph.add_child(W.sensR)
 	var tb := Control.new(); tb.custom_minimum_size.y = 26; tb.draw.connect(func():      # mostra ao vivo quanto o aparelho está inclinado
 		var w := tb.size.x; var x := Inp.tilt()
 		tb.draw_rect(Rect2(0, 10, w, 6), Color(.54, .36, 1, .3)); tb.draw_rect(Rect2(w / 2 - 1, 5, 2, 16), SOFT); tb.draw_circle(Vector2(w / 2 + x * (w / 2 - 10), 13), 10, CY, true, -1, true))
 	ph.add_child(tb); W.tiltBar = tb
 	ph.add_child(_cfg_row('Acelerar sozinho', 'tauto', false))
-	ph.add_child(lbl('Segure o celular deitado e gire como um volante. No automático a nave também freia sozinha nas curvas fechadas. Com um joystick ligado, os controles dele aparecem aqui.', 14, MUTED, 400, true))
+	ph.add_child(lbl(('No navegador a direção é pelas setas na tela. ' if Inp.WEB else 'Segure o celular deitado e gire como um volante. ') + 'No automático a nave também freia sozinha nas curvas fechadas. Com um joystick ligado, os controles dele aparecem aqui.', 14, MUTED, 400, true))
 	var outer := v; v = vbox(8); W.ctlJoy = v; outer.add_child(v)
 	v.add_child(lbl('Controles do joystick', 26, INK, 700))
 	var row := hbox(10); W.ctlP = seg('_ctlP', false); W.segs.erase(W.ctlP); row.add_child(W.ctlP)

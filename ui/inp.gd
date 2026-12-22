@@ -81,7 +81,8 @@ static func rumble(pi: int, weak: float, strong: float, dur: float) -> void:
 
 # ---------- celular: inclinação do aparelho e acelerador automático (22/12/2026) ----------
 static func phone() -> bool: return G.ISTOUCH and pads().is_empty()      # celular sem joystick
-static func tilting() -> bool: return phone() and str(G.cfg.get("dir", 'tilt')) == 'tilt'
+static var WEB := OS.has_feature("web")      # no navegador não há sensor de inclinação: sobram as setas na tela
+static func tilting() -> bool: return phone() and not WEB and str(G.cfg.get("dir", 'tilt')) == 'tilt'
 static func phoneAuto() -> bool: return phone() and int(G.cfg.get("tauto", 1)) == 1
 const TILTMAX := [38.0, 28.0, 20.0]      # graus até o comando cheio: sensibilidade baixa, média, alta
 static var tiltA := 0.0                  # ângulo filtrado (graus; + = lado direito para baixo)

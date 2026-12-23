@@ -47,6 +47,7 @@ static func rec_key(def: Dictionary, gm: String, laps: int) -> String: return _r
 static func _rec_old(def: Dictionary, gm: String) -> String: return def.name + '|' + ",".join(def.pieces) + ('|tt' if gm == 'tt' else '')
 static func rec_get(def: Dictionary, gm: String, laps: int):
 	var n = records.get(rec_key(def, gm, laps)); var o = records.get(_rec_old(def, gm))
+	if n == null and def.has("antes"): n = records.get(rec_key({name=def.antes, pieces=def.pieces}, gm, laps))      # pista que mudou de nome
 	if o is Dictionary and int(o.get("laps", -1)) == laps and (n == null or o.t < n.t): return o
 	return n
 

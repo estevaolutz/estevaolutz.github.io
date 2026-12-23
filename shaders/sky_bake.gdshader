@@ -1,7 +1,7 @@
 shader_type canvas_item;
 // Céu de cada pista, pintado UMA vez numa textura panorâmica (equirretangular) quando a pista carrega; durante a
 // corrida a GPU só lê a textura. temas: 0 metrópole · 1 cânion em brasa · 2 selva bioluminescente · 3 abismo · 4 tempestade
-// 8 mar de nuvens com cúmulos · 5 fundo do mar · 6 noite polar · 7 espaço (esfera inteira, com planeta embaixo se low > 0)
+// 9 cinza vulcânica com vulcões ao longe · 5 fundo do mar · 6 noite polar · 7 espaço (esfera inteira, com planeta embaixo se low > 0)
 render_mode unshaded;
 uniform int theme = 0;
 uniform vec3 horizon = vec3(0.25, 0.08, 0.4);
@@ -96,23 +96,30 @@ void fragment() {
 				c = mix(pl, cb, exp(-t * 26.0) * 0.75);
 			} else c += cb * exp(t * 30.0) * 0.65;
 		}
-	} else if (theme == 8) {               // Relojoaria do Céu: torres de cúmulos em planos, com a crista acesa pelo lado do astro
-		c = mix(horizon, zenith, pow(smoothstep(0.0, 0.62, d.y), 0.75));
-		vec2 q = d.xz / (max(d.y, 0.0) + 0.22);          // véu fino no alto
-		float ci = noise(vec3(q.x * 1.1 + w.x * 2.0, q.y * 5.0, 4.0)) * 0.6 + noise(vec3(q.x * 3.1, q.y * 13.0 + w.y * 3.0, 9.0)) * 0.4;
-		c = mix(c, cb, smoothstep(0.48, 0.82, ci) * smoothstep(0.12, 0.4, d.y) * 0.30);
-		vec3 A = normalize(astro); vec3 dh = normalize(vec3(d.x, 0.0001, d.z));
-		for (int k = 0; k < 3; k++) {
-			float fk = float(k); vec3 s = dh * (2.1 + fk * 1.5) + fk * 17.3;
-			float big = fbm(s); float top = (0.30 - 0.085 * fk) * v1 * smoothstep(0.34, 0.66, big) + 0.035;
-			vec3 b = vec3(dh.x, d.y * 1.5, dh.z) * (7.0 + 5.0 * fk) + fk * 5.0;
-			float puff = 1.0 - abs(noise(b) * 2.0 - 1.0); puff = puff * 0.65 + (1.0 - abs(noise(b * 2.2 + 3.0) * 2.0 - 1.0)) * 0.35;
-			float h = top + (puff - 0.55) * (0.11 - 0.022 * fk) - d.y;
-			float m2 = smoothstep(0.0, 0.007, h);
-			float side = 0.45 + 0.55 * max(dot(dh, normalize(vec3(A.x, 0.0001, A.z))), 0.0);
-			float lit = clamp(0.95 - h * 5.5, 0.0, 1.0) * (0.35 + 0.65 * smoothstep(0.3, 0.8, puff)) * side + exp(-h * 90.0) * 0.45 * side;
-			vec3 cc = mix(ca, cb, clamp(lit, 0.0, 1.0)); cc = mix(cc, horizon, 0.50 - 0.2 * fk);
-			c = mix(c, cc, m2);
+	} else if (theme == 9) {               // Coração de Fogo: teto de cinza aceso por baixo e vulcões ao longe com fumaça e lava
+		float bx = exp(-y * 3.4);
+		float cz = fbm(vec3(d.x * 1.7, d.y * 5.0, d.z * 1.7) + w * 1.5); float cz2 = fbm(vec3(d.x * 3.4, d.y * 9.0, d.z * 3.4) - w * 1.2 + 5.0);
+		c = mix(c, ca, smoothstep(0.36, 0.66, cz) * 0.75);
+		float beira = smoothstep(0.40, 0.50, cz2) * (1.0 - smoothstep(0.50, 0.66, cz2));
+		c += cb * beira * (0.10 + 0.55 * bx) * (0.35 + 0.65 * smoothstep(0.35, 0.6, cz));
+		c *= 1.0 - 0.45 * smoothstep(0.56, 0.72, cz2);
+		for (int k = 0; k < 7; k++) {         // cones: k par perto e grande, ímpar longe e pequeno
+			float fk = float(k); float pos = -3.0 + fk * 0.93 + 0.30 * sin(fk * 5.3); float lg = 0.62 + 0.38 * sin(fk * 2.7 + 1.0);
+			float dx = az - pos; dx -= 6.2831853 * floor(dx / 6.2831853 + 0.5);
+			float H = (0.13 + 0.13 * lg) * (0.55 + 0.45 * v1); float cr = 0.035 + 0.03 * lg; float ax = abs(dx);
+			float prof = H * exp(-max(ax - cr, 0.0) * 4.6) - 0.012 * noise(vec3(dx * 40.0, fk, 1.0)) - 0.010 * noise(vec3(dx * 90.0, fk, 4.0));
+			prof -= step(ax, cr) * 0.012 * cos(ax / cr * 1.57);
+			// coluna de fumaça inclinada pelo vento, acesa na boca
+			float hy = d.y - H; float sx = dx - hy * 0.55 - 0.05 * (noise(vec3(hy * 9.0, fk * 3.0, 2.0)) - 0.5); float lar = cr * 0.8 + hy * 0.42;
+			float fum = smoothstep(lar, lar * 0.25, abs(sx) + 0.05 * hy * noise(vec3(dx * 30.0, hy * 24.0, fk))) * step(0.0, hy) * exp(-hy * 2.6);
+			float bol = 0.35 + 0.9 * noise(vec3(sx * 26.0, hy * 20.0, fk * 7.0)) * noise(vec3(sx * 60.0, hy * 46.0, fk * 3.0) + 4.0) * 2.0;
+			c = mix(c, mix(ca * 0.7, cb, clamp(exp(-hy * 15.0) * 1.1 + 0.10 * bol, 0.0, 1.0)), clamp(fum * bol, 0.0, 0.92));
+			float mm = smoothstep(0.0, 0.004, prof - d.y);
+			vec3 mt = mix(zenith * 0.8 + ca * 0.18, horizon, 0.30 + 0.30 * (1.0 - lg));
+			float vx = dx * 1.0 + 0.030 * (noise(vec3(d.y * 34.0, fk * 5.0, 0.0)) - 0.5) + 0.05 * sin(fk * 9.0) * (H - d.y);
+			float ram = 0.0; for (int j = 0; j < 3; j++) { float o = (float(j) - 1.0) * (0.010 + (H - d.y) * (0.9 + 0.3 * sin(fk + float(j)))); ram += exp(-abs(vx - o) * 210.0); }
+			mt += cb * ram * smoothstep(-0.02, 0.10, d.y) * 1.1 + cb * exp(-abs(prof - d.y) * 160.0) * step(ax, cr * 1.3) * 0.9;
+			c = mix(c, mt, mm);
 		}
 	} else {                               // nuvens de tempestade iluminadas por dentro
 		float cl = smoothstep(0.35, 0.7, n);
@@ -122,7 +129,7 @@ void fragment() {
 	}
 	c += astro_col * (pow(toA, 40.0) * 0.30 + pow(toA, 7.0) * 0.16) * (theme > 4 ? 0.6 : 1.0);
 	// horizonte limpo: tudo se dissolve na bruma, da mesma cor do chão ao longe
-	if (theme != 7) c = mix(horizon, c, smoothstep(-0.005, 0.13, d.y));
+	if (theme != 7) c = mix(horizon, c, smoothstep(-0.005, theme == 9 ? 0.07 : 0.13, d.y));
 	c += (hash(vec3(FRAGCOORD.xy, 1.0)) - 0.5) / 110.0;     // pontilhado: evita faixas nos degradês escuros
 	COLOR = vec4(clamp(c, 0.0, 0.82), 1.0);
 }

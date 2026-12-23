@@ -125,13 +125,13 @@ Constantes no topo de `game/race.gd`:
 ## Trilha (`audio/musica.gd` + `tools/audio/musica*.py`)
 - Oito temas originais, compostos e sintetizados por código (nenhuma amostra de terceiros): menu (ré menor, 96), Metrópole (synthwave/techno,
   fá menor, 128), Cânion (big beat, mi frígio, 138), Selva (electro orgânico, lá dórico, 124), Abismo (techno em meio-tempo, fá# frígio, 140),
-  Tempestade (drum'n'bass, sol menor, 174), Relojoaria ("Dar Corda", maracatu/baião, sol lídio-mixolídio, 120; pistas 20–22) e Meia-noite ("Doze Badaladas", o mesmo tema em
+  Tempestade (drum'n'bass, sol menor, 174), Brasa ("Dar Corda", maracatu/baião, sol lídio-mixolídio, 120; pistas 20–22) e Magma ("Doze Badaladas", o mesmo tema em
   si menor harmônico, 12/8, 120; pistas 23–24). As duas em 120 BPM: cada tempo dura meio segundo, como o tique-taque. `Musica.LUGAR` segue a ordem de `Tema.T`.
 - Cada lugar tem 2 arquivos: base (48 compassos) e `_x` (16 compassos, camada da última volta), em fase num `AudioStreamSynchronized`. A camada entra
   no compasso seguinte a `Snd.TEMPO = 146` e sai em ~3 s. A base precisa ter número inteiro de vezes o tamanho da camada, amostra por amostra.
 - Refazer: `python3 tools/audio/musica.py [tema | tema_x]` (numpy, scipy, gcc, ffmpeg; 1 a 2 min por arquivo) e medir com
   `python3 tools/audio/musica_analise.py` (LUFS, pico, grave, emenda, oitavas, choques de semitom). Alvos: base -16 LUFS, camada -19,5,
-  pico <= -1 dBTP já no OGG, lado (S) sem grave abaixo de 170 Hz, total 12 MB (eram 8,5 antes da Relojoaria). Laço circular: cauda, reverb e compressor dobram sobre o começo.
+  pico <= -1 dBTP já no OGG, lado (S) sem grave abaixo de 170 Hz, total 12 MB (eram 8,5 antes do quinto mundo). Laço circular: cauda, reverb e compressor dobram sobre o começo.
 - Navegador: sem threads, player em STREAM corta a cada engasgo de quadro (medido); por isso lá são dois players em SAMPLE iniciados
   juntos (`Musica.WEB`). Fora do navegador, STREAM com `AudioStreamSynchronized`.
 
@@ -147,15 +147,15 @@ Constantes no topo de `game/race.gd`:
 - `tools/track_test.*` (Godot × web): desde 21/12/2026 as pistas e a geometria **divergiram de propósito** da web; o teste ficou só como histórico.
 
 ## Mundos (22/12/2026)
-- 25 temas em `render/tema.gd` (`Tema.T`), **na mesma ordem de `Trk.PRESETS`**: 0–4 Fronteira Neon, 5–9 Profundezas, 10–14 Coroa de Gelo, 15–19 Órbita, 20–24 Relojoaria do Céu. `MUNDOS`/`MUNDO_COR` dão nome e cor. Pistas criadas pelo jogador sorteiam um dos 5 lugares originais.
+- 25 temas em `render/tema.gd` (`Tema.T`), **na mesma ordem de `Trk.PRESETS`**: 0–4 Fronteira Neon, 5–9 Profundezas, 10–14 Coroa de Gelo, 15–19 Órbita, 20–24 Coração de Fogo. `MUNDOS`/`MUNDO_COR` dão nome e cor. Pistas criadas pelo jogador sorteiam um dos 5 lugares originais.
 - Chaves novas do tema: `gm` (chão: 1 leito do mar, 2 gelo), `vazio` (sem chão), `obj` (cenário de `render/props.gd`: coral, alga, medusa, peixe, rocha, cristal, estação), `float`, `dens`, `bub`, `mus`/`amb` (qual trilha/ambiente existente usar). `void` é palavra reservada em dicionário: use `vazio`.
 - Tela de escolha com abas por mundo; campeonato por mundo (`Race.startChamp(w)`).
 - `Race.cenK(k, b)`: força para fora da curva já com a ajuda da inclinação (25% a 60 m de raio, 58% a 120 m). Usada pelo jogador E pela IA: mexeu nela, meça a dificuldade de novo.
 - Dificuldade medida com o piloto simulado (pistas 0,3,6,12,18; 6 naves): Fácil 1º–2º, Normal ~4º, Difícil 5º–6º.
-- **Mundo 4: Relojoaria do Céu (23/12/2026)**, pistas 20–24, uma hora do dia por pista (amanhecer, meio-dia, fim da tarde, hora azul, meia-noite). Chaves novas do tema: `sky=8` (cúmulos),
-  `gm=3` (mar de nuvens), `kind=10` + `hora` (o astro é um mostrador que anda), `dia` (sem estrelas), `semserra` (sem cordilheira), `rel={peça: densidade}`. Cenário em
-  `render/relogio.gd` (engrenagens, torres, moinhos, sinos, pêndulos, ampulhetas, balões), mesmo shader de `props.gd`. **MultiMesh com esse shader precisa de `use_colors = true` + cor
-  branca**: sem isso COLOR chega zerado, as arestas não acendem e a face inteira fica clara (é o que acontece com os objetos de `Props._emit`, mundos 1 a 3).
+- **Mundo 4: Coração de Fogo (23/12/2026)**, pistas 20–24: Rio de Lava, Vale do Enxofre, Garganta de Obsidiana, Cidade-Forja, Coração de Fogo. Nasceu como "Relojoaria do Céu" e o Estevão
+  recusou o cenário de relógios e engrenagens (as pistas ele aprovou): **nada de relógio, engrenagem ou sino no visual**. O campo `antes` em `PRESETS` guarda o nome antigo, para não perder recorde nem fantasma.
+  Tema: `sky=9` (cinza acesa e vulcões ao longe), `gm=4` (crosta de lava), `semserra`, `dia`, `fogo={peça: densidade}`. Peças em `render/vulcao.gd`, mesmo shader de `props.gd` (`UV2.x = 3` = lava correndo).
+  **MultiMesh com esse shader precisa de `use_colors = true` + cor branca**: sem isso COLOR chega zerado e a face inteira acende.
 - Capturas: `--test=pistaN` (0..24), `--test=select --sel=N`, `--test=telachamp`.
 
 ## Construções do cenário (23/12/2026, `render/cons.gd` + `shaders/tower.gdshader`)
@@ -181,7 +181,7 @@ Constantes no topo de `game/race.gd`:
   (senão a curva vizinha virava subida). Rampas de salto não foram tocadas. Torções de 360° têm 312 a 338 m para a laje não tapar a nave.
 - **Fechamento automático**: se a Bézier daria quina ou raio < 40 m, usa arco + reta + arco (`_dubins`, raio 85). Pistas salvas e códigos CF1: seguem carregando
   e fechando, mas peças revistas (curvão agora 60°, serpentina e S mais abertos, espiral menor) mudam um pouco o desenho delas.
-- **Peças da Relojoaria**: `corda` (saca-rolha de ida e volta), `catavento` (looping que vira 60°), `badalo` (parede esquerda → parede direita), `escape` (degraus em zigue-zague), `avesso` (reta de cabeça para baixo).
+- **Peças do quinto mundo**: `corda` (saca-rolha de ida e volta), `catavento` (looping que vira 60°), `badalo` (parede esquerda → parede direita), `escape` (degraus em zigue-zague), `avesso` (reta de cabeça para baixo).
 - **Peças dos mundos**: `mare` (Profundezas), `crista` (Coroa de Gelo), `oitava` (Órbita: meio looping, descida de cabeça para baixo com meia-torção; volta
   na mão contrária, 80 m ao lado). Todas entram na paleta.
 - **Refazer uma pista**: `pecas_txt.gd` → editar `tools/roteiros.txt` → `gera_pistas.cpp` (45–130 s) → colar em `PRESETS` → `audita.gd`, `curvas.gd`, `--test=iaN`,

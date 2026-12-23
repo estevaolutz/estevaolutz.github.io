@@ -75,7 +75,7 @@ static func startRace(def: Dictionary, opt := {}) -> void:
 	var nAI: int = 6 if opt.get("demo") else (0 if gm == 'tt' else int(G.cfg.ai))
 	if gm == 'elim' and humans + nAI < 2: nAI = 1
 	if gm == 'battle' and humans + nAI < 2: nAI = 3
-	var gkey := 'cf_g_' + Trk.thash(def.name + '|' + ",".join(def.pieces))
+	var gkey := 'cf_g_' + Trk.thash(str(def.get('antes', def.name)) + '|' + ",".join(def.pieces))
 	var R := {T=T, def=def, gm=gm, gkey=gkey, ghost=(Save.get_v(gkey, null) if (humans == 1 and not opt.get("demo") and gm == 'tt') else null), elim=[], maxLap=0, slowT=0.0, tempoUp=0,
 		cps=([T.L * 1 / 6, T.L * 2 / 6, T.L * 3 / 6, T.L * 4 / 6, T.L * 5 / 6] if gm == 'tt' else []), demo=bool(opt.get("demo", false)), from=opt.get("from", 'select'), humans=humans,
 		laps=(99 if opt.get("demo") else (999 if (gm == 'elim' or gm == 'battle') else int(G.cfg.laps))), time=(0.0 if opt.get("demo") else -3.6), racers=[], boxes=[], missiles=[], mines=[], fx=[], beams=[], rings=[], blasts=[], lands=[], order=[], end=0.0,

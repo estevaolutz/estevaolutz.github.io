@@ -37,7 +37,7 @@ def png(x, nome, bar):
     ax[1].plot(np.arange(n) + .5, [lufs(x[:, i * bar:(i + 1) * bar]) for i in range(n)], 'o-'); ax[1].set_xlim(0, n); ax[1].grid(); ax[1].set_ylabel('LUFS/compasso'); fig.tight_layout(); fig.savefig('/tmp/mus/' + nome + '.png', dpi=65); plt.close(fig)
 if __name__ == '__main__':
     tot = 0; print('%-14s %6s %6s %5s %6s | %s | grave r, S/M dB | emenda salto, HF dB' % ('arquivo', 'seg', 'LUFS', 'LRA', 'pico', ' '.join('%5s' % c for c in (40, 80, 160, 315, 630, '1k2', '2k5', '5k', '10k'))))
-    for t in sys.argv[1:] or ['menu', 'metropole', 'canion', 'selva', 'abismo', 'tempestade', 'relojoaria', 'meianoite']:
+    for t in sys.argv[1:] or ['menu', 'metropole', 'canion', 'selva', 'abismo', 'tempestade', 'brasa', 'magma']:
         d = {}
         for n in (t, t + '_x'):
             p = A + n + '.ogg'

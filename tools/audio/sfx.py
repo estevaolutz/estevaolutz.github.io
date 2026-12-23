@@ -410,10 +410,17 @@ def f():   # Tempestade: vendaval e chuva fina longe
     seed('amb4'); L = 10.0; return st2(lambda: cnoise(L, MUL(lambda f: f ** -.7, HPs(50), LPs(600, 4), BUMP(300, .4, 1.5))) * gust(L, .55, .15, .9) + cnoise(L, lambda f: np.exp(-.5 * (np.log2(f / 620) / .16) ** 2)) * .25 * gust(L, .9, .15, .9) + cnoise(L, MUL(HPs(900), LPs(3000, 4), lambda f: f ** -.5)) * .16)
 
 @loop('amb_5', 2, -24)
-def f():   # Relojoaria (dia): vento alto e aberto, com o halo de sinos muito longe (sem tique: brigaria com o tempo da trilha)
-    seed('amb5'); L = 10.0; return st2(lambda: cnoise(L, MUL(lambda f: f ** -.55, HPs(120), LPs(900, 3))) * gust(L, .5) + cnoise(L, lambda f: np.exp(-.5 * (np.log2(f / 640) / .2) ** 2)) * .2 * gust(L, .85) + _hum(L, [(196, .3), (293.7, .26), (440, .12), (587.3, .08), (784, .04)]) * .5 * gust(L, .6))
+def f():   # Coração de Fogo (campo de lava): ronco fundo, sopro quente e bolhas lentas estourando
+    seed("amb5"); L = 10.0; bo = []; g = np.random.default_rng(5)
+    for c in 0, 1:
+        y = np.zeros(int(L * SR)); 
+        for q in range(26):
+            p = g.integers(0, len(y)); d = g.uniform(.10, .30); f0 = g.uniform(70, 190); t = np.arange(int(d * SR)) / SR
+            b = np.sin(2 * np.pi * np.cumsum(f0 * (1 + 1.4 * (t / d) ** 3)) / SR) * np.sin(np.pi * np.minimum(1, t / d)) ** 1.5 * g.uniform(.25, 1); y[(p + np.arange(len(b))) % len(y)] += b
+        bo.append(y)
+    return st2(lambda: cnoise(L, MUL(lambda f: f ** -1.0, HPs(32), LPs(300, 4))) * gust(L, .4) + cnoise(L, MUL(lambda f: f ** -.6, HPs(400), LPs(2200, 3))) * .10 * gust(L, .8) + _hum(L, [(41.2, .6), (61.7, .4), (87.3, .2)]) * .6 * gust(L, .4)) + np.stack(bo, 1) * .32
 @loop('amb_6', 2, -24)
-def f():   # Relojoaria (noite): a máquina enorme girando debaixo das nuvens
+def f():   # Coração de Fogo (forja e centro do vulcão): fornalha enorme e metal gemendo longe
     seed('amb6'); L = 10.0; return st2(lambda: cnoise(L, MUL(lambda f: f ** -.9, HPs(38), LPs(320, 4))) * gust(L, .35) + cnoise(L, lambda f: np.exp(-.5 * (np.log2(f / 410) / .1) ** 2)) * .16 * gust(L, .95) + _hum(L, [(61.7, .7), (92.5, .5), (123.5, .4), (185, .22), (246.9, .12), (370, .06)]) * .8 * gust(L, .4))
 
 # ============ gravação ============

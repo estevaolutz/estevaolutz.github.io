@@ -67,25 +67,25 @@ const T := [
 	{nome='Fim do Tempo', cons=['estaleiro', 'aneis', 'cargueiro', 'roda', 'observatorio'], sky=7, v1=.35, vazio=1, horizon='#3a0c10', zenith='#040203', ca='#b03418', cb='#7a1030', dir=Vector3(.92, .3, -.2), kind=3, size=1.35, a1='#ffb45a', a2='#ff3a2a',
 		rail='#ff3a2e', wall='#ffd08a', grid='#9c3428', deck='#100506', ground='#9c3428', gbase='#080304', pulse='#ffd08a', edge='#ffa06a', body='#20100e', wa='#ffd98a', wb='#ff5a3a', windows=1.0, taper=1.0,
 		arch='#ffffff', tun='#ffd08a', key='#ffd0a0', dust='#ffc8a0', drift=Vector3(14, 0, -5), swell=0.0, obj='', float='', dsz=1.2, bub=0, warn='#ffe14d', mus=3, amb=3},
-	# ---- mundo 4: Relojoaria do Céu (sky 8 = cúmulos, gm 3 = mar de nuvens, kind 10 = mostrador; cada pista é uma hora do dia). Peças em render/relogio.gd (rel)
-	{nome='Alvorada', sky=8, v1=1.0, gm=3, dia=1, semserra=1, hora=6.0, horizon='#b8685e', zenith='#2c2a6c', ca='#6e3a6c', cb='#ffb890', dir=Vector3(.9, .20, -.34), kind=10, size=.46, a1='#ffc08a', a2='#7a2f4a',
-		rail='#ffeed6', wall='#ff86ac', grid='#9c62b4', deck='#170b20', ground='#e8a0a0', gbase='#4c2852', pulse='#ffd8b8', edge='#ffc890', body='#3a1c34', wa='#ffe0a8', wb='#ffd27a', windows=0.0, taper=.8,
-		arch='#8ff4ff', tun='#8ff4ff', key='#ffc8a0', dust='#ffe2c0', drift=Vector3(1.5, 1.2, .5), swell=9.0, obj='relogio', float='', rel={gear=1.0, torre=.7, balao=.5}, dsz=1.4, bub=0, mus=5, amb=5},
-	{nome='Meio-dia', sky=8, v1=1.25, gm=3, dia=1, semserra=1, hora=12.0, horizon='#6aaecb', zenith='#1450a0', ca='#6f9fc4', cb='#ffffff', dir=Vector3(.82, .42, .38), kind=10, size=.34, a1='#fff0b0', a2='#b0642a',
-		rail='#ff6a2a', wall='#fff4e4', grid='#3f86d8', deck='#081630', ground='#bcdcee', gbase='#3a74a6', pulse='#e8f8ff', edge='#ffcf90', body='#4a2028', wa='#ffffff', wb='#ffb03a', windows=0.0, taper=.8,
-		arch='#ffffff', tun='#ff6a2a', key='#ffd8a8', dust='#ffffff', drift=Vector3(7, .5, 3), swell=10.0, obj='relogio', float='', rel={moinho=1.0, balao=1.2, gear=.35}, dsz=1.3, bub=0, warn='#ffe14d', mus=5, amb=5},
-	{nome='Hora do Sino', sky=8, v1=.8, gm=3, dia=1, semserra=1, hora=17.0, horizon='#a87c3c', zenith='#123a38', ca='#35503f', cb='#ffd48a', dir=Vector3(.88, .16, .42), kind=10, size=.52, a1='#ffcf7a', a2='#1f4a40',
-		rail='#6fffcf', wall='#ffb468', grid='#3f9880', deck='#06140f', ground='#c8a860', gbase='#1f3a30', pulse='#ffe6a8', edge='#8fe8c0', body='#12302a', wa='#ffd98a', wb='#ffc860', windows=0.0, taper=.8,
-		arch='#ffb468', tun='#ffb468', key='#ffe0a0', dust='#ffe8b0', drift=Vector3(-2, .8, 2), swell=8.0, obj='relogio', float='', rel={sino=1.0, torre=1.0, gear=.3}, dsz=1.4, bub=0, mus=5, amb=5},
-	{nome='Casa das Máquinas', sky=8, v1=.7, gm=3, dia=1, semserra=1, hora=19.0, horizon='#36567c', zenith='#0a1230', ca='#1e3254', cb='#a8c4e8', dir=Vector3(.9, .28, -.3), kind=10, size=.52, a1='#7c9cc8', a2='#1a2a48',
-		rail='#ff8a34', wall='#ffdcb0', grid='#4a76b0', deck='#070d1c', ground='#7a9cc8', gbase='#14233f', pulse='#ffc070', edge='#ffb460', body='#2a1c18', wa='#ffd98a', wb='#ffb040', windows=0.0, taper=.8,
-		arch='#ffdcb0', tun='#ff8a34', key='#c8dcff', dust='#c8dcff', drift=Vector3(0, -2, 0), swell=6.0, obj='relogio', float='', rel={gear=2.2, pendulo=1.0, ampulheta=.4}, dsz=1.2, bub=0, mus=6, amb=6},
-	{nome='Meia-noite', sky=8, v1=1.1, gm=3, semserra=1, hora=0.0, horizon='#2c2648', zenith='#030308', ca='#100e20', cb='#b8b0dc', dir=Vector3(.9, .34, .26), kind=10, size=.62, a1='#a8a4d0', a2='#1c1830',
-		rail='#ffe0a0', wall='#8f80ff', grid='#5a4ea0', deck='#06050c', ground='#8a80b8', gbase='#0e0c1c', pulse='#ffd890', edge='#ffcf70', body='#17120c', wa='#ffe0a0', wb='#ffc850', windows=0.0, taper=.8,
-		arch='#ff6a8a', tun='#8f80ff', key='#d0d0ff', dust='#ffe8c0', drift=Vector3(.5, 1.5, -.5), swell=8.0, obj='relogio', float='', rel={torre=1.0, gear=1.2, sino=.4, ampulheta=.7, pendulo=.4}, dsz=1.2, bub=0, warn='#ff5a5a', mus=6, amb=6},
+	# ---- mundo 4: Coração de Fogo (sky 9 = cinza e vulcões ao longe, gm 4 = crosta de lava). Peças em render/vulcao.gd (fogo)
+	{nome='Rio de Lava', sky=9, v1=1.0, gm=4, dia=1, semserra=1, horizon='#7a2418', zenith='#12060e', ca='#4a1c1e', cb='#ff8a3a', dir=Vector3(.9, .20, -.34), kind=1, size=.42, a1='#ff7a3a', a2='#ffd27a',
+		rail='#ffd23c', wall='#ff4a2a', grid='#c8502a', deck='#0e0708', ground='#ff5a1a', gbase='#1c0a08', pulse='#ffc83c', edge='#ff9a4a', body='#1c0e0e', wa='#ffe0a8', wb='#ff7a1c', windows=0.0, taper=.8,
+		arch='#5fe8ff', tun='#5fe8ff', key='#ff9a5a', dust='#ffb050', drift=Vector3(1.5, 7, .5), swell=3.0, obj='fogo', float='', fogo={vulcao=.45, basalto=1.3, arco=.35, cascata=.3, brasa=.4}, dsz=1.2, bub=0, warn='#7df0ff', mus=5, amb=5},
+	{nome='Vale do Enxofre', sky=9, v1=.55, gm=4, dia=1, semserra=1, horizon='#c8a83c', zenith='#2c6a6a', ca='#7a7a34', cb='#fff0a0', dir=Vector3(.82, .42, .38), kind=5, size=.8, a1='#fff2b0', a2='#d8ff8a',
+		rail='#ff4f9a', wall='#8a4aff', grid='#a89a30', deck='#141206', ground='#d8ee4a', gbase='#4a4212', pulse='#7affe0', edge='#fff08a', body='#4a3c16', wa='#ffffff', wb='#7affd8', windows=0.0, taper=.8,
+		arch='#ff4f9a', tun='#8a4aff', key='#fff0b0', dust='#f4ffc0', drift=Vector3(3, 5, 1), swell=3.0, obj='fogo', float='', fogo={geiser=1.5, basalto=.9, arco=.5, vulcao=.12}, dsz=1.4, bub=0, warn='#ff3d5f', mus=5, amb=5},
+	{nome='Garganta de Obsidiana', sky=9, v1=.8, gm=4, semserra=1, horizon='#4a1450', zenith='#07030f', ca='#2c1040', cb='#e05aff', dir=Vector3(.88, .26, .42), kind=2, size=.5, a1='#ff9ae0', a2='#7a4ae0',
+		rail='#ff5ad8', wall='#ff9a3c', grid='#7a3ab8', deck='#07040e', ground='#ff3a9a', gbase='#0c0614', pulse='#ffb03c', edge='#d88aff', body='#0c0716', wa='#ffd0f0', wb='#ff4a9a', windows=0.0, taper=.8,
+		arch='#7affd0', tun='#ff9a3c', key='#e0a0ff', dust='#ff9ae0', drift=Vector3(-1, 4, 1), swell=3.0, obj='fogo', float='', fogo={presa=2.6, basalto=.4, cascata=.35, vulcao=.15}, dsz=1.0, bub=0, warn='#ffe14d', mus=5, amb=5},
+	{nome='Cidade-Forja', sky=9, v1=.7, gm=4, dia=1, semserra=1, horizon='#26405c', zenith='#050a16', ca='#1a2c42', cb='#ff9a4a', dir=Vector3(.9, .26, -.3), kind=4, size=.42, a1='#ff8a3a', a2='#5a8ac8',
+		rail='#4ad0ff', wall='#ff8a2a', grid='#3c6a9a', deck='#060b14', ground='#ff7a1c', gbase='#0c1420', pulse='#ffd890', edge='#8ab8e8', body='#0f1a28', wa='#ffd98a', wb='#ff8a24', windows=0.0, taper=.8,
+		arch='#4ad0ff', tun='#ff8a2a', key='#a8c8f0', dust='#ffb060', drift=Vector3(1, 8, -1), swell=2.0, obj='fogo', float='', cons=['refinaria', 'mina', 'chamine'], fogo={alto_forno=1.0, cadinho=.8, cascata=.25}, dsz=1.1, bub=0, warn='#ff4d6d', mus=6, amb=6},
+	{nome='Coração de Fogo', sky=9, v1=1.25, gm=4, dia=1, semserra=1, horizon='#a83410', zenith='#1c0406', ca='#5a1008', cb='#ffd060', dir=Vector3(.9, .36, .26), kind=4, size=.95, a1='#ffb03a', a2='#ff4a1c',
+		rail='#ffffff', wall='#ffb43c', grid='#d8401c', deck='#0c0403', ground='#ff8a1c', gbase='#2a0a04', pulse='#fff0a0', edge='#ffd070', body='#200a06', wa='#ffe0a0', wb='#ffa02a', windows=0.0, taper=.8,
+		arch='#6ae8ff', tun='#ffffff', key='#ffc070', dust='#ffe08a', drift=Vector3(.5, 11, -.5), swell=5.0, obj='fogo', float='', fogo={vulcao=.5, presa=.8, cascata=.6, arco=.5, brasa=1.4}, dsz=1.4, bub=0, warn='#7df0ff', mus=6, amb=6},
 ]
-const MUNDOS := ['Fronteira Neon', 'Profundezas', 'Coroa de Gelo', 'Órbita', 'Relojoaria do Céu']
-const MUNDO_COR := ['#ff3d7f', '#2fe0d0', '#a8e0ff', '#ffb45e', '#ffe6b8']
+const MUNDOS := ['Fronteira Neon', 'Profundezas', 'Coroa de Gelo', 'Órbita', 'Coração de Fogo']
+const MUNDO_COR := ['#ff3d7f', '#2fe0d0', '#a8e0ff', '#ffb45e', '#ff7a3c']
 ## mundo de uma pista pronta (campo world em Trk.PRESETS)
 static func mundo(def: Dictionary) -> int: return int(def.get("world", 0))
 static var cur := 0

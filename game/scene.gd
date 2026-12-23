@@ -64,7 +64,7 @@ static func _theme(i: int) -> void:
 		for k in P[m]: mats[m].set_shader_parameter(k, Tema.c(P[m][k]))
 	mats.ground.set_shader_parameter("swell", t.swell); mats.tower.set_shader_parameter("windows", t.windows)
 	mats.ground.set_shader_parameter("mode", t.get("gm", 0)); _ground.visible = not t.has("vazio")
-	am.set_shader_parameter("hora", t.get("hora", 6.0)); _stars.visible = not t.has("dia")       # de dia não há estrelas
+	_stars.visible = not t.has("dia")       # de dia não há estrelas
 	for k in ['body', 'edge', 'horizon']: mats.prop.set_shader_parameter(k, Tema.c(k))
 	mats.prop.set_shader_parameter("glow", Tema.c('wb')); mats.prop.set_shader_parameter("key_dir", t.dir); mats.prop.set_shader_parameter("key_col", Tema.c('key'))
 	mats.prop.set_shader_parameter("clear_k", 1.0 if t.get('obj', '') == 'shard' or t.get('float', '') == 'gem' else 0.0); mats.prop.set_shader_parameter("base_fog", 0.0 if t.has("vazio") else 14.0)
@@ -88,7 +88,7 @@ static func _build(T: Trk.TrackT, o: Dictionary) -> void:
 	if Tema.t.has("semserra"): R = PackedVector3Array()
 	var tw: Array = T.towers.duplicate() if not vz and Tema.t.get('obj', '') == '' else []
 	for mi in Props.build(T, gy, mats): world.add_child(mi); _fixed.append(mi)
-	for mi in Relogio.build(T, gy, mats): world.add_child(mi); _fixed.append(mi)
+	for mi in Vulcao.build(T, gy, mats): world.add_child(mi); _fixed.append(mi)
 	if tw.size(): tw.append_array(Solid.extra_towers(T, [0, 70, 150][Q.level()]))
 	for mi in [Solid.mounts(R, gy, mats.mount) if R.size() else null, Solid.towers(tw, gy, mats.tower, Tema.t.taper)]:
 		if mi != null: world.add_child(mi); _fixed.append(mi)

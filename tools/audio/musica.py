@@ -346,8 +346,8 @@ def tempestade(x=False):
     s.ch('pad', -26.5, [('hp', 220), ('pk', 500, -3, .8), ('hs', 6000, 3)], duck=.3, rev=.35, width=1.3); s.ch('arp', -28, [('hp', 300)], duck=.2, rev=.22, dly=.4, width=1.2); s.ch('stab', -27.5, [('hp', 220)], duck=.2, rev=.35, dly=.3); s.ch('solo', -23.5, [('hp', 250), ('pk', 1300, -2, .7)], duck=.1, rev=.32, dly=.3, sat=.2); s.ch('solo2', -29, [('hp', 250)], rev=.4, dly=.3); s.ch('cordas', -26.5, [('hp', 250), ('pk', 900, -2, .8)], rev=.45); s.ch('fx', -29, rev=.25)
     return s, s.master(-16, dict(rt=2.4, pre=.022, seed=7), ((s.sec16 * 6, s.sec16 * 6), dict(fb=.4)), bands=[('pk', 400, -1.5, .7)], ceil=-3.2)
 
-# ============================== RELOJOARIA DO CÉU — "Dar Corda" · maracatu/baião de relojoeiro · sol lídio-mixolídio · 120 BPM ==============================
-# 120 BPM de propósito: cada tempo dura meio segundo exato, e o tique-taque da percussão é o de um relógio de verdade.
+# ============================== CORAÇÃO DE FOGO — "Dar Corda" · maracatu/baião · sol lídio-mixolídio · 120 BPM ==============================
+# 120 BPM. Feitas para o quinto mundo, hoje Coração de Fogo (23/12/2026: saíram os relógios do cenário e o tique-taque da percussão).
 # Tema principal (MOT) compartilhado com "Doze Badaladas" (pistas 23 e 24): salto de quarta + terça e a escada 3-3-4-2-4.
 GON = dict(sine=.9, fm1=1.9, r1=1.483, d1=.09, fm2=.9, r2=2.71, d2=.03, a=.001, d=.12, s=0, r=.07)
 TUB = dict(sine=.75, fm1=1.5, r1=2.76, d1=.9, fm2=.7, r2=5.4, d2=.25, a=.002, d=2.2, s=0, r=1.8)
@@ -355,18 +355,18 @@ CXM = dict(sine=.8, fm1=.8, r1=6.27, d1=.05, fm2=.4, r2=3, d2=.2, a=.001, d=.55,
 PIF = dict(sine=.8, pulse=.10, pw=.35, noise=.07, uni=2, det=6, spread=.35, fc=3400, fenv=.9, fa=.004, fd=.07, fs=.35, a=.018, d=.5, s=.8, r=.1, fm1=.5, r1=2, d1=.12, vib=13, vibr=5.6, vibd=.22, glide=.018)
 ARC = dict(saw=1, uni=7, det=17, spread=.9, fc=1300, fenv=1.5, res=.08, fa=.004, fd=.12, fs=.25, fr=.1, a=.004, d=.18, s=.3, r=.1, hp=190)
 MET = dict(saw=1, uni=5, det=12, spread=.8, fc=480, fenv=2.2, res=.1, fa=.05, fd=.35, fs=.55, fr=.25, a=.02, d=.6, s=.8, r=.2, drive=.25, vib=7, vibr=5, vibd=.35, hp=170)
-def relogio(s, ch, b, v=1, dobra=False):   # tique (esq.) e taque (dir.), com a engrenagem respondendo
-    for q in R(4): s.hit(ch, TIQ[q % 2], b, q * 4, v * (1 if q % 2 == 0 else .8), -.45 if q % 2 == 0 else .45)
+def brasas(s, ch, b, v=1, dobra=False):   # chocalho de sementes com a madeira respondendo (23/12/2026: era o tique-taque de relógio)
+    for st, a, p in ((0, .9, -.4), (3, .45, .3), (6, .75, .45), (8, .4, -.3), (11, .7, -.45), (14, .55, .35)): s.hit(ch, BRA[st % 2], b, st, v * a, p)
     if dobra:
-        for st in (2, 6, 10, 14): s.hit(ch, TIQ[2], b, st, v * .4, .15)
-TIQ = [wood(2350, .012, 21, 1.72), wood(1870, .014, 22, 1.72), wood(3300, .007, 23, 1.6)]
+        for st, p in ((2, .2), (10, -.2)): s.hit(ch, BRA[2], b, st, v * .5, p)
+BRA = [shaker(.05, .03, 21, 3200), shaker(.07, .04, 22, 2600), wood(620, .05, 23, 2.3)]
 def viola(s, ch, n, b, st, d, v=1, pan=0, br=.72, t=2.6):   # par de cordas de aço: fundamental e oitava, levemente desafinadas
     s.pluck(ch, m(n), b, st, d, v, t, br, .14, pan - .18); s.pluck(ch, m(n) + 12.05, b, st + .06, d, v * .5, t * .8, br, .11, pan + .22)
 def terca(n, esc):                          # terça diatônica abaixo
     v = m(n); k = 0
     while k < 2: v -= 1; k += (v % 12) in esc
     return v
-def relojoaria(x=False):
+def brasa(x=False):
     s = Song(120, 16 if x else 48, 71, swing=.08)
     LD = {7, 9, 11, 1, 2, 4, 5}; EM = {4, 6, 7, 9, 11, 1, 2}; FA = {5, 7, 9, 11, 0, 2, 4}; esc = [LD, LD, EM, FA]
     tr = [['G3', 'B3', 'D4', 'A4'], ['A3', 'C#4', 'E4', 'A4'], ['G3', 'B3', 'E4', 'G4'], ['A3', 'C4', 'F4', 'A4']]
@@ -384,7 +384,7 @@ def relojoaria(x=False):
             i = a // 32; k = dict(PIF)
             s.note('pife', m(n) + tr_, z + a // 16, a % 16, d * .92, v, .003, **{**k, 'pan': -.28})
             if not um: s.note('pife', terca(n, esc[i]) + tr_, z + a // 16, a % 16, d * .92, v * .8, .005, **{**k, 'pan': .3})
-    def arcos(ch, b, e, fc, v=1, oc=0, **kw):   # cordas curtas no 3-3-2 dobrado: é o escapamento do relógio
+    def arcos(ch, b, e, fc, v=1, oc=0, **kw):   # cordas curtas no 3-3-2 dobrado
         i = (b // 2) % 4; o = [0, 1, 2, 3, 2, 1]
         for st in R(16):
             f = st in (0, 3, 6, 8, 11, 14); s.note(ch, m(tr[i][o[(st + (b % 2) * 16) % 6]]) + 12 + oc, b, st, .8, v * (1 if f else .42), .002, **{**ARC, 'fc': fc, **kw})
@@ -395,7 +395,7 @@ def relojoaria(x=False):
             arcos('arco', b, e, 2100, 1, 12)
             s.pat('tamb', tb, [b], '8.86.8.68.86.8.8' if b % 2 == 0 else '.86.8.86.8.86.86', .9, .3, .002, .1); s.pat('agu', ag, [b], '7353735373537353', 1, -.25, .002); s.pat('agu', oh, [b], '..7...7...7...7.', .8, .1)
             for st, n, v in ((0, 'D6', 1), (3, 'G5', .7), (6, 'D6', .9), (8, 'G5', .6), (10, 'D6', .8), (12, 'D6', .9), (14, 'G5', .7), (15, 'G5', .6)): s.note('agogo', m([('D6', 'G5'), ('E6', 'A5'), ('E6', 'G5'), ('C6', 'A5')][i][n != 'D6']), b, st, 1, v, .002, **{**GON, 'd': .09, 'pan': -.4})
-            relogio(s, 'relo', b, 1, True)
+            brasas(s, 'relo', b, 1, True)
             s.pat('alf', al2, [b], '7..5..7.5..5..7.' if e != 7 else '7..5..7.5.667788', 1, -.15)
             for st in (0, 8): s.kicks.append((b, st, 1))
             for st in (3, 6, 11, 14): s.kicks.append((b, st, .4))
@@ -424,7 +424,7 @@ def relojoaria(x=False):
             if e in (0, 4): s.kick('bum', bz, b, 0, .8)
             if e >= 4: s.pat('alf', al, [b], {4: '7...............', 5: '7.......5...6...', 6: '7...5...6...6.7.', 7: '7.5.6.6.77778899'}[e], 1, -.1)
             if e >= 6: s.pat('cx', cx, [b], '3333444455556666' if e == 6 else '5555666677778899', .8, 0, .001)
-        relogio(s, 'relo', b, 1 if (brk or sec == 0) else .7, brk or sec == 0)
+        brasas(s, 'relo', b, 1 if (brk or sec == 0) else .7, brk or sec == 0)
         # ---- baixo de baião: tônica que antecipa o tempo, quinta e oitava
         if cheio:
             for st, d, o in ([(0, 2.6, 0), (3, 2.7, 0), (6, 1.7, 7), (8, 2.4, 0), (11, 2.6, 0), (14, 1.8, 12)] if b % 2 == 0 else [(0, 2.6, 0), (3, 2.7, 0), (6, 1.7, 12), (8, 2, 0), (11, 1, 7), (12, 1.6, 12), (14, 1.8, 7)]):
@@ -466,8 +466,8 @@ def relojoaria(x=False):
     return s, s.master(-16, dict(rt=2.6, pre=.028, dark=.9, size=1.25, seed=9), ((s.sec16 * 3, s.sec16 * 3), dict(fb=.4, hi=5000)), bands=[('pk', 420, -1.5, .7), ('hs', 3200, 2, .6)], ceil=-2.4)
 
 # ============================== MEIA-NOITE — "Doze Badaladas" · o tema de "Dar Corda" em si menor harmônico, 12/8 · 120 BPM (semínima pontuada) ==============================
-# O compasso tem 12 colcheias: a batida do relógio continua em meio segundo, mas tudo gira em três. Na introdução o sino bate doze vezes, uma por segundo.
-def meianoite(x=False):
+# O compasso tem 12 colcheias: o pulso continua em meio segundo, mas tudo gira em três. Na introdução o sino bate doze vezes, uma por segundo.
+def magma(x=False):
     s = Song(120, 16 if x else 48, 81); T = 4 / 3
     tr = [['B3', 'D4', 'F#4', 'B4'], ['B3', 'D4', 'G4', 'B4'], ['B3', 'E4', 'G4', 'B4'], ['A#3', 'C#4', 'F#4', 'A#4']]; rt = ['B1', 'G1', 'E1', 'F#1']
     MOT = [(0, 2, 'F#4'), (2, 2, 'B4'), (4, 3, 'D5'), (7, 2, 'C#5'), (9, 3, 'B4'), (12, 2, 'A4'), (14, 2, 'G4'), (16, 7, 'F#4'), (24, 2, 'G4'), (26, 2, 'B4'), (28, 3, 'D5'), (31, 2, 'E5'), (33, 3, 'D5'), (36, 2, 'C#5'), (38, 2, 'D5'), (40, 7, 'B4'),
@@ -487,7 +487,7 @@ def meianoite(x=False):
         if (b // 2) % 4 == 1 and b % 2: o[8] = 12
         if (b // 2) % 4 == 2 and b % 2: o[8] = 12
         for t in R(12): s.note(ch, r + o[t], b, t * T, .78 * T, v * (.62 + .38 * (t % 3 != 1)), **{**dict(saw=.9, pulse=.35, pw=.42, uni=2, det=7, spread=.2, fc=fc, fenv=1.9, fd=.1, fs=.05, res=.42, d=.25, s=.45, r=.03, drive=.5, prand=.3), **kw})
-    def arcos(ch, b, fc, v=1, oc=12, **kw):     # escapamento em 12: acento de duas em duas contra o bumbo de três em três
+    def arcos(ch, b, fc, v=1, oc=12, **kw):     # em 12: acento de duas em duas contra o bumbo de três em três
         i = (b // 2) % 4; o = [0, 2, 1, 3, 2, 1]
         for t in R(12): s.note(ch, m(tr[i][o[(t + b * 12) % 6]]) + oc, b, t * T, .8 * T, v * (1 if t % 2 == 0 else .5), .002, **{**ARC, 'fc': fc, **kw})
     if x:
@@ -497,7 +497,7 @@ def meianoite(x=False):
             p12('alf', al2, b, '7.5.6.7..5.6' if b % 2 == 0 else '7.5.6.7.5.67', 1, -.2, .002)
             for t, hi, v in BEL: s.note('gon', m(GN[i][1 - hi]) + 12, b, t * T, 1, v, .002, **{**GON, 'pan': -.42, 'd': .08})
             for t in R(0, 12, 3): s.kicks.append((b, t * T, 1))
-            relogio(s, 'relo', b, 1)
+            brasas(s, 'relo', b, 1)
         for z in (0, 8):
             for a, n, q in ((0, 'B4', 'F#5'), (24, 'D5', 'G5'), (48, 'E5', 'B5'), (72, 'C#5', 'A#5')):
                 n12('metal', n, z, a, 22, .9, **{**MET, 'uni': 7, 'fc': 750}); n12('metal', q, z, a, 22, .55, **{**MET, 'uni': 7, 'fc': 1000, 'fa': .3})
@@ -520,7 +520,7 @@ def meianoite(x=False):
             if forte: p12('alf', al2, b, '...5..6...5.' if b % 2 == 0 else '.5...6..5.56', .9, .3, .003, .1)
         if forte or (intro and e >= 2):
             for t, hi, v in BEL: s.note('gon', GN[i][1 - hi], b, t * T, 1, v, .002, **{**GON, 'pan': .4})
-        relogio(s, 'relo', b, .7 if forte else 1)
+        brasas(s, 'relo', b, .7 if forte else 1)
         if brk and e >= 6: p12('cx', cx, b, '334455566677' if e == 6 else '566677788999', .8)
         # ---- grave
         if forte: s.note('sub', r, b, 0, 15.7, .9, **{**SUB, 'a': .01, 'r': .04}); motor('baixo', b, e, 230 * 2 ** [0, .1, .5, 0, .9, .6 - e / 12][sec])
@@ -540,7 +540,7 @@ def meianoite(x=False):
     CEL = dict(saw=1, uni=5, det=10, spread=.5, fc=820, fenv=1.0, res=.08, fa=.05, fd=.5, fs=.6, fr=.3, a=.03, d=1, s=.9, r=.18, vib=13, vibr=5.4, vibd=.25, hp=110)
     melo('solo', 16, .9, 0, **CEL); melo('solo', 16, .6, -12, **{**CEL, 'fc': 600})
     melo('solo', 32, .9, 0, **{**MET, 'uni': 7, 'fc': 900, 'spread': .9, 'drive': .4}); melo('solo', 32, .65, 12, **{**LEAD, 'uni': 6, 'det': 13, 'fc': 1300, 'fa': .03, 'a': .012}); melo('sino', 32, .32, 12, **{**TUB, 'pan': .25, 'd': 1.3})
-    for a, d, n in MOT:      # quebra: o tema sozinho na caixinha de música, como relógio de bolso
+    for a, d, n in MOT:      # quebra: o tema sozinho na caixinha de música, bem de longe
         if a % 12 in (0, 2, 4, 9): n12('teclas', m(n) + 12, 24, a, 4, .95, .003, **{**CXM, 'd': 1.1, 'pan': -.1})
     for b, n in ((24, 'F#5'), (26, 'G5'), (28, 'G5'), (30, 'F#5'), (40, 'D5'), (42, 'B4'), (44, 'E5'), (46, 'C#5')): s.note('coro', n, b, 0, 30, .8, **{**LEAD, 'saw': 1, 'pulse': 0, 'uni': 7, 'det': 14, 'spread': .9, 'fc': 1200, 'fenv': .4, 'a': .3, 'r': .5, 'vib': 13, 'drive': 0})
     for b, v in ((8, .9), (16, .8), (32, 1), (40, .7)): s.hit('fx', cym(2.1, 2700, 60 + b), b, 0, v)
@@ -551,7 +551,7 @@ def meianoite(x=False):
     s.ch('stab', -26.5, [('hp', 180), ('pk', 650, -2, .8)], rev=.35, sat=.3); s.ch('caixinha', -30, [('hp', 500)], duck=.1, rev=.45, dly=.35); s.ch('teclas', -25, [('hp', 350)], rev=.5, dly=.4); s.ch('sino', -28.5, [('hp', 90)], rev=.5, dly=.12); s.ch('solo', -22.5, [('hp', 150), ('pk', 1200, -2, .7)], duck=.15, rev=.32, dly=.2, sat=.2); s.ch('coro', -28, [('hp', 280), ('pk', 1200, -2, .8)], duck=.15, rev=.55); s.ch('fx', -29, rev=.3)
     return s, s.master(-16, dict(rt=3.2, pre=.03, dark=1.15, size=1.4, seed=12), ((s.sec16 * 4, s.sec16 * 8 / 3), dict(fb=.4, hi=4200)), bands=[('pk', 420, -1.5, .7), ('hs', 2800, 2.5, .6)], ceil=-2.4)
 
-TEMAS = dict(menu=menu, metropole=metropole, canion=canion, selva=selva, abismo=abismo, tempestade=tempestade, relojoaria=relojoaria, meianoite=meianoite)
+TEMAS = dict(menu=menu, metropole=metropole, canion=canion, selva=selva, abismo=abismo, tempestade=tempestade, brasa=brasa, magma=magma)
 if __name__ == '__main__':
     import time, json
     Q, QX = 3.0, 1.5

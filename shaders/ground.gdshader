@@ -5,7 +5,7 @@ uniform vec3 grid : source_color = vec3(0.3, 0.2, 0.7);
 uniform vec3 base : source_color = vec3(0.02, 0.01, 0.05);
 uniform vec3 horizon : source_color = vec3(0.25, 0.08, 0.4);
 uniform vec3 pulse : source_color = vec3(1.0, 0.3, 0.7);
-uniform int mode = 0;                // 0 grade · 1 leito do mar com cáusticas · 2 lençol de gelo rachado · 3 mar de nuvens
+uniform int mode = 0;                // 0 grade · 1 leito do mar com cáusticas · 2 lençol de gelo rachado · 4 crosta de lava
 uniform float now = 0.0;
 uniform float ext = 1400.0;
 uniform float st = 80.0;
@@ -74,14 +74,18 @@ void fragment() {
 		c += P * smoothstep(0.03 + a, 0.0, e.x) * pow(0.5 + 0.5 * sin(now * 0.8 + e.y * 40.0), 8.0) * 0.8;
 		c += HZ * pow(1.0 - clamp(normalize(CAMERA_POSITION_WORLD - wpos).y, 0.0, 1.0), 5.0) * 0.5;   // brilho rasante
 	}
-	else if (mode == 3) {                 // mar de nuvens: bolos macios que se movem devagar, com curvas de nível em luz
-		vec2 u = wpos.xz * 0.011 + vec2(now * 0.012, now * 0.007);
-		float n1 = vnoise(u); float n2 = vnoise(u * 2.3 + n1 * 1.7 + 5.0); float n3 = vnoise(u * 5.6 - n2 * 1.3);
-		float hh = n1 * 0.55 + (1.0 - abs(n2 * 2.0 - 1.0)) * 0.32 + (1.0 - abs(n3 * 2.0 - 1.0)) * 0.13;
-		float near = 1.0 - smoothstep(0.10, 0.5, dist / ext);
-		c = mix(base, G, smoothstep(0.22, 0.86, hh) * 0.62);
-		float lv = hh * 9.0; float a = fwidth(lv) + 0.0001; float iso = smoothstep(0.045 + a, 0.0, abs(fract(lv) - 0.5));
-		c += P * iso * clamp(0.10 / a, 0.0, 1.0) * near * (0.16 + 0.24 * smoothstep(0.45, 0.8, hh));
+	else if (mode == 4) {                 // crosta de lava: placas escuras boiando devagar, frestas acesas e poças
+		vec2 fl = vec2(now * 0.010, now * 0.006); vec2 u = wpos.xz / (st * 1.15) + fl; u += 0.22 * vec2(vnoise(wpos.xz * 0.016), vnoise(wpos.zx * 0.016 + 9.0));
+		vec2 e = cell(u); vec2 e2 = cell(wpos.xz / (st * 0.34) + fl * 2.0 + 7.0);
+		float near = 1.0 - smoothstep(0.06, 0.40, dist / ext); float a = fwidth(e.x) + 0.004;
+		float cal = vnoise(wpos.xz * 0.0065 + vec2(now * 0.02, 3.0));                // onde a crosta está mais quente
+		float larg = 0.020 + 0.13 * smoothstep(0.48, 0.85, cal);
+		float fr = smoothstep(larg + a, larg * 0.35, e.x);
+		c = base * (0.55 + 0.9 * e.y * vnoise(wpos.xz * 0.06)) + base * 0.35 * smoothstep(0.10, 0.02, e2.x) * near;
+		c += G * exp(-e.x * 9.0) * (0.10 + 0.30 * cal);                               // clarão que vaza na borda da placa
+		c += G * smoothstep(0.035, 0.0, e2.x) * 0.30 * near * smoothstep(0.40, 0.7, cal);
+		float corr = vnoise(wpos.xz * 0.05 + vec2(-now * 0.35, now * 0.22)) * 0.6 + vnoise(wpos.xz * 0.13 + vec2(now * 0.3, -now * 0.5)) * 0.4;
+		c = mix(c, mix(G * 0.85, P, smoothstep(0.38, 0.72, corr)), fr * clamp(larg * 1.6 / a, 0.0, 1.0));
 	}
 	c = mix(c, HZ, fog);
 	ALBEDO = (min(c, vec3(1.0)));

@@ -108,7 +108,7 @@ static func setup(parent: Node) -> void:
 		th.set_stylebox("grabber", sb, g); th.set_stylebox("grabber_highlight", sb, gh); th.set_stylebox("grabber_pressed", sb, gh); th.set_stylebox("scroll", sb, bgs); th.set_stylebox("scroll_focus", sb, bgs)
 	layer.add_child(root)
 	touch = (load("res://ui/touch.gd") as GDScript).new(); root.add_child(touch)
-	_menu(); _champ(); _select(); _pause(); _results(); _ctl()
+	_menu(); _champ(); _des(); _select(); _pause(); _results(); _ctl()
 	# botões de pausa e câmera (#pauseBtn, #camBtn)
 	pauseBtn = btn('II', '', 15, 36, func(): pause(not G.paused)); pad_btn(pauseBtn, 14, 4); root.add_child(pauseBtn); pauseBtn.visible = false
 	skin(pauseBtn).modulate.a = .62
@@ -151,7 +151,7 @@ static func toast(t: String) -> void:
 static func _menu() -> void:
 	var box := vbox(0); box.custom_minimum_size.x = 0
 	var title = (load("res://ui/title.gd") as GDScript).new(); W.title = title; box.add_child(title)
-	var p := lbl('Vinte pistas em quatro mundos, com loopings, saltos e saca-rolhas. Corra de nave contra o computador ou contra alguém do seu lado.', 16, SOFT, 400, true)
+	var p := lbl('Vinte e cinco pistas em cinco mundos, com loopings, saltos e saca-rolhas. Corra de nave contra o computador ou contra alguém do seu lado.', 16, SOFT, 400, true)
 	p.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; p.custom_minimum_size.x = 420; W.menuP = p
 	var pm := MarginContainer.new(); pm.add_theme_constant_override("margin_top", 12); pm.add_theme_constant_override("margin_bottom", 24); pm.add_child(p); W.menuPM = pm
 	var pc := CenterContainer.new(); pc.add_child(pm); box.add_child(pc)
@@ -159,15 +159,16 @@ static func _menu() -> void:
 	var col := GridContainer.new(); W.menuCol = col
 	var bs := [btn('Correr', 'main', 18, 52, func(): champW = -1; G.mode = 'select'; renderSelect(); showScreen('select')),
 		btn('Campeonato', '', 18, 52, func(): showScreen('champ')),
+		btn('Desafio da semana', '', 18, 52, func(): openDes()),
 		btn('Controles', '', 18, 52, func(): openCtl('menu'))]
-	all.add_child(bs[0]); all.add_child(col)
-	for b in bs.slice(1): col.add_child(b)
+	var tg := GridContainer.new(); W.menuTop = tg      # par de botões: no celular Correr | Desafio; no computador Campeonato | Desafio
+	all.add_child(bs[0]); all.add_child(tg); all.add_child(col); tg.add_child(bs[2]); col.add_child(bs[1]); col.add_child(bs[3])
 	W.menuBtns = bs
 	W.fsBtn = btn('Tela cheia', '', 18, 52, func(): toggleFs()); col.add_child(W.fsBtn)
 	W.sndBtn = btn('Som: ligado', '', 18, 52, func(): _toggle_snd()); col.add_child(W.sndBtn)
 	W.gfxBtn = btn('', '', 18, 52, func(): _toggle_gfx()); col.add_child(W.gfxBtn)
 	W.menuBtns.append_array([W.fsBtn, W.sndBtn, W.gfxBtn]); W.fsBtn.visible = not OS.has_feature("mobile") and not G.ISTOUCH
-	if W.fsBtn.visible: col.remove_child(bs[1]); all.add_child(bs[1]); all.move_child(bs[1], 1)      # com Tela cheia, Campeonato ocupa a linha toda e as duas colunas fecham certas
+	var par: Button = bs[1] if W.fsBtn.visible else bs[0]; par.get_parent().remove_child(par); tg.add_child(par); tg.move_child(par, 0)
 	for b in W.menuBtns: b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_child(vol_row('m')); col.add_child(vol_row('f'))
 	var cc := CenterContainer.new(); cc.add_child(all); box.add_child(cc)
@@ -288,6 +289,38 @@ static func _champ() -> void:
 	v.add_child(btn('Voltar', 'ghost', 15, 42, func(): goMenu()))
 	screen('champ', p)
 
+## desafio da semana: pista, nave e regra sorteadas pela data
+static func _des() -> void:
+	var p := panel_box(620, 18); var v := vbox(8); p.add_child(v)
+	var h := hbox(12); v.add_child(h); var a := vbox(0); a.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(a)
+	a.add_child(lbl('Desafio da semana', 26, INK, 700)); W.desSem = lbl('', 14, MUTED); a.add_child(W.desSem)
+	var md := Control.new(); md.custom_minimum_size = Vector2(56, 60); md.draw.connect(func(): Metas.desenha(md, Vector2(28, 38), 17, Desafio.medalha(int(Desafio.feito().l)) if Desafio.feito() != null else 0)); h.add_child(md); W.desMd = md
+	var g := hbox(14); v.add_child(g)
+	var mp := Control.new(); mp.custom_minimum_size = Vector2(190, 120); mp.draw.connect(func(): _des_map(mp)); g.add_child(mp); W.desMap = mp
+	var t := vbox(4); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; t.alignment = BoxContainer.ALIGNMENT_CENTER; g.add_child(t)
+	W.desPista = lbl('', 22, INK, 700); W.desNave = lbl('', 15, SOFT); W.desRg = lbl('', 18, YEL, 700); W.desRt = lbl('', 14, SOFT, 400, true)
+	for l in [W.desPista, W.desNave, W.desRg, W.desRt]: t.add_child(l)
+	W.desRes = lbl('', 15, CY, 400, true); v.add_child(W.desRes)
+	var row := hbox(8); v.add_child(row)
+	var b := btn('Largar!', 'main', 18, 46, func(): Desafio.largar()); var c := btn('Voltar', 'ghost', 15, 46, func(): navBack())
+	for q in [b, c]: q.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(q)
+	screen('des', p)
+static func openDes() -> void:
+	var d := Desafio.dados(); var p: Dictionary = Trk.PRESETS[d.pista]; var f := Desafio.faltam(); var o = Desafio.feito(); var sg := Desafio.seguidas(); var n := Desafio.voltas(d); var w := Tema.mundo(p)
+	W.desSem.text = ('Último dia' if f == 1 else 'Faltam ' + str(f) + ' dias') + (' · ' + str(sg) + ' semanas seguidas com medalha' if sg > 1 else '')
+	W.desPista.text = p.name; W.desPista.add_theme_color_override("font_color", Color.html(Tema.MUNDO_COR[w])); W.desNave.text = Tema.MUNDOS[w] + ' · nave ' + Ships.NAMES[d.nave] + ' · ' + str(n) + (' volta' if n == 1 else ' voltas')
+	W.desRg.text = Desafio.REGRAS[d.rg][0]; W.desRt.text = Desafio.REGRAS[d.rg][1]
+	W.desRes.text = 'Chegue entre os três primeiros para ganhar a medalha.' if o == null else 'Seu melhor: ' + str(int(o.l)) + 'º lugar, ' + Hud.fmt(o.t) + ' · ' + str(int(o.n)) + (' tentativa' if int(o.n) == 1 else ' tentativas')
+	W.desMd.queue_redraw(); W.desMap.queue_redraw(); showScreen('des')
+static func _des_map(cn: Control) -> void:
+	var t: Dictionary = Trk.PRESETS[Desafio.dados().pista]; var key: String = t.name + '|' + ",".join(t.pieces)
+	if not _minis.has(key): var T := Trk.trackDecor(Trk.buildTrack(t.pieces)); _minis[key] = [T.mini, T.L]
+	var hi := Vector2(.01, .01); var pts := PackedVector2Array(); var wc := Color.html(Tema.MUNDO_COR[Tema.mundo(t)])
+	for p in _minis[key][0]: hi = hi.max(p.abs())
+	var ms := minf((cn.size.x - 14) / 2 / hi.x, (cn.size.y - 14) / 2 / hi.y)
+	for p in _minis[key][0]: pts.append(cn.size / 2 + p * ms)
+	pts.append(pts[0]); cn.draw_polyline(pts, Color(wc, .22), 8, true); cn.draw_polyline(pts, wc, 2.2, true); cn.draw_circle(pts[0], 4, Color.WHITE, true, -1, true)
+
 ## mundo do campeonato que vai começar: a tela de escolha mostra só a nave e as opções (23/12/2026). -1 = corrida avulsa
 static var champW := -1
 static func _select() -> void:
@@ -372,7 +405,7 @@ static func renderSelect() -> void:
 		pad_btn(b, 6, 6)
 		var v := vbox(2); v.mouse_filter = Control.MOUSE_FILTER_IGNORE; v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); v.offset_left = 6; v.offset_top = 6; v.offset_right = -6; v.offset_bottom = -6
 		var cn := Control.new(); cn.custom_minimum_size.y = _card_h(); cn.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var seli := i == G.selIdx
+		var seli := i == G.selIdx; var md := Metas.ganha(t)
 		cn.draw.connect(func():
 			var hi := Vector2(.01, .01)
 			for p in mini: hi = hi.max(p.abs())
@@ -382,7 +415,8 @@ static func renderSelect() -> void:
 			if pts.size(): pts.append(pts[0])
 			var wc: Color = Color.html(Tema.MUNDO_COR[cw]) if cw < Tema.MUNDO_COR.size() else PINK; var col := wc if seli else wc.darkened(.38)
 			cn.draw_polyline(pts, Color(wc, .25), 5, true); cn.draw_polyline(pts, col, 1.6, true)
-			if mini.size(): cn.draw_circle(c0 + mini[0] * ms, 2.5, Color.WHITE, true, -1, true))
+			if mini.size(): cn.draw_circle(c0 + mini[0] * ms, 2.5, Color.WHITE, true, -1, true)
+			var q := 6.5 if _short() else 9.0; Metas.desenha(cn, Vector2(cn.size.x - q * 1.4, q * 1.4), q, md, false))
 		v.add_child(cn)
 		var nm := lbl(t.name, 14 if not _short() else 12, INK, 700); autofs(nm, 14 if not _short() else 12); v.add_child(nm)
 		var sm := lbl(str(roundi(L)) + ' m', 12 if not _short() else 11, MUTED); v.add_child(sm)
@@ -397,6 +431,8 @@ static func renderSelect() -> void:
 ## descrição e recorde da pista escolhida, para o número de voltas marcado
 static func _sel_info() -> void:
 	var all := G.allTracks(); var t: Dictionary = all[clampi(G.selIdx, 0, all.size() - 1)]; var rec = G.rec_get(t, 'race', int(G.cfg.laps))
+	if G.cfg.gm == 'tt' and Metas.tempo(t, 3) > 0:      # no Relógio, as metas da pista (valem pela melhor volta)
+		var mv := Metas.melhor(t); W.selInfo.text = 'Medalhas pela melhor volta: ouro ' + Hud.fmt(Metas.tempo(t, 3)) + ', prata ' + Hud.fmt(Metas.tempo(t, 2)) + ', bronze ' + Hud.fmt(Metas.tempo(t, 1)) + '.' + (' A sua: ' + Hud.fmt(mv) + '.' if mv > 0 else ''); return
 	W.selInfo.text = str(t.get("desc", '')) + ((' Recorde: ' + Hud.fmt(rec.t) + ' (' + rec.who + ', ' + str(rec.laps) + (' volta).' if int(rec.laps) == 1 else ' voltas).')) if rec != null else '')
 
 static func renderCfg() -> void:
@@ -491,13 +527,14 @@ static func _pause() -> void:
 	camLabel()
 
 static func camLabel() -> void:
-	if W.has("pCam"): W.pCam.text = 'Câmera: ' + ('cockpit' if (G.cfg.get("cock") is Array and G.cfg.cock[0]) else 'externa')
+	if W.has("pCam"): W.pCam.text = 'Câmera: ' + ('cockpit' if Race.cockOf(0) else 'externa')
 
 # ---------- resultado ----------
 static func _results() -> void:
 	var p := panel_box(520); W.resPanel = p
 	var v := vbox(6); p.add_child(v)
-	W.resT = lbl('Resultado', 26, INK, 700); v.add_child(W.resT)
+	var ht := hbox(10); v.add_child(ht); W.resT = lbl('Resultado', 26, INK, 700); W.resT.size_flags_horizontal = Control.SIZE_EXPAND_FILL; ht.add_child(W.resT)
+	var md := Control.new(); md.custom_minimum_size = Vector2(44, 44); md.draw.connect(func(): Metas.desenha(md, Vector2(22, 28), 13, int(md.get_meta('m', 0)))); ht.add_child(md); W.resMd = md
 	W.resRec = lbl('', 14, MUTED, 400, true); v.add_child(W.resRec)
 	W.resTab = hbox(24); v.add_child(W.resTab)
 	var row := hbox(10)
@@ -536,9 +573,9 @@ static func showResults() -> void:
 	var bh: Array = R.order.filter(func(r): return r.human and not r.dnf); bh.sort_custom(func(a, b): return a.ft < b.ft)
 	var bestH = bh[0] if bh.size() else null
 	var old = G.rec_get(R.def, R.gm, R.laps)
-	if (R.gm == 'race' or R.gm == 'tt') and bestH != null and (old == null or bestH.ft < old.t):
+	if (R.gm == 'race' or R.gm == 'tt') and R.des == null and bestH != null and (old == null or bestH.ft < old.t):
 		G.records[key] = {t=bestH.ft, laps=R.laps, who=bestH.name}; Save.set_v('cf_rec', G.records); recMsg = 'Novo recorde da pista: ' + Hud.fmt(bestH.ft) + ' (' + bestH.name + ')'
-	elif old != null and (R.gm == 'race' or R.gm == 'tt'): recMsg = 'Recorde da pista: ' + Hud.fmt(old.t) + ' — ' + old.who
+	elif old != null and R.des == null and (R.gm == 'race' or R.gm == 'tt'): recMsg = 'Recorde da pista: ' + Hud.fmt(old.t) + ' — ' + old.who
 	var hm: Array = R.racers.filter(func(r): return r.human)
 	var gmn: String = {race='Corrida', elim='Eliminação', tt='Contra o relógio', battle='Batalha'}[R.gm]
 	if R.gm == 'tt': W.resT.text = 'Chegou a tempo!' if hm.any(func(h): return not h.dnf) else 'Tempo esgotado'
@@ -570,7 +607,15 @@ static func showResults() -> void:
 			for i in mini(3, st.size()): pod.append(str(i + 1) + 'º ' + st[i][0] + ' (' + str(st[i][1].p) + ' pts)')
 			recMsg = 'Pódio: ' + ' · '.join(pod)
 	else: recMsg = ((gmn + (' · ' if recMsg != '' else '')) if R.gm != 'race' else '') + recMsg
-	W.resRec.text = recMsg
+	W.resMd.visible = false
+	if R.gm == 'tt' and R.humans == 1 and Metas.tempo(R.def, 3) > 0:
+		var mv := float(R.own.t) if R.own != null else 0.0; var m := Metas.medalha(R.def, mv); W.resMd.visible = true; W.resMd.set_meta('m', m)
+		if m > R.md0: W.resT.text = 'Medalha de ' + Metas.NOMES[m] + '!'
+		recMsg = ('Sua melhor volta: ' + Hud.fmt(mv) + '. ' if mv > 0 else '') + ('Você tem o ouro desta pista.' if m == 3 else 'Falta para ' + ('o ' if m + 1 != 2 else 'a ') + Metas.NOMES[m + 1] + ': ' + (Hud.fmt(Metas.tempo(R.def, m + 1)) if mv <= 0 else ("%.2f" % (mv - Metas.tempo(R.def, m + 1))).replace('.', ',') + ' s') + '.')
+	elif R.des != null:
+		var h0: Dictionary = hm[0]; var lg := all.find(h0) + 1; W.resMd.visible = true; W.resMd.set_meta('m', Desafio.medalha(lg)); var nv := Desafio.guarda(R.des, lg, h0.ft); var o: Dictionary = Desafio.feito(R.des.sem)
+		recMsg = 'Desafio da semana · ' + Desafio.REGRAS[R.des.rg][0] + ('. Seu melhor até agora!' if nv else '. Seu melhor: ' + str(int(o.l)) + 'º lugar, ' + Hud.fmt(o.t))
+	W.resMd.queue_redraw(); W.resRec.text = recMsg
 	for c in W.resTab.get_children(): c.queue_free()
 	var tab := vbox(0); tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL; W.resTab.add_child(tab)
 	W.resPanel.set_meta('maxw', 940 if champRows.size() else 520); relayout()
@@ -589,7 +634,7 @@ static func showResults() -> void:
 		var l4 := lbl(rr[4], 16, col); l4.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		tab.add_child(trow([lbl(rr[0], 16, col), nm, lbl(rr[3], 16, col), l4], [34, -1, 0, 90], Vector2(8, 3 if _short() else 7)))
 	W.rAgain.text = ('Novo campeonato' if G.champ.done else 'Próxima pista ▶') if G.champ != null else 'Correr de novo'
-	W.rBack.text = ('Menu' if G.champ.done else 'Abandonar campeonato') if G.champ != null else 'Escolher pista'
+	W.rBack.text = ('Menu' if G.champ.done else 'Abandonar campeonato') if G.champ != null else ('Voltar ao desafio' if R.des != null else 'Escolher pista')
 	if G.champ != null and G.champ.done: Snd.sfx('finish')
 	showScreen('results'); setTouch()
 
@@ -768,12 +813,13 @@ static func goMenu() -> void:
 
 static func leaveRace() -> void:
 	Snd.engineOff()
+	if G.race != null and G.race.get('des') != null: goMenu(); openDes(); return
 	champW = -1; G.mode = 'select'; renderSelect(); showScreen('select'); Race.startRace(Trk.PRESETS[G.demoI], {demo=1}); G.mode = 'select'
 	setTouch()
 
 static func pause(on: bool) -> void:
 	if G.mode != 'race' or G.race.demo: return
-	G.paused = on; setTouch(); showScreen('pause' if on else ''); Snd.pauseEngines(on); Snd.musicLevel()
+	G.paused = on; setTouch(); camLabel(); showScreen('pause' if on else ''); Snd.pauseEngines(on); Snd.musicLevel()
 
 static func setTouch() -> void:
 	var on: bool = G.mode == 'race' and G.race != null and not G.race.demo
@@ -898,7 +944,7 @@ static func navBack() -> void:
 	elif cur == 'pause': pause(false); return
 	elif cur == 'results': W.rBack.pressed.emit()
 	elif cur == 'select' and champW >= 0: champW = -1; showScreen('champ')
-	elif cur == 'select' or cur == 'champ': goMenu()
+	elif cur in ['select', 'champ', 'des']: goMenu()
 	navFix()
 
 # ---------- disposição responsiva (os @media do CSS) ----------
@@ -917,8 +963,8 @@ static func relayout() -> void:
 		W.title.update_size()
 		W.menuPM.add_theme_constant_override("margin_top", 8 if small else 12); W.menuPM.add_theme_constant_override("margin_bottom", 14 if small else 24)
 		var low := h <= 700      # celular deitado: duas colunas, sem o texto de apresentação, tudo cabe sem rolar
-		W.menuCol.columns = 2 if low else 1; W.menuAll.custom_minimum_size.x = 560 if low else 320; W.menuPM.visible = not low
-		for k in ["h_separation", "v_separation"]: W.menuCol.add_theme_constant_override(k, 8 if small else 12)
+		W.menuTop.columns = 2 if low else 1; W.menuCol.columns = 2 if low else 1; W.menuAll.custom_minimum_size.x = 560 if low else 320; W.menuPM.visible = not low
+		for k in ["h_separation", "v_separation"]: W.menuCol.add_theme_constant_override(k, 8 if small else 12); W.menuTop.add_theme_constant_override(k, 8 if small else 12)
 		W.menuAll.add_theme_constant_override("separation", 8 if small else 12); W.title.get_parent().add_theme_constant_override("separation", 10 if low else 0)
 		for b in W.menuBtns:
 			b.custom_minimum_size.y = 44 if small else 52; b.add_theme_font_size_override("font_size", 16 if small else 18)

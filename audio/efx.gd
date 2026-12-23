@@ -27,8 +27,19 @@ static var lastv := {}              # nome → última variação
 static var L := {}                  # laços do mundo: {p, g, tg}
 static var riv := {}                # id da nave → {ds, t}
 static var prev := {}               # pi → {slot, kn, tun}
-static var duck := 0.0; static var duckT := 0.0; static var _m0 := 0.0; static var _duckOn := false
+static var duck := 0.0; static var duckT := 0.0; static var cede := 0.0
 static var _rev: AudioEffectReverb; static var _wet := 0.0; static var _tunT := 0.0
+## de dentro da cabine (23/12/2026): 0 fora, 1 dentro. Motor mais grave e perto, casco vibrando (eng_cab), vento no vidro, rivais e lugar abafados.
+## Os alarmes (lock, warn) não mudam. Os filtros são só acabamento: no navegador o efeito vem do volume, da altura e da camada nova.
+static var cab := 0.0
+static var _ix := {}; static var _fe: Array = []; static var _fw: AudioEffectLowPassFilter
+static func _filtro(bus: String) -> AudioEffectLowPassFilter:
+	var f := AudioEffectLowPassFilter.new(); f.cutoff_hz = 18000; f.resonance = .4; f.db = AudioEffectFilter.FILTER_6DB
+	var i := AudioServer.get_bus_index(bus); AudioServer.add_bus_effect(i, f); _ix[bus] = AudioServer.get_bus_effect_count(i) - 1; AudioServer.set_bus_effect_enabled(i, _ix[bus], false); return f
+static func _abafa(f: AudioEffectLowPassFilter, bus: String, hz: float, k: float) -> void:
+	f.cutoff_hz = 18000.0 * pow(hz / 18000.0, k); var i := AudioServer.get_bus_index(bus); var n: int = _ix[bus]; var en := k > .02
+	if AudioServer.is_bus_effect_enabled(i, n) != en: AudioServer.set_bus_effect_enabled(i, n, en)
+static func dentro(r: Dictionary) -> bool: return Race.cockOf(r.pi) and r.fall <= 0 and not r.out
 static var scrT := 0.0; static var chgT := 0.0; static var thT := 6.0; static var ambK := -1
 
 static func setup(host: Node) -> void:
@@ -38,6 +49,7 @@ static func setup(host: Node) -> void:
 	AudioServer.add_bus_effect(fx, _rev); AudioServer.set_bus_effect_enabled(fx, 0, false)
 	var comp := AudioEffectCompressor.new(); comp.threshold = -12; comp.ratio = 2.5; comp.attack_us = 4000; comp.release_ms = 180; AudioServer.add_bus_effect(fx, comp)      # cola dos efeitos
 	var lim := AudioEffectHardLimiter.new(); lim.ceiling_db = -1.5; lim.release = .12; AudioServer.add_bus_effect(0, lim)
+	_fw = _filtro('World'); _fe = [_filtro('Eng0'), _filtro('Eng1')]
 	for i in NV + NP:
 		var pan := i >= NV; var p: Node = AudioStreamPlayer2D.new() if pan else AudioStreamPlayer.new()
 		if pan: _flat(p)
@@ -94,7 +106,7 @@ static func shot(n: String, v := 1.0, pan = null, pr := -1, pitch := 1.0, k := '
 	if o == null: return
 	last[n] = now; o.pr = pr; o.db = db; o.n = n; o.t = now
 	var p: Node = o.p; p.stream = s; p.pitch_scale = pitch
-	if pan != null: db += linear_to_db(_pan(p, pan)); p.bus = "Far" if v < .3 else "Shots"
+	if pan != null: db += linear_to_db(_pan(p, pan)) - 5.0 * cab; p.bus = "Far" if v < .3 or cab > .5 else "Shots"
 	p.volume_db = db; p.play()
 
 static func duck_music(db: float, hold: float) -> void: duck = maxf(duck, db); duckT = maxf(duckT, hold)
@@ -169,15 +181,17 @@ static func boom(v: float, big) -> void:
 # ---------- quadro a quadro ----------
 static func process(dt: float) -> void:
 	now += dt
-	# música cede ~3 dB nas explosões grandes (só o volume do barramento Music; o nível da trilha é da parte da música)
-	var mb := AudioServer.get_bus_index("Music")
-	if duck > 0 and mb >= 0:
-		if not _duckOn: _duckOn = true; _m0 = AudioServer.get_bus_volume_db(mb)
-		duckT -= dt; var cur := _m0 - AudioServer.get_bus_volume_db(mb); var tg := duck if duckT > 0 else 0.0
-		cur += (tg - cur) * minf(1, dt / (.03 if tg > cur else .45)); AudioServer.set_bus_volume_db(mb, _m0 - cur)
-		if duckT <= 0 and cur < .05: duck = 0.0; _duckOn = false; AudioServer.set_bus_volume_db(mb, _m0)
+	# nas explosões a música cede só no grave, e não no volume todo (Musica lê Efx.cede)
+	if duckT > 0: duckT -= dt
+	var td := duck if duckT > 0 else 0.0; cede += (td - cede) * minf(1, dt / (.03 if td > cede else .45))
+	if duckT <= 0: duck = 0.0
 	var R = G.race; var on: bool = Snd.ok() and G.mode == 'race' and R != null and not R.demo
 	if on and Snd.engines.is_empty() and not G.paused and R.humans > 0: Snd.engineOn(R.humans)      # som religado no meio da corrida
+	var kc := 0.0
+	if on:
+		var hs: Array = R.racers.filter(func(r): return r.human)
+		for r in hs: kc += (1.0 if dentro(r) else 0.0) / hs.size()
+	cab += (kc - cab) * (1 - exp(-dt / .12)); _abafa(_fw, 'World', 1100.0, cab)
 	for k in L: L[k].tg = 0.0
 	if on: _world(R, dt)
 	else: _tunT = 0.0; riv.clear(); prev.clear(); ambK = -1
@@ -254,20 +268,20 @@ static func _world(R: Dictionary, dt: float) -> void:
 	# ---- lugar
 	var c := clampi(int(Tema.t.get('amb', Tema.cur)), 0, AMB.size() - 1)
 	if ambK != c and L.amb.g < .01: ambK = c; L.amb.p.stop(); L.amb.p.stream = Snd._st('amb_' + str(c))
-	L.amb.tg = (AMB[c] * (1 - .75 * inT)) if ambK == c else 0.0
+	L.amb.tg = (AMB[c] * (1 - .75 * inT) * (1 - .65 * cab)) if ambK == c else 0.0
 	if Tema.t.has('bolt'):
 		thT -= dt
 		if thT <= 0: thT = 9 + randf() * 14; shot('thunder', .5 + randf() * .5, null, 0, .85 + randf() * .25)
 
 static func _rival(o: Dictionary, n: Dictionary) -> void:
 	var r: Dictionary = n.o; var app: float = (n.h.v - r.v) if n.ds > 0 else (r.v - n.h.v); var k: float = maxf(0, 1 - n.a / 70)
-	o.tg = k * k * .12 * clampf(.25 + r.v / 95, 0, 1.1) * (1.35 if r.boost > 0 else 1.0); o.pan = _side(r.s, r.d)
+	o.tg = k * k * .12 * clampf(.25 + r.v / 95, 0, 1.1) * (1.35 if r.boost > 0 else 1.0) * (1 - .5 * cab); o.pan = _side(r.s, r.d)
 	o.ps = Snd.TONE[r.model % Snd.TONE.size()].b * (.55 + r.v / 170) * clampf(340 / (340 - app * 1.8), .65, 1.5)
 
 # ---------- motor do jogador ----------
-const LAY := ['brk', 'lo', 'hi', 'wh', 'jet', 'off', 'ab', 'drift', 'wind', 'tun']
+const LAY := ['brk', 'lo', 'hi', 'wh', 'jet', 'off', 'ab', 'drift', 'wind', 'tun', 'cab']
 static func engine_new(i: int, base: float) -> Dictionary:
-	var e := {base=base, rpm=.12, load=0.0, sur=0.0, pt=0, pb=0, j=0.0, P={}, model=-1}
+	var e := {base=base, rpm=.12, cab=0.0, i=i, load=0.0, sur=0.0, pt=0, pb=0, j=0.0, P={}, model=-1}
 	for k in LAY:
 		var p := AudioStreamPlayer.new(); p.bus = "Eng" + str(i); p.volume_db = -80; Snd.inst.add_child(p)
 		if not k in ['lo', 'hi', 'wh']: p.stream = Snd._st('eng_' + k)
@@ -293,15 +307,17 @@ static func engine_upd(e: Dictionary, r: Dictionary, R: Dictionary, rev := -1.0)
 	e.load += ((thr + (.4 if bst else 0.0)) - e.load) * minf(1, dt * 7); var rpm: float = e.rpm; var ld: float = e.load; var lc := clampf(ld, 0, 1)
 	e.j += (randf() - .5) * dt * .6; e.j *= 1 - dt * 2; var jt: float = 1 + e.j * .04
 	var f0: float = T.b * (42 + rpm * 84) * jt / 60.0; var g: float = on * lerpf(1, T.g, .5); var kn: float = absf(sin(r.knA)); var sp := minf(1.4, v / 100)
-	_lay(e, 'lo', g * (.17 + .10 * rpm) * sqrt(1 - lc) * (.7 if air else 1.0), f0, dt, .06)
-	_lay(e, 'hi', g * (.15 + .13 * rpm) * sqrt(lc) * (.6 if air else 1.0), f0, dt, .05)
-	_lay(e, 'wh', on * (.012 + .075 * rpm * rpm) * (1.4 if air else 1.0) * (1 + .4 * kn), T.w * (.24 + rpm * 1.0) * jt, dt, .06)
-	_lay(e, 'jet', on * minf(1.3, ld) * (.05 + .17 * sp + .10 * push + .09 * e.sur), .5 + rpm * .6 + .10 * e.sur + (.22 if air else 0.0), dt, .06)
-	_lay(e, 'off', on * (1 - lc) * .16 * minf(1, v / 60), .6 + .5 * sp, dt, .14)
+	e.cab += ((1.0 if dentro(r) else 0.0) - e.cab) * (1 - exp(-dt / .12)); var c: float = e.cab; _abafa(_fe[e.i], 'Eng' + str(e.i), 1900.0, c); f0 *= 1 - .12 * c
+	_lay(e, 'cab', on * c * (.17 + .19 * rpm + .10 * minf(1, sp)), .78 + .5 * rpm + (.08 if bst else 0.0), dt, .08)
+	_lay(e, 'lo', g * (1 + .3 * c) * (.17 + .10 * rpm) * sqrt(1 - lc) * (.7 if air else 1.0), f0, dt, .06)
+	_lay(e, 'hi', g * (1 + .2 * c) * (.15 + .13 * rpm) * sqrt(lc) * (.6 if air else 1.0), f0, dt, .05)
+	_lay(e, 'wh', on * (1 - .65 * c) * (.012 + .075 * rpm * rpm) * (1.4 if air else 1.0) * (1 + .4 * kn), T.w * (.24 + rpm * 1.0) * jt, dt, .06)
+	_lay(e, 'jet', on * (1 - .55 * c) * minf(1.3, ld) * (.05 + .17 * sp + .10 * push + .09 * e.sur), .5 + rpm * .6 + .10 * e.sur + (.22 if air else 0.0) - .12 * c, dt, .06)
+	_lay(e, 'off', on * (1 - .4 * c) * (1 - lc) * .16 * minf(1, v / 60), .6 + .5 * sp, dt, .14)
 	_lay(e, 'brk', br * (.10 + .22 * minf(1, v / 90)), .72 + .5 * minf(1.3, v / 100), dt, .05 if br > .3 else .16)      # retropropulsor: desce de tom junto com a velocidade
-	_lay(e, 'ab', .25 if bst else 0.0, .92 + .16 * rpm, dt, .07 if bst else .22)
+	_lay(e, 'ab', .25 * (1 - .25 * c) if bst else 0.0, .92 + .16 * rpm - .14 * c, dt, .07 if bst else .22)
 	_lay(e, 'drift', (.16 + minf(.14, r.dc * .045)) if (r.drift and on) else 0.0, .85 + .12 * minf(3.5, r.dc), dt, .06)
-	_lay(e, 'wind', on * pow(clampf((v - 35) / 95, 0, 1.2), 1.6) * .17 * (1.5 if air else 1.0) * (1 + .5 * kn), .7 + .45 * sp, dt, .15)
+	_lay(e, 'wind', on * pow(clampf((v - 35) / 95, 0, 1.2), 1.6) * .17 * (1.5 if air else 1.0) * (1 + .5 * kn) * (1 + .55 * c), (.7 + .45 * sp) * (1 - .22 * c), dt, .15)
 	var tu: int = R.T.tunnel[int(r.s / R.T.ds) % R.T.tunnel.size()] if on else 0
 	_lay(e, 'tun', .3 * (.25 + .75 * minf(1, sp)) if tu else 0.0, .8 + rpm * .45, dt, .12)
 

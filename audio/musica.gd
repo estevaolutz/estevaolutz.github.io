@@ -29,6 +29,11 @@ var _pos0 := 0.0
 var _lp: AudioEffectLowPassFilter
 var _corte := 20000.0
 var _bus := 0
+## O grave é um arquivo à parte (<tema>_g, abaixo de ~180 Hz), tocado em fase com a base: funciona igual no navegador, sem filtro.
+## No ar o grave some e a música fica suspensa; no toque ele volta com um empurrão. Nas explosões só ele cede (Efx.cede, em dB).
+var _voo := 0.0                   # 0 no chão, 1 no ar
+var _pouso := 0.0                 # empurrão do pouso, 1 → 0
+static var ar := 0.0              # há quanto tempo o jogador está no ar
 
 static func start(pai: Node) -> void:
 	inst = Musica.new(); inst.name = "Musica"; pai.add_child(inst)
@@ -41,8 +46,9 @@ func _ready() -> void:
 	for i in 2:
 		var p := AudioStreamPlayer.new(); p.bus = "Music"; p.playback_type = AudioServer.PLAYBACK_TYPE_SAMPLE if WEB else AudioServer.PLAYBACK_TYPE_STREAM; p.volume_db = MUDO; add_child(p)
 		var x: AudioStreamPlayer = null
-		if WEB: x = p.duplicate(); add_child(x)
-		_deck.append({p=p, x=x, s=null, g=0.0, tg=0.0, v=1.0, t='', c=0.0, dur=0.0})
+		var b: AudioStreamPlayer = null
+		if WEB: x = p.duplicate(); add_child(x); b = p.duplicate(); add_child(b)
+		_deck.append({p=p, x=x, b=b, grv=false, s=null, g=0.0, tg=0.0, v=1.0, t='', c=0.0, dur=0.0})
 
 static func _ogg(k: String) -> AudioStream:
 	if _cache.has(k): return _cache[k]
@@ -75,16 +81,23 @@ func _trocar(t: String) -> void:
 	var b := _ogg(t)
 	if b == null: return
 	var x: AudioStream = _ogg(t + '_x') if t != 'menu' else null
-	d.t = t; d.g = 0.0; d.tg = 1.0; d.v = 1.0 / (.9 if t == 'menu' else .15)     # a corrida já entra na cabeça do compasso
+	var gr: AudioStream = _ogg(t + '_g') if t != 'menu' else null
+	d.grv = gr != null; d.t = t; d.g = 0.0; d.tg = 1.0; d.v = 1.0 / (.9 if t == 'menu' else .15)     # a corrida já entra na cabeça do compasso
 	d.c = 0.0 if x else -1.0; d.dur = b.get_length(); d.p.stop(); d.p.volume_db = MUDO; d.p.stream_paused = false
 	if WEB:
+		# decodifica tudo antes: a primeira vez de cada arquivo leva tempo e, feita dentro do play(), atrasava um em relação ao outro
+		for q in [b, gr, x]:
+			if q != null and not AudioServer.is_stream_registered_as_sample(q): AudioServer.register_stream_as_sample(q)
 		d.s = b; d.p.stream = b; d.x.stop(); d.x.stream = x; d.x.volume_db = MUDO; d.x.stream_paused = false
+		d.b.stop(); d.b.stream = gr; d.b.volume_db = MUDO; d.b.stream_paused = false
 		d.p.play()
+		if gr: d.b.play()
 		if x: d.x.play()
 		return
-	var s := AudioStreamSynchronized.new(); s.stream_count = 2 if x else 1
+	var s := AudioStreamSynchronized.new(); s.stream_count = 3
 	s.set_sync_stream(0, b)
 	if x: s.set_sync_stream(1, x); s.set_sync_stream_volume(1, MUDO)
+	if gr: s.set_sync_stream(2, gr)
 	d.s = s; d.p.stream = s; d.p.play()
 
 static func _db(v: float) -> float: return maxf(MUDO, linear_to_db(maxf(.00001, v)))
@@ -95,18 +108,23 @@ func _process(dt: float) -> void:
 	if not mudo:
 		var t := tema_atual()
 		if t != _tema: _trocar(t)
+	_reage(dt)
 	for d in _deck:
 		if d.s == null: continue
 		d.g = move_toward(d.g, d.tg, d.v * dt)
 		if d.g <= 0 and d.tg <= 0:
 			d.p.stop(); d.p.stream = null; d.s = null; d.t = ''
-			if d.x: d.x.stop(); d.x.stream = null
+			if d.x: d.x.stop(); d.x.stream = null; d.b.stop(); d.b.stream = null
 			continue
 		if d.p.stream_paused != mudo:                              # música desligada não gasta processador
 			d.p.stream_paused = mudo
-			if d.x: d.x.stream_paused = mudo
+			if d.x: d.x.stream_paused = mudo; d.b.stream_paused = mudo
 		var v: float = _vol * sin(d.g * PI / 2)
-		d.p.volume_db = _db(v)
+		var alto := (1 - .16 * _voo) * db_to_linear(-Efx.cede * .25); var gra := (1 - _voo) * (1 + .5 * _pouso) * db_to_linear(-Efx.cede * 2.0)      # base sem o grave; só o grave
+		d.p.volume_db = _db(v * alto)
+		if d.grv:
+			if d.b: d.b.volume_db = _db(v * gra)
+			else: d.s.set_sync_stream_volume(2, _db(gra / alto))
 		if d.x: d.x.volume_db = _db(v * sin(maxf(0, d.c) * PI / 2))
 	_camada(dt)
 	# na pausa a música fica abafada, atrás do menu (efeitos de barramento não agem em SAMPLE: no navegador só abaixa)
@@ -114,6 +132,19 @@ func _process(dt: float) -> void:
 	if not is_equal_approx(_corte, c):
 		_corte = c if absf(log(_corte / c)) < .02 else _corte * pow(c / _corte, minf(1, dt / .16))
 		_lp.cutoff_hz = _corte; AudioServer.set_bus_effect_enabled(_bus, 0, _corte < 19000)
+
+func _reage(dt: float) -> void:
+	if G.paused: return
+	var n := 0; var h := 0; var R = G.race
+	if R != null and G.mode == 'race' and not R.demo:
+		for r in R.racers:
+			if r.human: h += 1; n += 1 if (r.air or r.fall > 0) else 0
+	if h > 0 and n == h: ar += dt
+	else:
+		if ar > .3 and h > 0: _pouso = clampf(ar, .5, 1.0)
+		ar = 0.0
+	var tg := 1.0 if ar > .12 else 0.0      # os pulinhos das cristas não contam
+	_voo += (tg - _voo) * (1 - exp(-dt / (.10 if tg > 0 else .02))); _pouso = move_toward(_pouso, 0.0, dt / .55)
 
 func _camada(dt: float) -> void:
 	var d: Dictionary = _deck[_on]
@@ -133,5 +164,5 @@ func _camada(dt: float) -> void:
 func _exit_tree() -> void:
 	for d in _deck:
 		d.p.stop(); d.p.stream = null; d.s = null
-		if d.x: d.x.stop(); d.x.stream = null
+		if d.x: d.x.stop(); d.x.stream = null; d.b.stop(); d.b.stream = null
 	_cache.clear(); inst = null

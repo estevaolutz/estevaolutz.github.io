@@ -55,6 +55,7 @@ static func start(n: String) -> void:
 	if n == 'menu': return
 	if n == 'atraves': var o = load('res://tools/atraves.gd').new(); G.set_meta('nv', o); o.go(); return
 	if n == 'invade': var o = load('res://tools/invade.gd').new(); G.set_meta('nv', o); o.go(); return
+	if n == 'metas': load('res://tools/metas.gd').new().go(''); OS.kill(OS.get_process_id()); return
 	if n.begins_with('fis_'): load('res://tools/piloto.gd').new().go(n.substr(4)); OS.kill(OS.get_process_id()); return   # medições de voo (sai na hora)
 	match n:
 		'select', 'select2':
@@ -65,6 +66,7 @@ static func start(n: String) -> void:
 	var sc: Array = SC.get(n, [0, 100]); var tr: int = sc[0]
 	G.cfg.players = 1; G.cfg.gm = 'race'; G.cfg.ai = 5; G.cfg.cock = [int(_arg('cock', 0)), int(_arg('cock', 0))]; G.cfg.auto = 0      # --cock=1 [--nave=N --cor=N --j2=1 --est=1..3]: vista de dentro
 	if _arg('j2', 0) > 0: G.cfg.players = 2
+	if _arg('tt', 0) > 0: G.cfg.gm = 'tt'
 	if _arg('nave', -1) >= 0: G.cfg.ship1 = int(_arg('nave', 0)); G.cfg.col1 = int(_arg('cor', _arg('nave', 0)))
 	if n.begins_with('ia'): tr = int(n.substr(2)); G.cfg.laps = 2; G.cfg.ai = 6
 	if n.begins_with('ver'): tr = int(n.substr(3))
@@ -76,6 +78,9 @@ static func start(n: String) -> void:
 		Inp.autopilot = true; G.cfg.laps = 1
 		var gm := n.substr(5)
 		if gm == '2j': G.cfg.players = 2
+		elif gm == 'des':      # Desafio da semana de uma semana qualquer: --sem=N
+			var d := Desafio.dados(int(_arg('sem', Desafio.semana()))); var p: Dictionary = Trk.PRESETS[d.pista]; print('desafio ', d, ' ', p.name)
+			G.raceDef = {name=p.name, pieces=p.pieces, des=d}; Race.startRace(G.raceDef, {from='des'}); return
 		elif gm == 'champ':
 			Race.startChamp(); return
 		else: G.cfg.gm = gm

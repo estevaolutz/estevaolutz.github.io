@@ -51,4 +51,7 @@ static func rec_get(def: Dictionary, gm: String, laps: int):
 	if o is Dictionary and int(o.get("laps", -1)) == laps and (n == null or o.t < n.t): return o
 	return n
 
+## dificuldade em vigor (o Desafio da semana é sempre Normal)
+static func dif() -> int: return 1 if race != null and race.get('des') != null else int(cfg.diff)
+
 static func _apply_perf() -> void: Q.apply()

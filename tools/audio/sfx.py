@@ -363,6 +363,14 @@ def f():   # vento de alta velocidade na carenagem
     seed('wind'); L = 6.0; a = .5 + .5 * np.sin(2 * np.pi * t_(L) / L * 2 + 1.2 * clfo(L, .3, 1)); g = lambda c, o: cnoise(L, MUL(lambda f: f ** -.35, lambda f: np.exp(-.5 * (np.log2(f / c) / o) ** 2)))
     return (g(520, .55) * (1 - a * .6) + g(1050, .45) * (.35 + a * .55) + g(210, .6) * .8) * turb(L, .15, 2, 14)
 def t_(L): return np.arange(N(L)) / SR
+@loop('eng_cab')
+def f():   # dentro da cabine (23/12/2026): casco vibrando grave, ar da ventilação e o painel tremendo de leve
+    seed('cab'); L = 7.0; t = t_(L); lento = 1 + .22 * clfo(L, .3, 2)
+    b = sum(a * np.sin(2 * np.pi * cfreq(f, L) * t + RNG.random() * 6 + .5 * clfo(L, .3, 3)) for f, a in ((41, .7), (55, 1), (55.6, .8), (82.5, .55), (110.4, .4), (165, .22), (221, .12))) * .3 * lento
+    r = sum(cnoise(L, lambda f, c=c: np.exp(-.5 * (np.log2(f / c) / .09) ** 2)) * a for c, a in ((74, 1), (128, .9), (196, .6), (287, .4))) * .55 * turb(L, .25, 4, 22)
+    ar = cnoise(L, MUL(lambda f: f ** -.55, HPs(240), LPs(1100, 4), BUMP(430, .35, 1.4))) * .35
+    tr = cnoise(L, lambda f: np.exp(-.5 * (np.log2(f / 640) / .12) ** 2)) * np.maximum(0, clfo(L, 9, 28) - .55) * .5
+    return cfilt(np.tanh(b + r + ar + tr), LPs(1500, 5))
 @loop('eng_tun')
 def f():   # ressonância do túnel: o ronco devolvido pelas paredes
     seed('tunl'); L = 6.0; x = cnoise(L, MUL(lambda f: f ** -.5, HPs(40), LPs(900, 4)))

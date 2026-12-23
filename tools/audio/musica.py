@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Trilha do Circuito Fantasma: composição e arranjo dos 6 temas (tudo sintetizado, sem amostras de terceiros).
-uso: python3 tools/audio/musica.py [tema ...]     gera assets/music/<tema>.ogg e <tema>_x.ogg (camada da última volta)
+uso: python3 tools/audio/musica.py [tema ...] (tema= só a base, tema_x só a camada)     gera assets/music/<tema>.ogg e <tema>_x.ogg (camada da última volta)
      python3 tools/audio/musica_analise.py        mede tudo (LUFS, pico, grave, emenda, oitavas, choques)"""
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -552,12 +552,24 @@ def magma(x=False):
     return s, s.master(-16, dict(rt=3.2, pre=.03, dark=1.15, size=1.4, seed=12), ((s.sec16 * 4, s.sec16 * 8 / 3), dict(fb=.4, hi=4200)), bands=[('pk', 420, -1.5, .7), ('hs', 2800, 2.5, .6)], ceil=-2.4)
 
 TEMAS = dict(menu=menu, metropole=metropole, canion=canion, selva=selva, abismo=abismo, tempestade=tempestade, brasa=brasa, magma=magma)
+def separa(y):      # grave (mono, 11025 Hz) e o resto, em fase: somados dão a música inteira. O jogo tira o grave no ar (23/12/2026)
+    n = y.shape[1]; f = np.fft.rfftfreq(n, 1 / SR); w = np.where(f < 130, 1., np.where(f > 230, 0., .5 + .5 * np.cos(np.pi * (np.maximum(f, 130) - 130) / 100)))
+    G = np.fft.rfft(y.mean(0).astype(float)) * w; g = np.fft.irfft(G, n); h = (y - g).astype(np.float32)      # n é múltiplo de 128: a reamostragem circular é exata
+    assert n % 4 == 0; return h, (np.fft.irfft(G[:n // 8 + 1], n // 4) / 4).astype(np.float32)
+def grava(f, y, q, x):      # a base de corrida sai em dois arquivos: <tema>.ogg (sem o grave) e <tema>_g.ogg (só ele)
+    if not x and f != 'menu':
+        y, g = separa(y); p = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', '11025', '-ac', '1', '-i', '-', '-map_metadata', '-1', '-c:a', 'libvorbis', '-q:a', '5', OUT + '/' + f + '_g.ogg'], stdin=subprocess.PIPE); p.communicate(g.astype('<f4').tobytes()); assert p.returncode == 0
+    ogg(y, OUT + '/' + f + '.ogg', q)
+
 if __name__ == '__main__':
     import time, json
     Q, QX = 3.0, 1.5
     for a in sys.argv[1:] or list(TEMAS):
         nome, so_x = a.split('_x')[0], a.endswith('_x')
-        for x in ([True] if so_x else [False] if nome == 'menu' else [False, True]):
+        if a.endswith('='):      # 'tema=': só a base; usa a mixagem guardada em /tmp/mus se houver
+            nome = a[:-1]; z = '/tmp/mus/' + nome + '.npy'
+            if os.path.exists(z): grava(nome, np.load(z), Q, False); print(nome, 'separada', flush=True); continue
+        for x in ([False] if a.endswith('=') else [True] if so_x else [False] if nome == 'menu' else [False, True]):
             t = time.time(); s, y = TEMAS[nome](x); f = nome + ('_x' if x else ''); os.makedirs('/tmp/mus', exist_ok=True); np.save('/tmp/mus/' + f + '.npy', y)
-            json.dump(dict(bpm=s.bpm, bar=s.bar, bars=s.bars, log=s.log), open('/tmp/mus/' + f + '.json', 'w')); ogg(y, OUT + '/' + f + '.ogg', QX if x else Q)
+            json.dump(dict(bpm=s.bpm, bar=s.bar, bars=s.bars, log=s.log), open('/tmp/mus/' + f + '.json', 'w')); grava(f, y, QX if x else Q, x)
             print('%-14s %5.1fs  %.1f BPM  %d kB  %s  (%.0fs)' % (f, s.N / SR, s.bpm, os.path.getsize(OUT + '/' + f + '.ogg') // 1000, s.info, time.time() - t), flush=True)

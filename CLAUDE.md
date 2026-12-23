@@ -221,3 +221,11 @@ Push: `git -c push.negotiate=true push -u origin circuito-fantasma-godot`.
 - Os números das telas são 2D (`Hud.telas`), na posição projetada por `view.tela('vol'|'esq'|'dir')`. De dentro, `Hud.hud(..., ck)` não repete velocímetro, energia, turbo da volta nem item.
 - De dentro, o Post não borra a tela no turbo (a cabine ficava ilegível). Alarmes acendem a cabine: amarelo → vermelho para míssil, vermelho com energia baixa.
 - Conferir: qualquer cena com `--cock=1 [--nave=N --cor=N --j2=1 --est=1..3]`.
+
+## Som de dentro, música que reage, medalhas e desafio (23/12/2026)
+- **Cabine** (`Efx.cab`, `e.cab`): motor 12% mais grave e mais alto, turbina e jato atrás, camada `eng_cab` (casco vibrando), vento no vidro; rivais, ambiência e tiros alheios abafados. Alarmes intactos. Filtros de barramento só valem fora do navegador; o efeito não depende deles.
+- **Música**: a base de corrida são dois arquivos em fase, `<tema>.ogg` (acima de ~180 Hz) e `<tema>_g.ogg` (grave, mono, 11025 Hz). `Musica._reage` tira o grave no ar (> 0,12 s) e o devolve no pouso com um empurrão; nas explosões só o grave cede (`Efx.cede`). Gerar: `musica.py tema=` (só a base; usa /tmp/mus se houver).
+- **Medalhas** (`game/metas.gd`): modo Relógio, 1 jogador, pela melhor volta. Ouro = melhor volta do piloto simulado; prata ×1,035; bronze ×1,10. Fantasma = próxima medalha (a volta de ouro esticada); com o ouro, a própria melhor volta. A medalha sai do fantasma guardado (`cf_g_*`), não há outro registro.
+  Regravar (sempre que a física ou as pistas mudarem): `--test=metas --pistas=N --parte=N` um processo por pista (memória), depois `python3 tools/metas_junta.py`.
+- **Desafio da semana** (`game/desafio.gd`): `G.raceDef.des`; pista, nave e regra pela data; Normal, 3 voltas, 5 rivais. Não mexe em `G.cfg`; use `G.dif()` (nunca `G.cfg.diff`) e `Race.cockOf(pi)`. Resultado em `cf_desafio`, não conta como recorde da pista.
+- No navegador, os players de música são registrados como amostra **antes** do play(); sem isso um começa ~0,1 s depois do outro.

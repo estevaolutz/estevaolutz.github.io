@@ -22,6 +22,9 @@ func _process(dt: float) -> void:
 	var n := 0
 	for v in Efx.V: if v.p.playing: n += 1
 	log_.append(n)
+	if OS.get_cmdline_user_args().has("--voo") and Musica.inst != null:      # quando a música perde e recupera o grave
+		var a := Musica.inst._voo > .5
+		if a != get_meta('a', false): set_meta('a', a); print('%s %.2f' % ['AR' if a else 'CHAO', t])
 	if t > fim:
 		rec.set_recording_active(false); rec.get_recording().save_to_wav(out)
 		print("vozes: max %d; quadros %d em %.1f s" % [log_.max(), log_.size(), t]); set_process(false); get_tree().quit()

@@ -100,6 +100,7 @@ static func hud(r: Dictionary, v: Dictionary, ck := false) -> void:
 	Cv.text_align = 'center'
 	if R.gm == 'tt' and not r.dnf:
 		F.call(700, 34); Cv.fill_style = '#ff4d6d' if (r.tl < 8 and sin(NOW * 10) > 0) else '#ffe14d'; Cv.fill_text(("%.1f" % r.tl) + ' s', v.x + v.w / 2, v.y + 64 * sc)
+		if R.ghost != null and R.ghost.has('md'): F.call(600, 15); Cv.fill_style = Metas.COR[R.ghost.md]; Cv.fill_text(Metas.NOMES[R.ghost.md] + ' ' + fmt(R.ghost.t), v.x + v.w / 2, v.y + 100 * sc)
 	if R.gm == 'battle':
 		F.call(700, 24); Cv.fill_style = '#ff4d6d'; Cv.fill_text('◆'.repeat(maxi(0, r.lives)) + '◇'.repeat(maxi(0, 3 - r.lives)), v.x + v.w / 2, v.y + 60 * sc)
 	if r.out:
@@ -207,7 +208,7 @@ static func _lock(R: Dictionary, r: Dictionary, v: Dictionary, sc: float, ck := 
 	if r.evOk > 0 and ok < .6:      # escapou: o anel se abre em verde
 		Cv.alpha = 1 - ok / .6; Cv.stroke_style = '#5dff9a'; Cv.shadow_color = '#5dff9a'; Cv.shadow_blur = 12; Cv.line_width = 4 * sc; Cv.begin_path(); Cv.arc(cx, cy, (30 + 90 * ok) * sc, 0, 7); Cv.stroke(); Cv.alpha = 1; Cv.shadow_blur = 0
 	if r.lock < 0 or r.fin or r.out or r.fall > 0: return
-	var win: bool = r.lock <= Race.EVWIN[int(G.cfg.diff)] and r.shield <= 0; var blink := .55 + .45 * sin(G.NOW * (18 if win else 11)); var col := '#ff3d5f' if win else ('#7df9ff' if r.shield > 0 else '#ffe14d')
+	var win: bool = r.lock <= Race.EVWIN[G.dif()] and r.shield <= 0; var blink := .55 + .45 * sin(G.NOW * (18 if win else 11)); var col := '#ff3d5f' if win else ('#7df9ff' if r.shield > 0 else '#ffe14d')
 	# borda de baixo acesa: o perigo vem de trás
 	for k in 4:
 		Cv.alpha = (.16 - k * .035) * blink; Cv.fill_style = col; Cv.fill_rect(v.x, v.y + v.h - (k + 1) * 9 * sc, v.w, 9 * sc)

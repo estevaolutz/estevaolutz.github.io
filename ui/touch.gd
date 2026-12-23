@@ -47,7 +47,7 @@ func relayout() -> void:
 	_release_all(); queue_redraw()
 
 var _ck := false
-func _cock() -> bool: return G.cfg.get("cock") is Array and G.cfg.cock[0] == 1
+func _cock() -> bool: return Race.cockOf(0)
 
 func _steer_rect() -> Rect2: return Rect2(-999, -999, 0, 0) if not rects.has('tL') else rects.tL.merge(rects.tR).grow_individual(10, 20, 10, 14)
 
@@ -113,7 +113,7 @@ func _draw() -> void:
 		if off: bc.a = .3
 		if on: bc = Color.html('#ff3d7f')
 		draw_arc(c, rad - .5, 0, TAU, 48, bc, 1.0, true)
-		if (b[0] == 'tK1' or b[0] == 'tK2') and me != null and me.lock >= 0 and me.lock <= Race.EVWIN[int(G.cfg.diff)] and me.shield <= 0:      # míssil chegando: os giros acendem
+		if (b[0] == 'tK1' or b[0] == 'tK2') and me != null and me.lock >= 0 and me.lock <= Race.EVWIN[G.dif()] and me.shield <= 0:      # míssil chegando: os giros acendem
 			var pk := .6 + .4 * sin(G.NOW * 18); draw_circle(c, rad, Color(1, .24, .37, .4 * pk), true, -1, true); draw_arc(c, rad + 3, 0, TAU, 48, Color(1, .24, .37, pk), 5.0, true)
 		if on: draw_arc(c, rad + 2, 0, TAU, 48, Color(1, .24, .5, .35), 3.0, true)
 		if b[0] == 'tI' and me != null and me.item != null:      # o item que a nave tem aparece dentro do próprio botão

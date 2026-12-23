@@ -121,7 +121,7 @@ func _cabine(c: Rd.Cam, dt: float) -> void:
 	cab[0].transform = X; cab[2].transform = X; cab[1].transform = X * Transform3D(Basis(Vector3(0, 0, 1), volR), cabA.volp)
 	var m: ShaderMaterial = cab[0].material_override; var t := Tema.t; var al := Vector3.ZERO
 	if r.lock >= 0 and r.shield <= 0:
-		var win: bool = r.lock <= Race.EVWIN[int(G.cfg.diff)]; al = (Vector3(1, .12, .2) if win else Vector3(1, .75, .2)) * (.28 + .24 * sin(G.NOW * (18 if win else 11)))
+		var win: bool = r.lock <= Race.EVWIN[G.dif()]; al = (Vector3(1, .12, .2) if win else Vector3(1, .75, .2)) * (.28 + .24 * sin(G.NOW * (18 if win else 11)))
 	elif r.en < 45: al = Vector3(1, .12, .2) * (.20 + .16 * sin(G.NOW * 6))
 	al += Vector3(1, .78, .3) * _tb * .3 + Vector3(1, .3, .4) * r.flash * .9
 	for a in [['col', Color.html(r.col)], ['key_dir', (t.dir as Vector3) + Vector3(0, .35, 0)], ['key_col', Color(Tema.c('key'))], ['sky_col', Color(Tema.c('horizon'))], ['pass_col', Color(Tema.c('rail'))],

@@ -52,7 +52,7 @@ Constantes no topo de `game/race.gd`:
   joga mais para fora, diminuir faz a nave "dirigir sozinha".
 - **Asas**: mola `ROLLW`/`ROLLA` (chão/ar) e `ROLLZ` .7 (passa ~2% do ponto). O comando sobe em rampa (`STUP`, `STDN`): toque
   curto no teclado vira correção fina. O analógico tem curva `Inp.expo`; o piloto simulado compensa essa curva.
-- **Velocidade**: ladeira ±12% (`SLOPE`), asa inclinada até −7% (`BANKDRAG`, menos no drift), vácuo gradual até +12%.
+- **Velocidade**: ladeira ±12% (`SLOPE`), asa inclinada até −7% (`BANKDRAG`, menos no drift).
 - **Drift** (freio + curva): se a curva é mais fechada do que o drift aguenta (`vh`), ele freia de verdade. Antes acelerava e
   jogava na mureta. Carrega mais rápido em curva de verdade, avisa cada nível (som e vibração), tolera 0,2 s de dedo solto.
 - **No ar**: segurar o freio levanta o bico e plana (gravidade 75%, quase sem perder velocidade).
@@ -161,7 +161,7 @@ Constantes no topo de `game/race.gd`:
   -16 LUFS (400 ms), pico real ≤ -1,5 dBTP; laços a -20 LUFS, calculados em domínio circular (sem emenda) e sem nada útil acima de ~5 kHz,
   para aguentar pitch alto sem serrilhar. Depois rode `--import`. Medir: `python3 tools/audio/sfx_check.py [--sheet pasta]`.
 - **Equilíbrio e lógica**: `audio/efx.gd` (Efx); `Snd` é só a porta de entrada. `MIX` = dB por evento; `PRIO` = quem perde a voz (14 vozes centrais
-  + 8 com pan). Vácuo, giro de 90° e fenda chegam todos como `sfx('slip')`: o Efx separa pelo estado da nave. Eventos de rivais: o pan sai de
+  + 8 com pan). Giro de 90° e fenda chegam os dois como `sfx('knife')`: o Efx separa pelo estado da nave. Eventos de rivais: o pan sai de
   quem tem aquela proximidade (`Race.nearS`), por isso não mude a conta do volume em `nearR` sem olhar `Efx._from`.
 - **Barramentos**: Eng0/Eng1, World (rivais, mísseis, ambiência), Shots (Far = longe, abafado) → Fx (reverb só no túnel + compressor) → Master
   (limitador -1,5 dB). No navegador os efeitos de barramento não rodam; volume, pan dos rivais e altura são feitos no player.

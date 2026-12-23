@@ -153,11 +153,6 @@ def f(v):   # freio: as conchas do reversor batem e o jato vira para a frente
 def _whoosh(s, pk, f1, f2, f3, q=.9, low=.4):
     e = pts(s, [(0, 0), (pk * s, 1), (s, 0)]); e = np.sin(e * np.pi / 2) ** 2.4; c = pts(s, [(0, f1), (pk * s, f2), (s, f3)])
     n = pink(s); return mix((bp(n, c, q) * e, 1.0), (hp(lp(pink(s), c * .5), 60) * e, low), (bp(noise(s), c * 1.7, 1.2) * e ** 2, .12))
-@shot('slip')
-def f(v):   # vácuo: o ar da frente some e a nave é puxada
-    seed('slip'); s = 1.0; w = _whoosh(s, .42, 220, 1150, 380, 1.1, .7); t = T(s)
-    d = sine(pts(s, [(0, 55), (.42, 92), (1, 70)])) * pts(s, [(0, 0), (.4, 1), (1, 0)]) ** 2
-    return verb(mix((w, 1.0), (d, .3)), 1.0, .22, .012, 1500, 300, tail=.7)
 @shot('knife', 3)
 def f(v):   # giro de 90 graus: o ar cortado pela asa, com o servo do casco
     seed('knife%d' % v); s = .42; k = [1, .9, 1.1][v]; w = _whoosh(s, .3, 330 * k, 1750 * k, 420 * k, 1.0, .55)

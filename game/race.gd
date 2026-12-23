@@ -10,7 +10,7 @@ const HC := ['#9dff3b', '#3de0ff']
 const ITEMS := {missil=['Míssil', '#ff4d6d'], mina=['Mina', '#ff9a2e'], escudo=['Escudo', '#7df9ff'], turbo=['Turbo', '#ffe14d'], laser=['Laser', '#ff6bff']}
 const ITEMK := ['missil', 'mina', 'escudo', 'turbo', 'laser']
 # 22/12/2026: o Estevão achou o Normal muito fácil; o Normal passou a ser um pouco mais duro que o Difícil antigo, e o Difícil subiu junto
-const DIFF := [0.92, 0.975, 1.01]      # 1 = a mesma velocidade de base do jogador (todas as naves têm a mesma aceleração)
+const DIFF := [0.92, 0.965, 1.0]      # 1 = a mesma velocidade de base do jogador (todas as naves têm a mesma aceleração)
 const AICURVE := [0.78, 0.92, 0.94]     # quanto da aderência a IA usa nas curvas
 static var TURN := 2.6
 static var ASSIST := .55
@@ -615,7 +615,7 @@ static func updRace(dt: float) -> void:
 			var rw := ROLLA if r.air else ROLLW      # as asas têm inércia: mola amortecida, com um leve passar do ponto
 			r.bankW += ((tgtB - r.bankA) * rw * rw - 2 * ROLLZ * rw * r.bankW) * dt; r.bankA += r.bankW * dt; r.ab = ab
 			var kn: int = inp.get("kn", 0); r.knA = r.knA + (kn * PI / 2 - r.knA) * minf(1, 10 * dt)
-			if kn and not r.knW and r.human: Snd.sfx('slip')
+			if kn and not r.knW and r.human: Snd.sfx('knife')
 			r.knW = kn
 			if ab and not r.air: r.v -= r.v * .5 * dt
 		if r.spin > 0 or r.stun > 0: r.bankW *= 1 - 6 * dt
@@ -744,7 +744,7 @@ static func updRace(dt: float) -> void:
 				if not (kf > .8 and absf(r.d - Trk.slotC(o, r.d)) < o.hw) and r.h < 14: crashObs(r)
 				elif not r.slotOk:
 					r.slotOk = 1
-					if r.human: Snd.sfx('slip')
+					if r.human: Snd.sfx('knife')
 			elif ob.type == 'gate' and absf(r.d - o.c) < o.hw + mg and r.h < 5: crashObs(r)
 			elif ob.type == 'pend' and absf(r.d - o.c) < 3.6 - 2 * kf and r.h < 4: crashObs(r)
 			elif ob.type == 'piston' and ((ob.side > 0 and r.d > o.face - mg) or (ob.side < 0 and r.d < o.face + mg)) and r.h < 4: crashObs(r)

@@ -92,7 +92,7 @@ static func start(n: String) -> void:
 ## nenhuma nave pode furar o piso, em nenhuma inclinação (--test=asa imprime a menor folga de cada uma)
 static func _asa() -> void:
 	var r: Dictionary = G.race.racers[0].duplicate(); r.sc = 1.35; r.drift = 0; r.spin = 0.0
-	for m in 5:
+	for m in Ships.N:
 		r.model = m; var lo := 1e9
 		for q in range(-24, 25):
 			r.knA = 0.0; r.bankA = q * PI / 48; var B := Rd.shipBasis(r, G.race.T); var X := Transform3D(Basis(B.F, B.U, B.R) * 1.45 * r.sc, B.pos)

@@ -303,7 +303,7 @@ static func drawOct(c, pos: Vector3, F: Vector3, U: Vector3, R: Vector3, a: floa
 # ---------- naves ----------
 const SHIP := [Vector3(3.4, .35, 0), Vector3(-2, 0, -2.1), Vector3(-2, 0, 2.1), Vector3(-1.5, .55, 0), Vector3(-2.3, 1.5, 0), Vector3(-.4, -.35, 0), Vector3(-1.3, .25, -.9), Vector3(-1.3, .25, .9), Vector3(.6, .75, 0)]
 const SHIPE := [[0, 1], [0, 2], [1, 6], [6, 3], [3, 7], [7, 2], [0, 8], [8, 3], [3, 4], [4, 8], [0, 5], [5, 1], [5, 2], [1, 2]]
-const MNAMES := ['Flecha', 'Catamarã', 'Agulha', 'Manta', 'Martelo']
+static var MNAMES: Array = Ships.NAMES
 
 static func models() -> Array: return Ships.models()
 static var SHIPS: Array = [Transform3D(), Transform3D(), Transform3D(), Transform3D(), Transform3D(), Transform3D(), Transform3D(), Transform3D(), Transform3D(), Transform3D()]        # base de cada nave neste quadro (vaga = r.id), usada pelo shader
@@ -336,7 +336,7 @@ static func shipBasis(r: Dictionary, T: Trk.TrackT) -> Dictionary:
 	var pit: float = r.pit
 	if pit: F = Trk.vrot(F, R, pit); U = Trk.vrot(U, R, pit)
 	# inclinada (curva ou giro de 90°) a nave sobe o bastante para a ponta da asa passar acima do piso
-	var M: Dictionary = Ships.models()[r.model % 5]; var sc: float = r.sc * 1.45
+	var M: Dictionary = Ships.models()[r.model % Ships.N]; var sc: float = r.sc * 1.45
 	var y: float = hoverOf(r) + r.h + r.hb + sin(r.bob * .6) * .38 + sin(r.bob * 1.7) * .12
 	y = maxf(y, (M.span * absf(sin(roll)) + M.keel * absf(cos(roll))) * sc + .7)
 	var pos = fm.p + fm.R * r.d + fm.U * y
@@ -360,14 +360,14 @@ static func drawShip(c: Cam, r: Dictionary, T: Trk.TrackT) -> void:
 	var dist: float = (B.pos - c.pos).length()
 	if dist > c.far: return
 	if r.inv > 0 and int(floor(r.inv * 12)) % 2: return
-	var M: Dictionary = models()[r.model % 5]; var sc: float = r.sc * 1.45
+	var M: Dictionary = models()[r.model % Ships.N]; var sc: float = r.sc * 1.45
 	var Bp: Vector3 = B.pos; var BF: Vector3 = B.F; var BU: Vector3 = B.U; var BR: Vector3 = B.R
 	var X := Transform3D(Basis(BF * sc, BU * sc, BR * sc), Bp)
 	var Wf := func(v: Vector3) -> Vector3: return X * Vector3(v.x, v.y - .45, v.z)
 	var far: bool = dist > c.far * .3
 	var slot: int = r.id % 10; var rc := Color.html(r.col)
 	SHIPS[slot] = X
-	D.add_tmpl(_tmpl(M, r.model % 5, r.col, far, slot))
+	D.add_tmpl(_tmpl(M, r.model % Ships.N, r.col, far, slot))
 	# casco sólido
 	var mi: MeshInstance3D = VIEW.ships[slot]
 	if mi.mesh != M.mesh: mi.mesh = M.mesh

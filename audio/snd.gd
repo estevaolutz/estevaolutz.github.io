@@ -8,7 +8,8 @@ static var TEMPO := 128
 static var engines: Array = []
 static var inst: Node = null
 static var _streams := {}
-const TONE := [{b=1.0, w=1.0, h=1.5, g=1.0}, {b=.8, w=.82, h=2.0, g=1.2}, {b=1.25, w=1.3, h=1.5, g=.8}, {b=.9, w=1.05, h=1.33, g=1.0}, {b=.7, w=.7, h=2.5, g=1.35}]
+const TONE := [{b=1.0, w=1.0, h=1.5, g=1.0}, {b=.8, w=.82, h=2.0, g=1.2}, {b=1.25, w=1.3, h=1.5, g=.8}, {b=.9, w=1.05, h=1.33, g=1.0}, {b=.7, w=.7, h=2.5, g=1.35},
+	{b=1.1, w=1.12, h=1.5, g=.95}, {b=1.32, w=1.4, h=1.5, g=.8}, {b=1.16, w=1.2, h=1.5, g=.9}, {b=.85, w=.95, h=1.33, g=1.05}, {b=.76, w=.78, h=2.5, g=1.25}]      # as 5 novas usam os mesmos laços em outra altura
 
 func _ready() -> void:
 	inst = self

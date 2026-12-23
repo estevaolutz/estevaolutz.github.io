@@ -93,6 +93,9 @@ Constantes no topo de `game/race.gd`:
 - **Pedidos de 22/12/2026, 23h42** (não regredir): sem vácuo, sem pulso, sem nomes de naves na corrida (nem lista, nem etiqueta) e sem mensagens de quem acertou, passou ou
   colou. Às 23h56 pediu NENHUMA mensagem durante a corrida: `Race.msg` não existe mais; ficam só a contagem da largada e os mostradores. Toda parede de fenda tem DUAS fendas (`c`, `c2`; `Trk.slotC` = a mais perto). Fileiras extras de
   caixas em `Race._more_items`. Obstáculo: velocidade ×0,3, giro de 0,8 s e 30 de energia. Mureta (só jogador): `WALLHIT`, `WALLDRAG`, `WALLEN`, quase sem quique.
+- **Menus (23/12/2026, não regredir)**: NENHUM menu rola. Tudo cabe numa tela só; `Ui._fit` encolhe a tela inteira se a janela for pequena demais, e `Ui.autofs` encolhe texto que não cabe
+  no quadro. Escolha de pista: cartões (`Ui._card`), um clique passa ao próximo valor e dá a volta. Conferir em 1280×720, 1024×576, 860×430 e 740×360.
+- **Naves e cores (23/12/2026)**: 10 modelos (`Ships.N`, `Ships.NAMES`) e 10 cores (`Race.CORES`); o jogador escolhe a dele (`cfg.ship1/2`, `cfg.col1/2`) e ninguém repete nave nem cor na corrida (`Race._livre`).
 - **"A nave dirige sozinha"**: a causa era o campo da mureta (segurava a nave na curva em velocidade máxima) e a ajuda da inclinação (.58). Hoje o campo é só da IA,
   `HELP` .46, `LAT` 125 e `CENT` 1,2. Provar com `--test=fis_solta` (só acelera, sem virar): tem de ficar uns 40% mais lento que `fis_solo`.
 - **Rivais (23h57)**: todas as naves têm a mesma velocidade (98 m/s) e aceleração de base; rival = `DIFF` × 0,965–1,015, Chefe +3,5%. O elástico de quem vem atrás caiu de até

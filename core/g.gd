@@ -17,7 +17,7 @@ static var champ = null
 static var demoI := 0
 static var selIdx := 0
 static var records := {}        # cf_rec
-static var cfg := {players=1, ai=5, laps=3, diff=1, auto=0, gm='race', ship1=0, ship2=3, cock=[0, 0], perf='auto', dir='tilt', sens=1, tauto=1}      # dir, sens e tauto: só no celular sem joystick
+static var cfg := {players=1, ai=5, laps=3, diff=1, auto=0, gm='race', ship1=0, ship2=3, col1=0, col2=1, cock=[0, 0], perf='auto', dir='tilt', sens=1, tauto=1}      # dir, sens e tauto: só no celular sem joystick
 static var LEVE := false        # modo gráfico leve (Android barato)
 static var SL := 0.0            # recorte da câmera do celular: margem à esquerda e à direita
 static var SR := 0.0

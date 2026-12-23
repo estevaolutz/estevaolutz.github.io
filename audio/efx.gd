@@ -264,7 +264,7 @@ static func _world(R: Dictionary, dt: float) -> void:
 static func _rival(o: Dictionary, n: Dictionary) -> void:
 	var r: Dictionary = n.o; var app: float = (n.h.v - r.v) if n.ds > 0 else (r.v - n.h.v); var k: float = maxf(0, 1 - n.a / 70)
 	o.tg = k * k * .12 * clampf(.25 + r.v / 95, 0, 1.1) * (1.35 if r.boost > 0 else 1.0); o.pan = _side(r.s, r.d)
-	o.ps = Snd.TONE[r.model % 5].b * (.55 + r.v / 170) * clampf(340 / (340 - app * 1.8), .65, 1.5)
+	o.ps = Snd.TONE[r.model % Snd.TONE.size()].b * (.55 + r.v / 170) * clampf(340 / (340 - app * 1.8), .65, 1.5)
 
 # ---------- motor do jogador ----------
 const LAY := ['brk', 'lo', 'hi', 'wh', 'jet', 'off', 'ab', 'drift', 'wind', 'tun']
@@ -286,7 +286,7 @@ static func engine_upd(e: Dictionary, r: Dictionary, R: Dictionary, rev := -1.0)
 	# pisar, soltar e frear têm som próprio (22/12/2026); o empurrão (sur) enche o jato logo depois de pisar e some em ~1 s
 	var br: float = r.brL if on else 0.0; var pt := 1 if thr > .5 else 0; var pb := 1 if br > .5 else 0; var sv: float = e.base / .92
 	if on > 0:
-		if pt and not e.pt and e.load < .45: e.sur = 1.0; shot('thr', sv * (.55 + .45 * clampf(1 - v / 120, 0, 1)), null, 1, Snd.TONE[r.model % 5].b)
+		if pt and not e.pt and e.load < .45: e.sur = 1.0; shot('thr', sv * (.55 + .45 * clampf(1 - v / 120, 0, 1)), null, 1, Snd.TONE[r.model % Snd.TONE.size()].b)
 		elif e.pt and not pt and e.load > .6 and v > 30: shot('lift', sv * clampf(v / 95, .3, 1))
 		if pb and not e.pb and v > 25: shot('brk', sv * clampf(v / 90, .35, 1))
 	e.pt = pt; e.pb = pb; e.sur = maxf(0, e.sur - dt * 1.1); var push := clampf(1 - v / 105, 0, 1) * thr      # push: quanto a nave ainda está ganhando velocidade

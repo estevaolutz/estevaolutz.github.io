@@ -5,8 +5,17 @@ class_name Race
 ## A corrida (race) e cada nave (r) são Dictionary com os MESMOS campos do JS (todos criados em startRace).
 
 const AIN := ['Vulto', 'Faísca', 'Cometa', 'Órbita', 'Prisma', 'Neblina', 'Zênite']
-const AIC := ['#ff8a3d', '#ff4d4d', '#c86bff', '#f2f2f2', '#ffd23d', '#59ffb4', '#ff7fd1']
-const HC := ['#9dff3b', '#3de0ff']
+const AIC := [4, 2, 6, 7, 3, 9, 5]      # cor preferida de cada rival (índice em CORES); se o jogador pegou, usa uma livre
+const AIM := [9, 5, 2, 7, 6, 3, 8]      # nave preferida de cada rival
+## primeiro da lista de preferência que ainda está livre
+static func _livre(pref: int, used: Array, n: int) -> int:
+	if not used.has(pref): used.append(pref); return pref
+	for k in [8, 1, 0, 9, 5, 7, 6, 3, 2, 4]:
+		if k < n and not used.has(k): used.append(k); return k
+	return pref
+## cores das naves: o jogador escolhe a dele; ninguém repete cor nem modelo na mesma corrida (23/12/2026)
+const CORES := [['Verde', '#9dff3b'], ['Ciano', '#3de0ff'], ['Vermelho', '#ff4040'], ['Laranja', '#ff8a2a'], ['Dourado', '#ffd700'], ['Rosa', '#ff6cc4'], ['Roxo', '#a85cff'], ['Branco', '#f4f4f4'], ['Azul', '#4a7dff'], ['Menta', '#1fd9a0']]
+static func hcol(p: int) -> String: return CORES[int(G.cfg.get('col' + str(p + 1), p)) % CORES.size()][1]
 const ITEMS := {missil=['Míssil', '#ff4d6d'], mina=['Mina', '#ff9a2e'], escudo=['Escudo', '#7df9ff'], turbo=['Turbo', '#ffe14d'], laser=['Laser', '#ff6bff']}
 const ITEMK := ['missil', 'mina', 'escudo', 'turbo', 'laser']
 # 22/12/2026: o Estevão achou o Normal muito fácil; o Normal passou a ser um pouco mais duro que o Difícil antigo, e o Difícil subiu junto
@@ -63,7 +72,8 @@ static func startRace(def: Dictionary, opt := {}) -> void:
 		laps=(99 if opt.get("demo") else (999 if (gm == 'elim' or gm == 'battle') else int(G.cfg.laps))), time=(0.0 if opt.get("demo") else -3.6), racers=[], boxes=[], missiles=[], mines=[], fx=[], beams=[], rings=[], blasts=[], lands=[], order=[], end=0.0,
 		cams=[], focus=0, beeps=4, trT=0.0}
 	G.race = R
-	var order := []
+	var order := []; var usedM := []; var usedC := []
+	for p in humans: usedM.append(int(G.cfg.get('ship' + str(p + 1), 0)) % Ships.N); usedC.append(int(G.cfg.get('col' + str(p + 1), p)) % CORES.size())
 	for k in nAI: order.append({ai=k})
 	for k in humans: order.append({h=k})
 	for k in order.size():
@@ -74,15 +84,15 @@ static func startRace(def: Dictionary, opt := {}) -> void:
 		var hi: int = o.get("h", -1)
 		var r := {id=k, s=s, lap=-1, d=d, v=0.0, h=0.0, vh=0.0, air=0, fall=0.0, spin=0.0, spinA=0.0, stun=0.0, shield=0.0, boost=0.0, inv=0.0, item=null, roll=0.0, sv=0.0, bob=randf() * 6,
 			pers=pers, en=EMAX, lt=0, w=0.0, ab=0.0, bankA=0.0, vd=0.0, drift=0, dc=0.0, lives=3, out=0, tl=(T.L / 6 / 58 + 10 if gm == 'tt' else 0.0), cpi=0, gh=[], ghT=0.0, alT=0.0, pd=0,
-			psi=0.0, human=not isAI, pi=hi, model=(int(G.cfg.get('ship' + str(hi + 1), 0)) % 5 if not isAI else [1, 4, 2, 1, 4, 3, 0][o.ai % 7]), trail=[], shake=0.0, flash=0.0,
-			name=(('Jogador ' + str(hi + 1)) if humans > 1 else 'Você') if not isAI else AIN[o.ai % 7], col=HC[hi] if not isAI else AIC[o.ai % 7],
+			psi=0.0, human=not isAI, pi=hi, model=(int(G.cfg.get('ship' + str(hi + 1), 0)) % Ships.N if not isAI else _livre(AIM[o.ai % 7], usedM, Ships.N)), trail=[], shake=0.0, flash=0.0,
+			name=(('Jogador ' + str(hi + 1)) if humans > 1 else 'Você') if not isAI else AIN[o.ai % 7], col=hcol(hi) if not isAI else CORES[_livre(AIC[o.ai % 7], usedC, CORES.size())][1],
 			skill=(.97 if opt.get("demo") else DIFF[int(G.cfg.diff)]) * (.965 + randf() * .05), off=(randf() * 2 - 1) * 15, useT=0.0, fin=0, ft=0.0, lapT=0.0, best=0.0, rank=k + 1, prevFire=0,
 			sc=1.0, hb=0.0, hbv=0.0, pit=0.0, wob=0.0, wobT=0.0, bnc=0, field=0.0, gapK=0, thrL=0.0, knA=0.0, knW=0, lane=0, slotOk=0, wallF=0.0, wh=0, falls=0, fl=[], expl=0,
 			cmW=0, prevTb=0, bst=0, lowW=0, prank=0, behind=0, ghd=null, fp=Vector3.ZERO, fF=Vector3(1, 0, 0), fU=Vector3(0, 1, 0), fv=Vector3.ZERO, outT=0.0, dnf=0, bank=0.0,
 			bankW=0.0, stS=0.0, slS=0.0, drT=0.0, dlv=0, calm=0.0, goT=9.0, acP=0, goD=randf() * .45, offT=0.0, hw=2.0, bmpT=0.0, rumT=0.0, cvT=0.0, gv=0.0, mxl=-1, wT=0.0, brL=0.0}
 		if pers == 'chefe':
-			r.name = 'Chefe ' + r.name; r.col = '#ffd700'; r.skill *= 1.035; r.sc = 1.35; r.model = 2
-		r.hw = Ships.models()[r.model % 5].span * 1.45 * r.sc
+			r.name = 'Chefe ' + r.name; r.skill *= 1.035; r.sc = 1.35
+		r.hw = Ships.models()[r.model % Ships.N].span * 1.45 * r.sc
 		R.racers.append(r)
 	if gm != 'tt':
 		var its: Array = T.items.duplicate()
@@ -896,7 +906,7 @@ static func camFor(r: Dictionary, vx: float, vy: float, vw: float, vh: float, id
 		if r.shake > 0: tgtP = tgtP + Vector3((randf() - .5) * r.shake * 5, (randf() - .5) * r.shake * 5, (randf() - .5) * r.shake * 5)
 		look = fm.p + fm.R * r.d + fm.U * (Rd.HOVER + 2 + cam.y + cam.ly) + fm.F * 12 + fm.R * cam.lx; up = Trk.vrot(fm.U, fm.F, r.bank * .18)
 	if r.human and G.cfg.get("cock") is Array and G.cfg.cock[r.pi] and not (r.fall > 0 or r.out):
-		var B := Rd.shipBasis(r, T); var sc: float = r.sc * 1.45; var M: Dictionary = Rd.models()[r.model % 5]; var cz: float = M.cz
+		var B := Rd.shipBasis(r, T); var sc: float = r.sc * 1.45; var M: Dictionary = Rd.models()[r.model % Ships.N]; var cz: float = M.cz
 		var p: Vector3 = B.pos + B.U * ((cz * .85 + .35) * sc) + B.F * (.6 * sc); var sh: float = r.shake * 1.2 + minf(.06, r.v / 2500)
 		if sh > 0: p = p + B.U * ((randf() - .5) * sh) + B.R * ((randf() - .5) * sh)
 		var cu := Trk.vrot(B.fm.U, B.F, r.bankA * .45 + r.knA); cam = {p=p, u=cu}; R.cams[idx] = cam

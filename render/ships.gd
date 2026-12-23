@@ -1,5 +1,5 @@
 class_name Ships
-## As cinco naves, redesenhadas em 21/12/2026: casco sólido e escuro com luz de contorno (shaders/ship.gdshader) e só
+## As cinco primeiras naves (as outras cinco estão no fim), redesenhadas em 21/12/2026: casco sólido e escuro com luz de contorno (shaders/ship.gdshader) e só
 ## as linhas que importam em neon (o que fica atrás do casco não aparece mais). Mesmos nomes, tamanhos, posição dos
 ## motores e altura da cabine (cz) de antes: câmera de cockpit e colisões não mudaram.
 ## Eixos do modelo: x = frente, y = cima, z = direita. Tudo desce 0,45 no fim, como no original.
@@ -199,7 +199,73 @@ static func martelo() -> Dictionary:
 	m.nav = [[3.65, 1.28, -2.95, 'navR'], [3.65, 1.28, 2.95, 'navG']]; m.strobe = [-3.45, 2.12, 0]
 	return m.done()
 
+# ---------- naves novas (23/12/2026): com elas são 10, e nenhuma se repete na mesma corrida ----------
+static func falcao() -> Dictionary:      # asas enflechadas para a FRENTE e cauda dupla
+	var m := M3.new(); m.cz = 2.1
+	m.loft([[4.7, .02, .02, .42, 0], [3.4, .3, .24, .44, 0], [1.4, .52, .42, .48, 0], [-.8, .72, .48, .5, 0], [-2.3, .74, .44, .5, 0], [-2.8, .66, .4, .5, 0]], 0.0, [0, 180, 50, 130], [1, 4], 3.0)
+	m.loft([[3.0, .02, .02, .74, 0], [2.2, .25, .24, .84, 0], [1.1, .32, .32, .92, 0], [-.3, .16, .16, .9, 0]], 1.0, [90, 25, 155], [2], 2.0, 2)
+	m.plate([[-.1, .46, .6], [1.9, .34, 3.75], [1.0, .34, 3.95], [-2.2, .46, .7]], Vector3(0, .055, 0), true, .16)
+	m.plate([[2.3, .1, 3.8], [1.9, .75, 3.95], [.6, .75, 3.95], [.7, .1, 3.85]], Vector3(0, 0, .035), true)
+	m.plate([[-1.3, .8, .5], [-2.6, 1.95, 1.25], [-3.2, 1.95, 1.25], [-2.7, .8, .55]], Vector3(0, .0, .04), true, .18)
+	m.plate([[-2.0, .44, .75], [-2.9, .4, 1.9], [-3.4, .4, 1.9], [-2.8, .44, .75]], Vector3(0, .04, 0), true)
+	for sd in [1, -1]: m.nozzle(-3.05, .5, .36 * sd, .33)
+	m.nav = [[2.2, .4, -3.95, 'navR'], [2.2, .4, 3.95, 'navG']]; m.strobe = [-3.1, 2.0, 0]
+	return m.done()
+
+static func vespa() -> Dictionary:       # corpo curto e quatro asas em X, com um motor em cada ponta
+	var m := M3.new(); m.cz = 2.1
+	m.loft([[3.4, .02, .02, .7, 0], [2.6, .42, .36, .7, 0], [1.0, .72, .6, .74, 0], [-.8, .6, .52, .74, 0], [-2.2, .26, .24, .74, 0], [-3.5, .08, .08, .8, 0]], 0.0, [0, 180, 270], [1, 2, 3], 2.0)
+	m.loft([[2.5, .02, .02, 1.0, 0], [1.8, .32, .26, 1.1, 0], [.8, .4, .34, 1.2, 0], [-.3, .2, .16, 1.16, 0]], 1.0, [90, 25, 155], [2], 2.0, 2)
+	for q in [[1.0, 2.25, 2.6], [.45, -.1, 3.0]]:
+		m.plate([[.9, q[0], .5], [-.5, q[1], q[2]], [-1.5, q[1], q[2]], [-1.1, q[0], .5]], Vector3(0, .045, 0), true, .18)
+		for sd in [1, -1]:
+			m.loft([[1.1, .02, .02, q[1], q[2] * sd], [.4, .17, .17, q[1], q[2] * sd], [-1.2, .24, .24, q[1], q[2] * sd], [-1.7, .2, .2, q[1], q[2] * sd]], 0.0, [90, 270], [2], 2.0)
+			m.nozzle(-1.95, q[1], q[2] * sd, .22, .3)
+	m.plate([[-2.0, .85, 0], [-3.2, 1.7, 0], [-3.7, 1.7, 0], [-3.4, .85, 0]], Vector3(0, 0, .05), false, .2)
+	m.nav = [[1.1, 2.25, -2.6, 'navR'], [1.1, 2.25, 2.6, 'navG']]; m.strobe = [-3.6, 1.75, 0]
+	return m.done()
+
+static func tridente() -> Dictionary:    # três lanças ligadas por uma travessa
+	var m := M3.new(); m.cz = 2.1
+	m.loft([[5.4, .01, .01, .5, 0], [3.6, .2, .18, .52, 0], [1.0, .4, .36, .56, 0], [-1.4, .5, .44, .56, 0], [-2.9, .4, .38, .56, 0]], 0.0, [0, 90, 180], [1, 3], 2.4)
+	m.loft([[1.9, .02, .02, .8, 0], [1.1, .24, .22, .92, 0], [0, .3, .28, .98, 0], [-1.1, .1, .1, .94, 0]], 1.0, [90, 25, 155], [2], 2.0, 2)
+	for sd in [1, -1]:
+		m.loft([[4.3, .01, .01, .3, 2.3 * sd], [3.0, .15, .14, .32, 2.3 * sd], [.4, .26, .26, .36, 2.3 * sd], [-1.9, .3, .3, .38, 2.3 * sd], [-2.5, .24, .24, .38, 2.3 * sd]], 0.0, [90, 90 - 90 * sd], [1, 3], 2.4)
+		m.nozzle(-2.75, .38, 2.3 * sd, .26, .3)
+	m.plate([[.9, .5, .35], [.1, .4, 2.15], [-1.0, .4, 2.15], [-.5, .5, .4]], Vector3(0, .06, 0), true, .16)
+	m.plate([[-1.5, .5, .4], [-1.6, .42, 2.1], [-2.2, .42, 2.1], [-2.5, .5, .4]], Vector3(0, .05, 0), true)
+	m.plate([[-1.2, .6, 2.3], [-2.3, 1.75, 2.75], [-2.9, 1.75, 2.75], [-2.4, .6, 2.3]], Vector3(0, 0, .04), true, .2)
+	m.plate([[-.6, .36, 2.5], [-1.6, .2, 3.6], [-2.2, .2, 3.6], [-2.0, .36, 2.5]], Vector3(0, .04, 0), true)
+	m.nozzle(-3.15, .56, 0, .38)
+	m.nav = [[-1.9, .22, -3.62, 'navR'], [-1.9, .22, 3.62, 'navG']]; m.strobe = [-2.8, 1.8, 2.75]
+	return m.done()
+
+static func lua() -> Dictionary:         # meia-lua com as pontas para a frente
+	var m := M3.new(); m.cz = 2.1
+	m.loft([[2.7, .02, .02, .5, 0], [1.9, .4, .3, .52, 0], [.4, .66, .46, .56, 0], [-1.4, .62, .44, .56, 0], [-2.5, .4, .32, .54, 0]], 0.0, [0, 180, 50, 130], [1, 3], 2.4)
+	m.loft([[1.8, .02, .02, .86, 0], [1.1, .3, .26, .96, 0], [.1, .36, .32, 1.02, 0], [-1.1, .12, .12, .98, 0]], 1.0, [90, 25, 155], [2], 2.0, 2)
+	m.plate([[-.3, .5, .3], [-.1, .48, 1.2], [.6, .42, 2.2], [1.8, .34, 3.0], [3.7, .28, 3.55], [2.2, .28, 3.85], [.5, .32, 3.65], [-1.0, .38, 2.9], [-2.1, .46, 1.6], [-2.5, .5, .3]], Vector3(0, .08, 0), true, .14)
+	m.plate([[.1, .4, 3.62], [-1.1, 1.2, 3.75], [-1.7, 1.2, 3.7], [-1.0, .4, 3.0]], Vector3(0, 0, .04), true, .2)
+	for sd in [1, -1]:
+		m.nozzle(-2.55, .5, 1.05 * sd, .3)
+	m.nozzle(-2.8, .54, 0, .32)
+	m.nav = [[3.7, .3, -3.55, 'navR'], [3.7, .3, 3.55, 'navG']]; m.strobe = [-1.6, 1.25, 3.72]
+	return m.done()
+
+static func delta() -> Dictionary:       # triângulo em dois andares, com quatro bocais em linha
+	var m := M3.new(); m.cz = 2.1
+	m.plate([[4.6, .36, .05], [3.4, .36, .55], [-2.0, .34, 3.5], [-2.7, .34, 3.4], [-2.4, .38, 1.9], [-2.7, .4, .05]], Vector3(0, .09, 0), true, .12)
+	m.plate([[2.6, .58, .05], [1.6, .58, .5], [-1.7, .6, 1.75], [-2.4, .6, 1.6], [-2.4, .6, .05]], Vector3(0, .1, 0), true, .14)
+	m.loft([[2.2, .02, .02, .74, 0], [1.3, .3, .26, .84, 0], [.2, .38, .34, .92, 0], [-1.4, .16, .14, .84, 0]], 1.0, [90, 25, 155], [2], 2.2, 2)
+	m.plate([[-.7, .4, 2.35], [-2.1, 1.6, 2.6], [-2.9, 1.6, 2.6], [-2.5, .4, 2.4]], Vector3(0, 0, .045), true, .2)
+	m.box(-2.75, -2.1, .22, .78, .12, 1.55, 3.0, 1)
+	for z in [-1.25, -.45, .45, 1.25]: m.nozzle(-2.95, .5, z, .26)
+	m.nav = [[-2.2, .4, -3.5, 'navR'], [-2.2, .4, 3.5, 'navG']]; m.strobe = [-2.8, 1.65, 2.6]
+	return m.done()
+
+const N := 10
+const NAMES := ['Flecha', 'Catamarã', 'Agulha', 'Manta', 'Martelo', 'Falcão', 'Vespa', 'Tridente', 'Lua', 'Delta']
 static var LIST: Array = []
 static func models() -> Array:
-	if LIST.is_empty(): LIST = [flecha(), catamara(), agulha(), manta(), martelo()]
+	if LIST.is_empty(): LIST = [flecha(), catamara(), agulha(), manta(), martelo(), falcao(), vespa(), tridente(), lua(), delta()]
 	return LIST

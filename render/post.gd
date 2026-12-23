@@ -49,11 +49,12 @@ static func update(dt: float, cam, boost: float) -> void:
 				var z := clampf(30.0 / q.z, .12, 1.6); var u: float = w.t / .7
 				buf[i] = Vector4(cam.cx + q.x / q.z * cam.foc, cam.cy - q.y / q.z * cam.foc, (1 - pow(1 - u, 2.2)) * 420 * z * sqrt(w.f), 17 * w.f * z * pow(1 - u, 1.6)); any = true
 		i += 1
-	var a := ab * .012 + turbo * .006
+	var ck: float = .2 if cam != null and cam.cock else 1.0      # de dentro, a cabine fica nítida no turbo
+	var a := (ab * .012 + turbo * .006) * ck
 	dist.visible = lv > 0 and cam != null and (any or a > .0004)
 	if dist.visible:
 		var dm: ShaderMaterial = dist.material
-		dm.set_shader_parameter("world", vs); dm.set_shader_parameter("waves", buf); dm.set_shader_parameter("aber", a); dm.set_shader_parameter("blur", turbo if lv == 2 else 0.0)
+		dm.set_shader_parameter("world", vs); dm.set_shader_parameter("waves", buf); dm.set_shader_parameter("aber", a); dm.set_shader_parameter("blur", turbo if lv == 2 and ck == 1.0 else 0.0)
 	var om: ShaderMaterial = over.material
 	om.set_shader_parameter("aspect", vs.x / maxf(1, vs.y)); om.set_shader_parameter("vig", 0.0 if lv == 0 else .5); om.set_shader_parameter("flash", fl)
 	over.visible = lv > 0 or fl.a > .01

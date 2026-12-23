@@ -1102,10 +1102,10 @@ static func drawRace() -> void:
 static func drawOverlay(view) -> void:
 	var R: Dictionary = G.race; var v: Dictionary = view.data; var c: Rd.Cam = view.cam
 	var rr: Dictionary = v.r
-	if c.cock: Hud.cockpit(rr, v)
+	if c.cock: Hud.telas(rr, view)
 	if rr.flash > 0 and R.humans > 1:       # com uma vista só, o clarão é do Post
 		Cv.fill_style = Color(1, 70 / 255.0, 110 / 255.0, rr.flash * .22); Cv.fill_rect(v.x, v.y, v.w, v.h)
-	if not R.demo: Hud.hud(rr, v)
+	if not R.demo: Hud.hud(rr, v, c.cock == 1)
 
 static func champTracks(w := -1) -> Array:
 	if w < 0: w = int(G.champ.w)

@@ -63,7 +63,9 @@ static func start(n: String) -> void:
 		'telachamp': Ui.showScreen('champ'); return
 		'ctl': Ui.openCtl('menu'); return
 	var sc: Array = SC.get(n, [0, 100]); var tr: int = sc[0]
-	G.cfg.players = 1; G.cfg.gm = 'race'; G.cfg.ai = 5; G.cfg.cock = [0, 0]; G.cfg.auto = 0
+	G.cfg.players = 1; G.cfg.gm = 'race'; G.cfg.ai = 5; G.cfg.cock = [int(_arg('cock', 0)), int(_arg('cock', 0))]; G.cfg.auto = 0      # --cock=1 [--nave=N --cor=N --j2=1 --est=1..3]: vista de dentro
+	if _arg('j2', 0) > 0: G.cfg.players = 2
+	if _arg('nave', -1) >= 0: G.cfg.ship1 = int(_arg('nave', 0)); G.cfg.col1 = int(_arg('cor', _arg('nave', 0)))
 	if n.begins_with('ia'): tr = int(n.substr(2)); G.cfg.laps = 2; G.cfg.ai = 6
 	if n.begins_with('ver'): tr = int(n.substr(3))
 	if n.begins_with('cons'): tr = int(n.substr(4))
@@ -96,7 +98,7 @@ static func start(n: String) -> void:
 	match n:
 		'reta', 'giro90': Inp.KEYS['KeyW'] = 1
 		'cockpit':
-			Inp.KEYS['KeyW'] = 1; G.cfg.cock = [1, 0]
+			Inp.KEYS['KeyW'] = 1; G.cfg.cock = [1, 1]
 		'loop', 'tubo', 'espiral', 'portoes', 'fendas', 'pendulos':
 			Inp.KEYS['KeyW'] = 1
 			var piece := {loop='loopG', tubo='tubo', espiral='espiralS', portoes='portoes', fendas='fendas', pendulos='pendulos'}[n] as String
@@ -116,6 +118,13 @@ static func _asa() -> void:
 
 static func tick() -> void:
 	f += 1
+	var es := int(_arg('est', 0))      # 1 = inclinada com turbo e fase, 2 = míssil chegando e pouca energia, 3 = escudo, turbo da volta e item
+	if es > 0 and G.race != null:
+		for r in G.race.racers:
+			if not r.human: continue
+			if es == 1: r.bankA = .7; r.boost = .5; r.fase = 3.0; r.item = 'missil'; r.drift = 1; r.dc = 2.5
+			elif es == 2: r.lock = .6; r.en = 30.0; r.item = null; r.bankA = -.5
+			else: r.shield = 4.0; r.lt = 1; r.item = 'mina'; r.en = 80.0
 	if OS.get_cmdline_user_args().has("--custo") and f % 100 == 0:      # chamadas de desenho e triângulos do quadro inteiro
 		print("custo res://: ", " chamadas=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " primitivas=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
 	if name == 'giro90' and f > 20: Inp.KEYS['KeyC'] = 1

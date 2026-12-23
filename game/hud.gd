@@ -13,40 +13,67 @@ static func plate(x: float, y: float, w: float, h: float, rad := 14.0, a := .5) 
 		var b := StyleBoxFlat.new(); b.bg_color = Color(.022, .014, .06, a); b.border_color = Color(.72, .66, 1, .16); b.set_border_width_all(1); b.set_corner_radius_all(int(rad)); b.corner_detail = 10; _sb[key] = b
 	Cv.ci.draw_style_box(_sb[key], Rect2(x, y, w, h))
 
-static func cockpit(r: Dictionary, v: Dictionary) -> void:
-	var x: float = v.x; var y: float = v.y; var w: float = v.w; var h: float = v.h; var col: String = r.col
-	Cv.save()
-	# painel inferior
-	var dy := y + h * .9; var dm := y + h * .82
-	Cv.begin_path(); Cv.move_to(x, y + h); Cv.line_to(x, dy); Cv.quadratic_curve_to(x + w * .22, dy, x + w * .32, dm); Cv.line_to(x + w * .68, dm); Cv.quadratic_curve_to(x + w * .78, dy, x + w, dy); Cv.line_to(x + w, y + h); Cv.close_path()
-	Cv.fill_style = 'rgba(9,5,24,.95)'; Cv.fill(); Cv.stroke_style = col; Cv.line_width = 2; Cv.shadow_color = col; Cv.shadow_blur = 10; Cv.stroke()
-	# estrutura da cabine: colunas com volume, filete de luz por dentro
-	Cv.shadow_blur = 0; Cv.fill_style = 'rgba(9,5,24,.93)'
-	for q in 2:
-		var X := func(k: float) -> float: return x + w * (k if q == 0 else 1 - k)
-		Cv.begin_path(); Cv.move_to(X.call(.32), dm); Cv.line_to(X.call(.12), y + h * .08); Cv.line_to(X.call(0.0), y - h * .03); Cv.line_to(X.call(0.0), y + h * .04); Cv.line_to(X.call(.098), y + h * .11); Cv.line_to(X.call(.285), dm + h * .012); Cv.close_path(); Cv.fill()
-	Cv.stroke_style = Color.html(col).lerp(Color.WHITE, .15); Cv.line_width = 1.4; Cv.shadow_color = col; Cv.shadow_blur = 8; Cv.alpha = .85
-	for q in 2:
-		var X := func(k: float) -> float: return x + w * (k if q == 0 else 1 - k)
-		Cv.begin_path(); Cv.move_to(X.call(.32), dm); Cv.line_to(X.call(.12), y + h * .08); Cv.line_to(X.call(0.0), y - h * .03); Cv.stroke()
-	Cv.begin_path(); Cv.move_to(x + w * .12, y + h * .08); Cv.quadratic_curve_to(x + w * .5, y - h * .02, x + w * .88, y + h * .08); Cv.stroke()
-	# reflexos no vidro
-	Cv.alpha = .07; Cv.stroke_style = '#d8f6ff'; Cv.shadow_blur = 0; Cv.line_width = 18; Cv.begin_path(); Cv.move_to(x + w * .2, y + h * .15); Cv.line_to(x + w * .3, y + h * .45); Cv.stroke()
-	Cv.line_width = 7; Cv.begin_path(); Cv.move_to(x + w * .26, y + h * .12); Cv.line_to(x + w * .33, y + h * .32); Cv.stroke()
-	# horizonte artificial (inclinação das asas)
-	Cv.alpha = 1; var cx := x + w * .5; var cy := dm + (y + h - dm) * .5; var rad := minf(h * .09, w * .06); Cv.stroke_style = col; Cv.shadow_color = col; Cv.shadow_blur = 6; Cv.line_width = 1.5
-	Cv.begin_path(); Cv.arc(cx, cy, rad, 0, 6.283); Cv.stroke(); var b: float = -r.bank
-	Cv.begin_path(); Cv.move_to(cx - cos(b) * rad * .9, cy - sin(b) * rad * .9); Cv.line_to(cx + cos(b) * rad * .9, cy + sin(b) * rad * .9); Cv.stroke()
-	Cv.begin_path(); Cv.move_to(cx - rad * .35, cy); Cv.line_to(cx, cy + rad * .25); Cv.line_to(cx + rad * .35, cy); Cv.stroke_style = '#ffe14d'; Cv.stroke()
-	# acelerador e rotação
-	var bw := w * .1; var bh := maxf(5, h * .018); var bx1 := x + w * .36; var bx2 := x + w * .54; var by := cy - bh / 2; Cv.shadow_blur = 0; Cv.fill_style = 'rgba(138,92,255,.25)'; Cv.fill_rect(bx1, by, bw, bh); Cv.fill_rect(bx2, by, bw, bh)
-	Cv.fill_style = '#5dff9a'; Cv.fill_rect(bx1, by, bw * minf(1, r.thrL), bh); Cv.fill_style = '#59b8ff' if r.boost > 0 else '#ffb347'; Cv.fill_rect(bx2, by, bw * minf(1, r.v / 170), bh)
-	# mira central
-	Cv.alpha = .6; Cv.stroke_style = col; Cv.line_width = 1.2; var mx := x + w / 2; var my := y + h * .42
-	Cv.begin_path(); Cv.move_to(mx - 14, my); Cv.line_to(mx - 5, my); Cv.move_to(mx + 5, my); Cv.line_to(mx + 14, my); Cv.move_to(mx, my + 5); Cv.line_to(mx, my + 11); Cv.stroke()
+## instrumentos dentro das telas da cabine (a cabine em si é 3D: render/cabine.gd)
+static func telas(r: Dictionary, view) -> void:
+	var col: String = r.col; var NOW := G.NOW; var R: Dictionary = G.race
+	Cv.save(); Cv.text_baseline = 'middle'; Cv.shadow_blur = 0
+	# manche: velocidade, fileira de luzes e faixa do motor
+	var e: Array = view.tela('vol'); var w: float = e[1]; var h: float = e[2]; Cv.xf = e[0]
+	var bo: bool = r.boost > 0; var fv := clampf(r.v / 134.0, 0, 1); var nl := 14; var sw := w * .92 / nl
+	for q in nl:
+		var on := q < roundi(fv * nl); var c: String = '#ffe14d' if bo else ('#ff4d6d' if q >= 12 else ('#ffb347' if q >= 9 else col))
+		Cv.alpha = 1.0 if on else .16; Cv.fill_style = c; Cv.fill_rect(-w * .46 + q * sw + sw * .12, -h * .43, sw * .76, h * .13)
+	Cv.alpha = 1; Cv.text_align = 'center'; Cv.font(700, h * .52); Cv.fill_style = '#ffe14d' if bo else '#ffffff'; Cv.shadow_color = col; Cv.shadow_blur = h * .05; Cv.fill_text(str(roundi(r.v * 3.6)), 0, h * .03); Cv.shadow_blur = 0
+	Cv.font(600, h * .15); Cv.fill_style = '#b9a8e6'; Cv.fill_text('km/h', 0, h * .38)
+	for q in [-1, 1]:      # motor dos dois lados do número
+		Cv.fill_style = 'rgba(138,92,255,.25)'; Cv.fill_rect(q * w * .44 - w * .018, -h * .2, w * .036, h * .62)
+		var t := clampf(r.thrL / 1.4, 0, 1) * h * .62; Cv.fill_style = '#ffe14d' if bo else '#5dff9a'; Cv.fill_rect(q * w * .44 - w * .018, h * .42 - t, w * .036, t)
+	# esquerda: horizonte, energia e turbo da volta
+	e = view.tela('esq'); w = e[1]; h = e[2]; Cv.xf = e[0]
+	var rd := h * .38; var hx := -w * .5 + rd + h * .12; var b: float = -r.bank
+	Cv.fill_style = 'rgba(89,184,255,.16)'; Cv.begin_path(); Cv.arc(hx, 0, rd, b + PI, b + TAU); Cv.fill()
+	Cv.fill_style = 'rgba(255,140,60,.13)'; Cv.begin_path(); Cv.arc(hx, 0, rd, b, b + PI); Cv.fill()
+	Cv.stroke_style = col; Cv.line_width = maxf(1.2, h * .02); Cv.begin_path(); Cv.arc(hx, 0, rd, 0, 7); Cv.stroke()
+	Cv.stroke_style = '#ffffff'; Cv.begin_path(); Cv.move_to(hx - cos(b) * rd * .92, -sin(b) * rd * .92); Cv.line_to(hx + cos(b) * rd * .92, sin(b) * rd * .92); Cv.stroke()
+	Cv.stroke_style = '#ffe14d'; Cv.line_width = maxf(1.5, h * .035); Cv.begin_path(); Cv.move_to(hx - rd * .5, 0); Cv.line_to(hx - rd * .18, 0); Cv.line_to(hx, rd * .2); Cv.line_to(hx + rd * .18, 0); Cv.line_to(hx + rd * .5, 0); Cv.stroke()
+	var ex := hx + rd + h * .14; var ew := w * .5 - h * .1 - ex; var en: float = maxf(0, r.en) / Race.EMAX; var low: bool = r.en < 45 and sin(NOW * 12) > 0
+	Cv.text_align = 'left'; Cv.font(600, h * .17); Cv.fill_style = '#ff4d6d' if low else '#b9a8e6'; Cv.fill_text('ENERGIA', ex, h * .06)
+	var ec := '#5dff9a' if r.en > 90 else ('#ffe14d' if r.en > 45 else '#ff4d6d'); var ns := 12; var es := ew / ns
+	for q in ns:
+		var f := clampf(en * ns - q, 0, 1); Cv.fill_style = 'rgba(138,92,255,.25)'; Cv.fill_rect(ex + q * es, h * .2, es * .8, h * .2)
+		if f > 0: Cv.fill_style = ec; Cv.fill_rect(ex + q * es, h * .2, es * .8 * f, h * .2)
+	var tc := '#ffe14d' if r.lt else 'rgba(150,130,200,.4)'; var tr := h * .16; var tx := ex + tr
+	if r.lt: Cv.fill_style = Color(1, .84, .2, .18 + .14 * sin(NOW * 5)); Cv.begin_path(); Cv.arc(tx, -h * .24, tr, 0, 7); Cv.fill()
+	Cv.stroke_style = tc; Cv.line_width = maxf(1.2, h * .025); Cv.begin_path(); Cv.arc(tx, -h * .24, tr, 0, 7); Cv.stroke(); itemIcon('turbo', tx, -h * .24, tr * .5, tc)
+	if r.drift:
+		var lv := 3 if r.dc > 3.4 else (2 if r.dc > 2 else (1 if r.dc > .9 else 0)); Cv.fill_style = ['#fff2a8', '#4db8ff', '#ff9a2e', '#d36bff'][lv]
+		for q in 3:
+			Cv.alpha = 1.0 if q < lv else .3; Cv.begin_path(); Cv.arc(tx + tr * 2.0 + q * h * .17, -h * .24, h * .055, 0, 7); Cv.fill()
+		Cv.alpha = 1
+	# direita: item guardado e proteções ligadas
+	e = view.tela('dir'); w = e[1]; h = e[2]; Cv.xf = e[0]
+	var bx := -w * .5 + h * .5
+	if r.item != null:
+		var k: String = Race.ITEMK[int(floor(R.time * 14)) % Race.ITEMK.size()] if r.roll > 0 else r.item; var it: Array = Race.ITEMS[k]
+		Cv.fill_style = Color(Color.html(it[1]), .12 + (.06 * sin(NOW * 6) if r.roll <= 0 else 0.0)); Cv.fill_rect(-w * .5 + h * .08, -h * .42, h * .84, h * .84)
+		itemIcon(k, bx, 0, h * .27, it[1]); Cv.font(700, h * .25); Cv.fill_style = it[1]; Cv.fill_text(it[0], bx + h * .56, -h * .17 if (r.shield > 0 or r.fase > 0) else 0.0)
+	else:
+		Cv.stroke_style = 'rgba(150,130,200,.35)'; Cv.line_width = maxf(1.0, h * .02); Cv.begin_path()
+		for q in 4:      # cantos do visor vazio
+			var sx := -1 if q % 2 == 0 else 1; var sy := -1 if q < 2 else 1; var g := h * .36
+			Cv.move_to(bx + sx * g, sy * (g - h * .14)); Cv.line_to(bx + sx * g, sy * g); Cv.line_to(bx + sx * (g - h * .14), sy * g)
+		Cv.stroke(); Cv.font(600, h * .17); Cv.fill_style = 'rgba(185,168,230,.55)'; Cv.fill_text('sem item', bx + h * .56, 0)
+	var ln: Array = []
+	if r.shield > 0: ln.append(['escudo ' + str(int(ceil(r.shield))) + 's', '#7df9ff'])
+	if r.fase > 0: ln.append(['fase ' + str(int(ceil(r.fase))) + 's', '#cfe4ff'])
+	for q in ln.size(): Cv.font(600, h * .19); Cv.fill_style = ln[q][1]; Cv.fill_text(ln[q][0], bx + h * .56, h * (.12 + q * .22) if r.item != null else h * (.22 + q * .2))
 	Cv.restore()
+	# mira
+	var c: Rd.Cam = view.cam; var mx := c.cx; var my := c.cy
+	Cv.alpha = .55; Cv.stroke_style = col; Cv.line_width = 1.2
+	Cv.begin_path(); Cv.move_to(mx - 14, my); Cv.line_to(mx - 5, my); Cv.move_to(mx + 5, my); Cv.line_to(mx + 14, my); Cv.move_to(mx, my + 5); Cv.line_to(mx, my + 11); Cv.stroke(); Cv.alpha = 1; Cv.text_baseline = 'alphabetic'; Cv.text_align = 'left'
 
-static func hud(r: Dictionary, v: Dictionary) -> void:
+static func hud(r: Dictionary, v: Dictionary, ck := false) -> void:
 	if G.SL + G.SR > 0 and G.race.humans < 2: v = {r=v.r, x=v.x + G.SL, y=v.y, w=v.w - G.SL - G.SR, h=v.h, i=v.i}      # fora do recorte da câmera
 	var R: Dictionary = G.race; var T: Trk.TrackT = R.T; var sc := maxf(.62, minf(1.25, minf(v.w / 900, v.h / 520)))
 	var F := func(w: int, px: float) -> void: Cv.font(w, round(px * sc))
@@ -68,6 +95,50 @@ static func hud(r: Dictionary, v: Dictionary) -> void:
 	if r.best: Cv.fill_text('melhor ' + fmt(r.best), x0, y0 + 106 * sc)
 	# barra da volta
 	Cv.shadow_blur = 0; Cv.fill_style = 'rgba(138,92,255,.3)'; Cv.fill_rect(x0, y0 + 128 * sc, 130 * sc, 4 * sc); Cv.fill_style = r.col; Cv.fill_rect(x0, y0 + 128 * sc, 130 * sc * (0.0 if r.lap < 0 else r.s / T.L), 4 * sc)
+	if not ck: _veloc(r, v, sc, touchy)      # na cabine, isto está nas telas do painel
+	# fantasma, relógio, vidas
+	Cv.text_align = 'center'
+	if R.gm == 'tt' and not r.dnf:
+		F.call(700, 34); Cv.fill_style = '#ff4d6d' if (r.tl < 8 and sin(NOW * 10) > 0) else '#ffe14d'; Cv.fill_text(("%.1f" % r.tl) + ' s', v.x + v.w / 2, v.y + 64 * sc)
+	if R.gm == 'battle':
+		F.call(700, 24); Cv.fill_style = '#ff4d6d'; Cv.fill_text('◆'.repeat(maxi(0, r.lives)) + '◇'.repeat(maxi(0, 3 - r.lives)), v.x + v.w / 2, v.y + 60 * sc)
+	if r.out:
+		F.call(700, 48); Cv.fill_style = '#ff4d6d'; Cv.fill_text('FORA', v.x + v.w / 2, v.y + v.h * .45)
+	Cv.text_align = 'left'
+	if not ck: _item(R, r, v, sc, touchy)
+	# minimapa
+	var ms := minf(130 * sc, v.h * .3); var mx: float = v.x + v.w - ms / 2 - 16 * sc; var my: float = v.y + ms / 2 + 14 * sc
+	plate(mx - ms / 2 - pad, my - ms / 2 - pad, ms + pad * 2, ms + pad * 2, 16 * sc, .42)
+	Cv.stroke_style = Tema.c('rail'); Cv.line_width = 2; Cv.shadow_color = Tema.c('rail'); Cv.shadow_blur = 7; Cv.begin_path()
+	for i in T.mini.size():
+		var p := T.mini[i]
+		if i: Cv.line_to(mx + p.x * ms, my + p.y * ms)
+		else: Cv.move_to(mx + p.x * ms, my + p.y * ms)
+	Cv.close_path(); Cv.stroke()
+	Cv.shadow_blur = 0
+	for o in R.racers:
+		if o.out: continue
+		var fp: Vector3 = o.fp if o.fall > 0 else Trk.fr(T, o.s).p
+		var x: float = mx + ((fp.x - T.box[0]) * T.msc - (T.box[1] - T.box[0]) * T.msc / 2) * ms; var y: float = my + ((fp.z - T.box[2]) * T.msc - (T.box[3] - T.box[2]) * T.msc / 2) * ms
+		Cv.fill_style = o.col; Cv.begin_path(); Cv.arc(x, y, 4.5 if o == r else 3.0, 0, 7); Cv.fill()
+	_arrival(R, r, v, F)
+	_lock(R, r, v, sc, ck)
+	# contagem
+	Cv.text_align = 'center'; Cv.shadow_blur = 10; Cv.shadow_color = 'rgba(0,0,0,.8)'
+	if R.time < 0:
+		_intro(R, v, sc)
+		var fr: float = -R.time - floor(-R.time); var pop := 1.0 + .5 * pow(clampf(fr * 1.6 - .6, 0, 1), 2)
+		var y: float = v.y + v.h * .34; Cv.alpha = clampf(.35 + fr * 2.2, 0, 1); Cv.shadow_color = '#ffe14d'; Cv.shadow_blur = 16
+		F.call(700, 104 * pop); Cv.fill_style = '#fff6c8'; Cv.fill_text(str(int(ceil(-R.time))), v.x + v.w / 2, y - 52 * sc * (pop - 1)); Cv.alpha = 1
+	elif R.time < .9:
+		Cv.alpha = clampf((.9 - R.time) * 3, 0, 1); Cv.shadow_color = '#2ff0c8'; Cv.shadow_blur = 18
+		F.call(700, 104 + 70 * R.time); Cv.fill_style = '#d8fff6'; Cv.fill_text('VAI!', v.x + v.w / 2, v.y + v.h * .30); Cv.alpha = 1
+	Cv.shadow_color = 'rgba(0,0,0,.85)'; Cv.shadow_blur = 10
+	Cv.text_align = 'left'; Cv.shadow_blur = 0
+
+static func _veloc(r: Dictionary, v: Dictionary, sc: float, touchy: bool) -> void:
+	var F := func(w: int, px: float) -> void: Cv.font(w, round(px * sc))
+	var NOW := G.NOW; var pad := 9 * sc
 	# velocímetro
 	var RR := 62 * sc; var ox: float = v.x + 24 * sc + RR; var oy: float = v.y + v.h - (100.0 if touchy else 22 * sc) - RR * .45; var a0 := PI * .8; var a1 := PI * 2.2; var fv := minf(1, r.v / 134)
 	plate(ox - RR - pad, oy - RR - pad, RR * 2 + 186 * sc + pad, RR * 1.62 + pad * 2, 20 * sc)
@@ -94,15 +165,10 @@ static func hud(r: Dictionary, v: Dictionary) -> void:
 	if r.drift:
 		var lv := 3 if r.dc > 3.4 else (2 if r.dc > 2 else (1 if r.dc > .9 else 0))
 		Cv.fill_style = ['#fff2a8', '#4db8ff', '#ff9a2e', '#d36bff'][lv]; F.call(700, 16); Cv.fill_text('●'.repeat(lv) + '○'.repeat(3 - lv), ex, ey - 52 * sc)
-	# fantasma, relógio, vidas
-	Cv.text_align = 'center'
-	if R.gm == 'tt' and not r.dnf:
-		F.call(700, 34); Cv.fill_style = '#ff4d6d' if (r.tl < 8 and sin(NOW * 10) > 0) else '#ffe14d'; Cv.fill_text(("%.1f" % r.tl) + ' s', v.x + v.w / 2, v.y + 64 * sc)
-	if R.gm == 'battle':
-		F.call(700, 24); Cv.fill_style = '#ff4d6d'; Cv.fill_text('◆'.repeat(maxi(0, r.lives)) + '◇'.repeat(maxi(0, 3 - r.lives)), v.x + v.w / 2, v.y + 60 * sc)
-	if r.out:
-		F.call(700, 48); Cv.fill_style = '#ff4d6d'; Cv.fill_text('FORA', v.x + v.w / 2, v.y + v.h * .45)
-	Cv.text_align = 'left'
+
+static func _item(R: Dictionary, r: Dictionary, v: Dictionary, sc: float, touchy: bool) -> void:
+	var F := func(w: int, px: float) -> void: Cv.font(w, round(px * sc))
+	var NOW := G.NOW
 	# item
 	var s := 64 * sc; var ix: float = v.x + v.w - s - 16 * sc; var iy: float = v.y + v.h - s - (120.0 if touchy else 20 * sc)
 	Cv.shadow_blur = 0
@@ -116,35 +182,6 @@ static func hud(r: Dictionary, v: Dictionary) -> void:
 		F.call(600, 14); Cv.fill_style = '#cfe4ff'; Cv.text_align = 'right'; Cv.fill_text('fase ' + str(int(ceil(r.fase))) + 's', ix + s, iy + (s - 40 * sc if touchy else -38 * sc)); Cv.text_align = 'left'
 	if r.shield > 0:
 		F.call(600, 14); Cv.fill_style = '#7df9ff'; Cv.text_align = 'right'; Cv.fill_text('escudo ' + str(int(ceil(r.shield))) + 's', ix + s, iy + (s - 20 * sc if touchy else -20 * sc)); Cv.text_align = 'left'
-	# minimapa
-	var ms := minf(130 * sc, v.h * .3); var mx: float = v.x + v.w - ms / 2 - 16 * sc; var my: float = v.y + ms / 2 + 14 * sc
-	plate(mx - ms / 2 - pad, my - ms / 2 - pad, ms + pad * 2, ms + pad * 2, 16 * sc, .42)
-	Cv.stroke_style = Tema.c('rail'); Cv.line_width = 2; Cv.shadow_color = Tema.c('rail'); Cv.shadow_blur = 7; Cv.begin_path()
-	for i in T.mini.size():
-		var p := T.mini[i]
-		if i: Cv.line_to(mx + p.x * ms, my + p.y * ms)
-		else: Cv.move_to(mx + p.x * ms, my + p.y * ms)
-	Cv.close_path(); Cv.stroke()
-	Cv.shadow_blur = 0
-	for o in R.racers:
-		if o.out: continue
-		var fp: Vector3 = o.fp if o.fall > 0 else Trk.fr(T, o.s).p
-		var x: float = mx + ((fp.x - T.box[0]) * T.msc - (T.box[1] - T.box[0]) * T.msc / 2) * ms; var y: float = my + ((fp.z - T.box[2]) * T.msc - (T.box[3] - T.box[2]) * T.msc / 2) * ms
-		Cv.fill_style = o.col; Cv.begin_path(); Cv.arc(x, y, 4.5 if o == r else 3.0, 0, 7); Cv.fill()
-	_arrival(R, r, v, F)
-	_lock(R, r, v, sc)
-	# contagem
-	Cv.text_align = 'center'; Cv.shadow_blur = 10; Cv.shadow_color = 'rgba(0,0,0,.8)'
-	if R.time < 0:
-		_intro(R, v, sc)
-		var fr: float = -R.time - floor(-R.time); var pop := 1.0 + .5 * pow(clampf(fr * 1.6 - .6, 0, 1), 2)
-		var y: float = v.y + v.h * .34; Cv.alpha = clampf(.35 + fr * 2.2, 0, 1); Cv.shadow_color = '#ffe14d'; Cv.shadow_blur = 16
-		F.call(700, 104 * pop); Cv.fill_style = '#fff6c8'; Cv.fill_text(str(int(ceil(-R.time))), v.x + v.w / 2, y - 52 * sc * (pop - 1)); Cv.alpha = 1
-	elif R.time < .9:
-		Cv.alpha = clampf((.9 - R.time) * 3, 0, 1); Cv.shadow_color = '#2ff0c8'; Cv.shadow_blur = 18
-		F.call(700, 104 + 70 * R.time); Cv.fill_style = '#d8fff6'; Cv.fill_text('VAI!', v.x + v.w / 2, v.y + v.h * .30); Cv.alpha = 1
-	Cv.shadow_color = 'rgba(0,0,0,.85)'; Cv.shadow_blur = 10
-	Cv.text_align = 'left'; Cv.shadow_blur = 0
 
 ## mensagens da chegada (as únicas durante a corrida; pedido de 23/12/2026)
 static func _arrival(R: Dictionary, r: Dictionary, v: Dictionary, F: Callable) -> void:
@@ -164,8 +201,8 @@ static func _arrival(R: Dictionary, r: Dictionary, v: Dictionary, F: Callable) -
 	Cv.shadow_blur = 0
 
 ## aviso de míssil: anel que se fecha até o impacto. Amarelo = vem vindo; vermelho com as setas = aperte o giro de 90° agora
-static func _lock(R: Dictionary, r: Dictionary, v: Dictionary, sc: float) -> void:
-	var cx: float = v.x + v.w / 2; var cy: float = v.y + v.h * (.80 if not Inp.phone() else .70)
+static func _lock(R: Dictionary, r: Dictionary, v: Dictionary, sc: float, ck := false) -> void:
+	var cx: float = v.x + v.w / 2; var cy: float = v.y + v.h * (.64 if ck else (.80 if not Inp.phone() else .70))
 	var ok: float = R.time - r.evOk
 	if r.evOk > 0 and ok < .6:      # escapou: o anel se abre em verde
 		Cv.alpha = 1 - ok / .6; Cv.stroke_style = '#5dff9a'; Cv.shadow_color = '#5dff9a'; Cv.shadow_blur = 12; Cv.line_width = 4 * sc; Cv.begin_path(); Cv.arc(cx, cy, (30 + 90 * ok) * sc, 0, 7); Cv.stroke(); Cv.alpha = 1; Cv.shadow_blur = 0

@@ -215,3 +215,9 @@ entra em nenhum pacote exportado: nada que o jogo use pode morar lá (por isso `
 ## Commits
 Só nesta branch (`circuito-fantasma-godot`, órfã). NUNCA mexer no `main` a partir daqui.
 Push: `git -c push.negotiate=true push -u origin circuito-fantasma-godot`.
+
+## Cabine (vista de dentro), 23/12/2026
+- `render/cabine.gd` monta a malha 3D (painel, colunas, consoles, manche) por proporção de tela e por estilo (`model % 3`); `shaders/cabine.gdshader` ilumina com o astro do lugar; `cabine_vidro.gdshader` = reflexo do para-brisa. `view.gd _cabine()` prende à câmera, balança, gira o manche e passa a luz da pista.
+- Os números das telas são 2D (`Hud.telas`), na posição projetada por `view.tela('vol'|'esq'|'dir')`. De dentro, `Hud.hud(..., ck)` não repete velocímetro, energia, turbo da volta nem item.
+- De dentro, o Post não borra a tela no turbo (a cabine ficava ilegível). Alarmes acendem a cabine: amarelo → vermelho para míssil, vermelho com energia baixa.
+- Conferir: qualquer cena com `--cock=1 [--nave=N --cor=N --j2=1 --est=1..3]`.

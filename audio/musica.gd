@@ -7,7 +7,7 @@ extends Node
 ## No navegador (sem threads) um player em modo STREAM é misturado pelo laço do jogo e falha a cada engasgo de quadro; lá a
 ## base e a camada são dois players em modo SAMPLE (tocados pelo próprio navegador), iniciados na mesma chamada = em fase.
 
-const LUGAR := ['metropole', 'canion', 'selva', 'abismo', 'tempestade']   # mesma ordem de Tema.T
+const LUGAR := ['metropole', 'canion', 'selva', 'abismo', 'tempestade', 'relojoaria', 'meianoite']   # mesma ordem de Tema.T
 const COMPASSOS := 48
 const V_CORRIDA := .25          # +2 dB sobre a trilha antiga: motores e efeitos seguem ~9 a 10 dB acima
 const V_MENU := .32

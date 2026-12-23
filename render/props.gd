@@ -183,7 +183,7 @@ static func _emit(out: Array, kind: String, L: Array, mat: Material) -> void:
 		if S.is_empty(): continue
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = ms[v]; mm.instance_count = S.size()
 		for i in S.size(): mm.set_instance_transform(i, S[i][0]); mm.set_instance_color(i, Color.WHITE); mm.set_instance_custom_data(i, S[i][1])
-		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; mi.custom_aabb = Rd.BIG; mi.set_meta('obj', kind); mi.set_meta('xs', S.map(func(q): return q[0])); out.append(mi)
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; mi.custom_aabb = Rd.BIG; mi.set_meta('obj', kind); mi.set_meta('xs', S.map(func(q): return q[0])); mi.set_meta('gi', S.map(func(q): return q[1].g)); out.append(mi)
 static var _j: ArrayMesh = null
 static func _jm() -> ArrayMesh:
 	if _j == null: _j = jelly_mesh()

@@ -18,7 +18,7 @@ const NV := 14            # vozes centrais
 const NP := 8             # vozes com pan (rivais)
 const NR := 3             # laços de nave rival
 const NM := 2             # laços de míssil
-const AMB := [.09, .10, .10, .10, .12]      # ganho da ambiência de cada lugar (Tema.cur)
+const AMB := [.09, .10, .10, .10, .12, .10, .10]      # ganho da ambiência de cada lugar (Tema.cur)
 
 static var V: Array = []            # vozes: {p, pr, db, n, t, pan}
 static var now := 0.0
@@ -252,7 +252,7 @@ static func _world(R: Dictionary, dt: float) -> void:
 	if scrT > 0: L.scr.tg = .34 * clampf(h0.v / 60, .3, 1); L.scr.ps = .75 + h0.v / 260
 	if chgT > 0: L.chg.tg = .2; L.chg.ps = .8 + .6 * clampf(h0.en / Race.EMAX, 0, 1)
 	# ---- lugar
-	var c := clampi(int(Tema.t.get('amb', Tema.cur)), 0, 4)
+	var c := clampi(int(Tema.t.get('amb', Tema.cur)), 0, AMB.size() - 1)
 	if ambK != c and L.amb.g < .01: ambK = c; L.amb.p.stop(); L.amb.p.stream = Snd._st('amb_' + str(c))
 	L.amb.tg = (AMB[c] * (1 - .75 * inT)) if ambK == c else 0.0
 	if Tema.t.has('bolt'):

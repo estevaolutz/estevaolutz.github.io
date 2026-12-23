@@ -1,7 +1,7 @@
 shader_type spatial;
 // O astro de cada pista (um quad só, no infinito). kind 0 planeta com anéis · 1 sol em faixas · 2 lua dupla ·
 // 3 buraco negro · 4 gigante rachado · 5 claridade difusa (sol visto da água ou da neve) · 6 olho do leviatã ·
-// 7 medusa gigante · 8 sol com halo de gelo · 9 pulsar
+// 7 medusa gigante · 8 sol com halo de gelo · 9 pulsar · 10 mostrador de relógio
 render_mode blend_mix, unshaded, skip_vertex_transform, cull_disabled, depth_draw_never, shadows_disabled, ambient_light_disabled, fog_disabled;
 uniform vec3 dir = vec3(0.56, 0.3, -0.8);
 uniform float size = 0.42;           // meia-largura do quad (tangente do ângulo)
@@ -9,6 +9,7 @@ uniform int kind = 0;
 uniform vec3 c1 = vec3(1.0, 0.48, 0.35);
 uniform vec3 c2 = vec3(0.3, 0.9, 1.0);
 uniform float now = 0.0;
+uniform float hora = 6.0;            // kind 10: hora marcada
 varying vec2 q;
 float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
@@ -135,6 +136,24 @@ void fragment() {
 		float st = exp(-r * 26.0) * 2.2 + 0.3 * exp(-r * 6.0);
 		vec3 cc = mix(c1, vec3(1.0), clamp(st, 0.0, 1.0)); cc = mix(cc, c2, clamp(tor * 0.8 - st, 0.0, 1.0));
 		o = vec4(cc, clamp(st + beam * pul * 0.85 + tor * 0.5, 0.0, 1.0) * soft);
+	} else if (kind == 10) {              // mostrador: o sol (ou a lua) da Relojoaria é um relógio que anda
+		float a = atan(p.x, p.y); float R = 0.62; float aa = fwidth(r) * 1.2;
+		float hr = fract(a / 6.2831853 * 12.0 + 0.5) - 0.5; float mi = fract(a / 6.2831853 * 60.0 + 0.5) - 0.5;
+		o = vec4(c1, 0.42 * exp(-max(r - R, 0.0) * 6.0) * soft);
+		float disc = smoothstep(R + aa, R - aa, r);
+		vec3 face = mix(c1, vec3(1.0), 0.10 + 0.30 * exp(-r * 3.0)) * (0.92 + 0.08 * fbm(p * 7.0));
+		o = over(o, vec4(face, disc * 0.93));
+		float ring = smoothstep(0.012 + aa, 0.012, abs(r - R)) + smoothstep(0.006 + aa, 0.006, abs(r - R * 0.86)) + smoothstep(0.005 + aa, 0.005, abs(r - R * 0.40)) * 0.6;
+		float w1 = abs(hr) * r * 0.5236; float w2 = abs(mi) * r * 0.10472;
+		float tk = smoothstep(0.016 + aa, 0.016, w1) * step(R * 0.66, r) * step(r, R * 0.82) + smoothstep(0.004 + aa, 0.004, w2) * step(R * 0.89, r) * step(r, R * 0.95);
+		float tn = smoothstep(0.02, 0.0, abs(r - R * (0.26 + 0.03 * step(0.0, sin(a * 14.0 + now * 0.5)))) - 0.012);          // engrenagem do meio
+		float am = 6.2831853 * fract(now / 240.0); float ah = 6.2831853 * (hora / 12.0) + am / 12.0;
+		vec2 vm = vec2(sin(am), cos(am)); vec2 vh = vec2(sin(ah), cos(ah));
+		float dm = max(abs(dot(p, vec2(vm.y, -vm.x))) - 0.010 * (1.2 - dot(p, vm) / R), max(-dot(p, vm) - 0.08, dot(p, vm) - R * 0.80));
+		float dh = max(abs(dot(p, vec2(vh.y, -vh.x))) - 0.020 * (1.25 - dot(p, vh) / R), max(-dot(p, vh) - 0.08, dot(p, vh) - R * 0.52));
+		float hd = max(smoothstep(aa, 0.0, dm), smoothstep(aa, 0.0, dh)); hd = max(hd, smoothstep(0.035 + aa, 0.035, r));
+		o = over(o, vec4(c2, clamp((ring + tk + tn * 0.55) * 0.9, 0.0, 0.92) * step(r, R + 0.03)));
+		o = over(o, vec4(c2 * 0.8, hd * 0.95));
 	} else {
 		o = vec4(c1, 0.35 * exp(-max(r - 0.55, 0.0) * 8.0) * soft);
 		vec4 g = globe(p, vec2(0.0), 0.55, vec3(0.5, 0.6, 0.35), vec3(0.22, 0.12, 0.2), c1, 5.0);

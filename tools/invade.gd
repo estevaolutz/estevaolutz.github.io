@@ -4,7 +4,10 @@ extends RefCounted
 func go() -> void:
 	var tree := G.main.get_tree(); var tot := 0
 	for i in 4: await tree.process_frame
+	var so := []      # --pistas=20,21 confere só essas
+	for a in OS.get_cmdline_user_args(): if a.begins_with('--pistas='): so = Array(a.substr(9).split(',')).map(func(x): return int(x))
 	for ti in Trk.PRESETS.size():
+		if so.size() and not so.has(ti): continue
 		for lv in [2, 1, 0]:
 			Q._lido = true; Q._forcado = lv; Race.startRace(Trk.PRESETS[ti], {demo=1}); await tree.process_frame
 			var T: Trk.TrackT = G.race.T; var bad := {}; var cell := {}      # grade dos pontos da pista
@@ -16,13 +19,16 @@ func go() -> void:
 				var mm: MultiMesh = n.multimesh; var F: PackedVector3Array = mm.mesh.get_faces()
 				var ab := mm.mesh.get_aabb()
 				for k in mm.instance_count:
-					var X: Transform3D = n.get_meta('xs')[k]; var w := X * ab; var perto := false
+					var X0: Transform3D = n.get_meta('xs')[k]; var w := X0 * ab; var voltas := 3 if n.has_meta('gi') and absf(n.get_meta('gi')[k]) > .001 else 1; var perto := false      # o que gira é testado em 3 posições
 					for i in range(0, T.N, 8):
 						if w.grow(38).has_point(T.P[i]): perto = true; break
 					if not perto: continue
 					var V := []      # faces fatiadas em pontos a cada 5 m, só perto da pista
-					for q in range(0, F.size(), 3):
-						var a := X * F[q]; var b := X * F[q + 1]; var c := X * F[q + 2]; var m := clampi(ceili(maxf((b - a).length(), maxf((c - a).length(), (c - b).length())) / 5.0), 1, 60)
+					for vt in voltas: for q in range(0, F.size(), 3):
+						var X := X0 * Transform3D(Basis(Vector3.UP, vt * .7), Vector3.ZERO)
+						var a := X * F[q]; var b := X * F[q + 1]; var c := X * F[q + 2]; var ce := (a + b + c) / 3; var gr := maxf(a.distance_to(ce), maxf(b.distance_to(ce), c.distance_to(ce)))
+						if gr < 40 and not cell.has(Vector2i(floori(ce.x / 40), floori(ce.z / 40))): continue      # longe da pista
+						var m := clampi(ceili(maxf((b - a).length(), maxf((c - a).length(), (c - b).length())) / 6.0), 1, 40)
 						for u in m + 1:
 							for w2 in m + 1 - u: V.append(a + (b - a) * u / m + (c - a) * w2 / m)
 					for p: Vector3 in V:

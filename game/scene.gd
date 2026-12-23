@@ -20,6 +20,7 @@ static var _bolt_t := 4.0
 static var _gy := 0.0
 static var _st := 80.0
 static var _ground: MeshInstance3D
+static var _stars: MeshInstance3D
 
 static func setup(parent: Node2D) -> void:
 	parent.get_viewport().disable_3d = true
@@ -35,6 +36,7 @@ static func setup(parent: Node2D) -> void:
 	for e in [[Rd.quad(), 'sky'], [Solid.star_mesh(620), 'stars'], [Rd.quad(), 'astro'], [Solid.grid_plane(72, 1500.0), 'ground']]:
 		var mi := MeshInstance3D.new(); mi.mesh = e[0]; mi.material_override = mats[e[1]]; mi.custom_aabb = Rd.BIG; world.add_child(mi)
 		if e[1] == 'ground': _ground = mi
+		if e[1] == 'stars': _stars = mi
 	Fx.setup(world)
 	for i in 2:
 		var v := VIEW.new(); v.idx = i; v.visible = i == 0; views.append(v); parent.add_child(v)
@@ -62,6 +64,7 @@ static func _theme(i: int) -> void:
 		for k in P[m]: mats[m].set_shader_parameter(k, Tema.c(P[m][k]))
 	mats.ground.set_shader_parameter("swell", t.swell); mats.tower.set_shader_parameter("windows", t.windows)
 	mats.ground.set_shader_parameter("mode", t.get("gm", 0)); _ground.visible = not t.has("vazio")
+	am.set_shader_parameter("hora", t.get("hora", 6.0)); _stars.visible = not t.has("dia")       # de dia não há estrelas
 	for k in ['body', 'edge', 'horizon']: mats.prop.set_shader_parameter(k, Tema.c(k))
 	mats.prop.set_shader_parameter("glow", Tema.c('wb')); mats.prop.set_shader_parameter("key_dir", t.dir); mats.prop.set_shader_parameter("key_col", Tema.c('key'))
 	mats.prop.set_shader_parameter("clear_k", 1.0 if t.get('obj', '') == 'shard' or t.get('float', '') == 'gem' else 0.0); mats.prop.set_shader_parameter("base_fog", 0.0 if t.has("vazio") else 14.0)
@@ -82,10 +85,12 @@ static func _build(T: Trk.TrackT, o: Dictionary) -> void:
 	mats.ground.set_shader_parameter("gy", gy); _st = o.get("grid", 80.0); mats.ground.set_shader_parameter("st", _st)
 	var vz := Tema.t.has("vazio"); mats.prop.set_shader_parameter("gy", gy)
 	var R := Solid.ridge(T, 1.25 * Tema.t.get("amp", 1.0)) if not vz else PackedVector3Array()
+	if Tema.t.has("semserra"): R = PackedVector3Array()
 	var tw: Array = T.towers.duplicate() if not vz and Tema.t.get('obj', '') == '' else []
 	for mi in Props.build(T, gy, mats): world.add_child(mi); _fixed.append(mi)
+	for mi in Relogio.build(T, gy, mats): world.add_child(mi); _fixed.append(mi)
 	if tw.size(): tw.append_array(Solid.extra_towers(T, [0, 70, 150][Q.level()]))
-	for mi in [Solid.mounts(R, gy, mats.mount) if not vz else null, Solid.towers(tw, gy, mats.tower, Tema.t.taper)]:
+	for mi in [Solid.mounts(R, gy, mats.mount) if R.size() else null, Solid.towers(tw, gy, mats.tower, Tema.t.taper)]:
 		if mi != null: world.add_child(mi); _fixed.append(mi)
 	for ch in Rd.buildStatic(T, o, R, tw): _add_lines(ch)
 	var i := 0

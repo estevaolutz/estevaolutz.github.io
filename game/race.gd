@@ -117,13 +117,16 @@ static func startRace(def: Dictionary, opt := {}) -> void:
 	Snd.TEMPO = 128; Snd.musicLevel()
 	Scene.track_changed()
 
-## fileiras extras de caixas (22/12/2026, "mais powerups nas pistas"): trechos retos e livres, longe de outra fileira, de vão e de obstáculo
+const ROWGAP := 1000.0      # distância mínima entre fileiras (23/12/2026: com cinco caixas por fileira, menos fileiras; era 380)
+## fileiras de caixas: trechos retos e livres, longe de outra fileira, de vão e de obstáculo
 static func _more_items(T: Trk.TrackT, its: Array) -> Array:
-	var out := its.duplicate(); var s := 200.0
+	var out := []; var s := 200.0
+	for o in its:      # das que vêm nas peças, ficam as que respeitam a distância
+		if not out.any(func(q): return minf(absf(q - o), T.L - absf(q - o)) < ROWGAP * .8): out.append(o)
 	while s < T.L - 120:
 		var ok := true
 		for o in out:
-			var a := absf(o - s); if minf(a, T.L - a) < 380: ok = false; break
+			var a := absf(o - s); if minf(a, T.L - a) < ROWGAP: ok = false; break
 		if ok:
 			for ob in T.obs:
 				var a: float = ob.s - s
@@ -132,7 +135,7 @@ static func _more_items(T: Trk.TrackT, its: Array) -> Array:
 			for q in range(-20, 61, 5):
 				var f := Trk.fr(T, fposmod(s + q, T.L))
 				if absf(f.k) > .0045 or f.gap or (f.fl & 11) or f.U.y < .75 or f.w < 46: ok = false; break
-		if ok: out.append(s); s += 380
+		if ok: out.append(s); s += ROWGAP
 		else: s += 6
 	return out
 

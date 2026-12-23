@@ -1,5 +1,5 @@
 class_name Tema
-## Direção de arte: 4 mundos com 5 lugares; cada pista pronta tem o seu lugar (céu, astro, paleta, construções, clima do ar).
+## Direção de arte: 5 mundos com 5 lugares; cada pista pronta tem o seu lugar (céu, astro, paleta, construções, clima do ar).
 ## Pistas do construtor recebem um dos lugares pelo hash das peças. Cores com significado de jogo
 ## (turbo amarelo, recarga verde, item verde-água, obstáculo vermelho) NÃO mudam de um lugar para outro.
 
@@ -67,9 +67,25 @@ const T := [
 	{nome='Fim do Tempo', cons=['estaleiro', 'aneis', 'cargueiro', 'roda', 'observatorio'], sky=7, v1=.35, vazio=1, horizon='#3a0c10', zenith='#040203', ca='#b03418', cb='#7a1030', dir=Vector3(.92, .3, -.2), kind=3, size=1.35, a1='#ffb45a', a2='#ff3a2a',
 		rail='#ff3a2e', wall='#ffd08a', grid='#9c3428', deck='#100506', ground='#9c3428', gbase='#080304', pulse='#ffd08a', edge='#ffa06a', body='#20100e', wa='#ffd98a', wb='#ff5a3a', windows=1.0, taper=1.0,
 		arch='#ffffff', tun='#ffd08a', key='#ffd0a0', dust='#ffc8a0', drift=Vector3(14, 0, -5), swell=0.0, obj='', float='', dsz=1.2, bub=0, warn='#ffe14d', mus=3, amb=3},
+	# ---- mundo 4: Relojoaria do Céu (sky 8 = cúmulos, gm 3 = mar de nuvens, kind 10 = mostrador; cada pista é uma hora do dia). Peças em render/relogio.gd (rel)
+	{nome='Alvorada', sky=8, v1=1.0, gm=3, dia=1, semserra=1, hora=6.0, horizon='#b8685e', zenith='#2c2a6c', ca='#6e3a6c', cb='#ffb890', dir=Vector3(.9, .20, -.34), kind=10, size=.46, a1='#ffc08a', a2='#7a2f4a',
+		rail='#ffeed6', wall='#ff86ac', grid='#9c62b4', deck='#170b20', ground='#e8a0a0', gbase='#4c2852', pulse='#ffd8b8', edge='#ffc890', body='#3a1c34', wa='#ffe0a8', wb='#ffd27a', windows=0.0, taper=.8,
+		arch='#8ff4ff', tun='#8ff4ff', key='#ffc8a0', dust='#ffe2c0', drift=Vector3(1.5, 1.2, .5), swell=9.0, obj='relogio', float='', rel={gear=1.0, torre=.7, balao=.5}, dsz=1.4, bub=0, mus=5, amb=5},
+	{nome='Meio-dia', sky=8, v1=1.25, gm=3, dia=1, semserra=1, hora=12.0, horizon='#6aaecb', zenith='#1450a0', ca='#6f9fc4', cb='#ffffff', dir=Vector3(.82, .42, .38), kind=10, size=.34, a1='#fff0b0', a2='#b0642a',
+		rail='#ff6a2a', wall='#fff4e4', grid='#3f86d8', deck='#081630', ground='#bcdcee', gbase='#3a74a6', pulse='#e8f8ff', edge='#ffcf90', body='#4a2028', wa='#ffffff', wb='#ffb03a', windows=0.0, taper=.8,
+		arch='#ffffff', tun='#ff6a2a', key='#ffd8a8', dust='#ffffff', drift=Vector3(7, .5, 3), swell=10.0, obj='relogio', float='', rel={moinho=1.0, balao=1.2, gear=.35}, dsz=1.3, bub=0, warn='#ffe14d', mus=5, amb=5},
+	{nome='Hora do Sino', sky=8, v1=.8, gm=3, dia=1, semserra=1, hora=17.0, horizon='#a87c3c', zenith='#123a38', ca='#35503f', cb='#ffd48a', dir=Vector3(.88, .16, .42), kind=10, size=.52, a1='#ffcf7a', a2='#1f4a40',
+		rail='#6fffcf', wall='#ffb468', grid='#3f9880', deck='#06140f', ground='#c8a860', gbase='#1f3a30', pulse='#ffe6a8', edge='#8fe8c0', body='#12302a', wa='#ffd98a', wb='#ffc860', windows=0.0, taper=.8,
+		arch='#ffb468', tun='#ffb468', key='#ffe0a0', dust='#ffe8b0', drift=Vector3(-2, .8, 2), swell=8.0, obj='relogio', float='', rel={sino=1.0, torre=1.0, gear=.3}, dsz=1.4, bub=0, mus=5, amb=5},
+	{nome='Casa das Máquinas', sky=8, v1=.7, gm=3, dia=1, semserra=1, hora=19.0, horizon='#36567c', zenith='#0a1230', ca='#1e3254', cb='#a8c4e8', dir=Vector3(.9, .28, -.3), kind=10, size=.52, a1='#7c9cc8', a2='#1a2a48',
+		rail='#ff8a34', wall='#ffdcb0', grid='#4a76b0', deck='#070d1c', ground='#7a9cc8', gbase='#14233f', pulse='#ffc070', edge='#ffb460', body='#2a1c18', wa='#ffd98a', wb='#ffb040', windows=0.0, taper=.8,
+		arch='#ffdcb0', tun='#ff8a34', key='#c8dcff', dust='#c8dcff', drift=Vector3(0, -2, 0), swell=6.0, obj='relogio', float='', rel={gear=2.2, pendulo=1.0, ampulheta=.4}, dsz=1.2, bub=0, mus=6, amb=6},
+	{nome='Meia-noite', sky=8, v1=1.1, gm=3, semserra=1, hora=0.0, horizon='#2c2648', zenith='#030308', ca='#100e20', cb='#b8b0dc', dir=Vector3(.9, .34, .26), kind=10, size=.62, a1='#a8a4d0', a2='#1c1830',
+		rail='#ffe0a0', wall='#8f80ff', grid='#5a4ea0', deck='#06050c', ground='#8a80b8', gbase='#0e0c1c', pulse='#ffd890', edge='#ffcf70', body='#17120c', wa='#ffe0a0', wb='#ffc850', windows=0.0, taper=.8,
+		arch='#ff6a8a', tun='#8f80ff', key='#d0d0ff', dust='#ffe8c0', drift=Vector3(.5, 1.5, -.5), swell=8.0, obj='relogio', float='', rel={torre=1.0, gear=1.2, sino=.4, ampulheta=.7, pendulo=.4}, dsz=1.2, bub=0, warn='#ff5a5a', mus=6, amb=6},
 ]
-const MUNDOS := ['Fronteira Neon', 'Profundezas', 'Coroa de Gelo', 'Órbita']
-const MUNDO_COR := ['#ff3d7f', '#2fe0d0', '#a8e0ff', '#ffb45e']
+const MUNDOS := ['Fronteira Neon', 'Profundezas', 'Coroa de Gelo', 'Órbita', 'Relojoaria do Céu']
+const MUNDO_COR := ['#ff3d7f', '#2fe0d0', '#a8e0ff', '#ffb45e', '#ffe6b8']
 ## mundo de uma pista pronta (campo world em Trk.PRESETS)
 static func mundo(def: Dictionary) -> int: return int(def.get("world", 0))
 static var cur := 0

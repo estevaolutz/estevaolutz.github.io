@@ -16,7 +16,7 @@ func _run() -> void:
 		var K := PackedFloat32Array(); K.resize(N)
 		for i in N:                       # em looping, torção e parede não conta como curva
 			var id: String = p.pieces[T.piece[i]] if T.piece[i] >= 0 else "-"
-			K[i] = 0.0 if (id.begins_with("loop") or id in ["oitava", "parafusoC", "pareda"] or T.U[i].y < .55) else T.K[i]
+			K[i] = 0.0 if (id.begins_with("loop") or id in ["oitava", "parafusoC", "pareda", "catavento", "badalo"] or T.U[i].y < .55) else T.K[i]
 		var out := []; var err := []; var tot := 0; var lon := 0.0; var esp := 0; var i := 0; var aberta := 0; var semfolga := 0; var onde := []; var ult := -99
 		for q in N:
 			if absf(K[q]) >= .002: tot += 1

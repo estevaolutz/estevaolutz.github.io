@@ -409,6 +409,13 @@ def f():   # Abismo: vazio, casco gemendo ao longe
 def f():   # Tempestade: vendaval e chuva fina longe
     seed('amb4'); L = 10.0; return st2(lambda: cnoise(L, MUL(lambda f: f ** -.7, HPs(50), LPs(600, 4), BUMP(300, .4, 1.5))) * gust(L, .55, .15, .9) + cnoise(L, lambda f: np.exp(-.5 * (np.log2(f / 620) / .16) ** 2)) * .25 * gust(L, .9, .15, .9) + cnoise(L, MUL(HPs(900), LPs(3000, 4), lambda f: f ** -.5)) * .16)
 
+@loop('amb_5', 2, -24)
+def f():   # Relojoaria (dia): vento alto e aberto, com o halo de sinos muito longe (sem tique: brigaria com o tempo da trilha)
+    seed('amb5'); L = 10.0; return st2(lambda: cnoise(L, MUL(lambda f: f ** -.55, HPs(120), LPs(900, 3))) * gust(L, .5) + cnoise(L, lambda f: np.exp(-.5 * (np.log2(f / 640) / .2) ** 2)) * .2 * gust(L, .85) + _hum(L, [(196, .3), (293.7, .26), (440, .12), (587.3, .08), (784, .04)]) * .5 * gust(L, .6))
+@loop('amb_6', 2, -24)
+def f():   # Relojoaria (noite): a máquina enorme girando debaixo das nuvens
+    seed('amb6'); L = 10.0; return st2(lambda: cnoise(L, MUL(lambda f: f ** -.9, HPs(38), LPs(320, 4))) * gust(L, .35) + cnoise(L, lambda f: np.exp(-.5 * (np.log2(f / 410) / .1) ** 2)) * .16 * gust(L, .95) + _hum(L, [(61.7, .7), (92.5, .5), (123.5, .4), (185, .22), (246.9, .12), (370, .06)]) * .8 * gust(L, .4))
+
 # ============ gravação ============
 def write(x, path, q):
     ch = 1 if x.ndim == 1 else x.shape[1]

@@ -1,7 +1,7 @@
 shader_type canvas_item;
 // Céu de cada pista, pintado UMA vez numa textura panorâmica (equirretangular) quando a pista carrega; durante a
 // corrida a GPU só lê a textura. temas: 0 metrópole · 1 cânion em brasa · 2 selva bioluminescente · 3 abismo · 4 tempestade
-// 5 fundo do mar · 6 noite polar · 7 espaço (esfera inteira, com planeta embaixo se low > 0)
+// 8 mar de nuvens com cúmulos · 5 fundo do mar · 6 noite polar · 7 espaço (esfera inteira, com planeta embaixo se low > 0)
 render_mode unshaded;
 uniform int theme = 0;
 uniform vec3 horizon = vec3(0.25, 0.08, 0.4);
@@ -95,6 +95,24 @@ void fragment() {
 				pl = mix(pl, vec3(0.45, 0.55, 0.7) * 0.6, smoothstep(0.5, 0.75, nu) * 0.7);
 				c = mix(pl, cb, exp(-t * 26.0) * 0.75);
 			} else c += cb * exp(t * 30.0) * 0.65;
+		}
+	} else if (theme == 8) {               // Relojoaria do Céu: torres de cúmulos em planos, com a crista acesa pelo lado do astro
+		c = mix(horizon, zenith, pow(smoothstep(0.0, 0.62, d.y), 0.75));
+		vec2 q = d.xz / (max(d.y, 0.0) + 0.22);          // véu fino no alto
+		float ci = noise(vec3(q.x * 1.1 + w.x * 2.0, q.y * 5.0, 4.0)) * 0.6 + noise(vec3(q.x * 3.1, q.y * 13.0 + w.y * 3.0, 9.0)) * 0.4;
+		c = mix(c, cb, smoothstep(0.48, 0.82, ci) * smoothstep(0.12, 0.4, d.y) * 0.30);
+		vec3 A = normalize(astro); vec3 dh = normalize(vec3(d.x, 0.0001, d.z));
+		for (int k = 0; k < 3; k++) {
+			float fk = float(k); vec3 s = dh * (2.1 + fk * 1.5) + fk * 17.3;
+			float big = fbm(s); float top = (0.30 - 0.085 * fk) * v1 * smoothstep(0.34, 0.66, big) + 0.035;
+			vec3 b = vec3(dh.x, d.y * 1.5, dh.z) * (7.0 + 5.0 * fk) + fk * 5.0;
+			float puff = 1.0 - abs(noise(b) * 2.0 - 1.0); puff = puff * 0.65 + (1.0 - abs(noise(b * 2.2 + 3.0) * 2.0 - 1.0)) * 0.35;
+			float h = top + (puff - 0.55) * (0.11 - 0.022 * fk) - d.y;
+			float m2 = smoothstep(0.0, 0.007, h);
+			float side = 0.45 + 0.55 * max(dot(dh, normalize(vec3(A.x, 0.0001, A.z))), 0.0);
+			float lit = clamp(0.95 - h * 5.5, 0.0, 1.0) * (0.35 + 0.65 * smoothstep(0.3, 0.8, puff)) * side + exp(-h * 90.0) * 0.45 * side;
+			vec3 cc = mix(ca, cb, clamp(lit, 0.0, 1.0)); cc = mix(cc, horizon, 0.50 - 0.2 * fk);
+			c = mix(c, cc, m2);
 		}
 	} else {                               // nuvens de tempestade iluminadas por dentro
 		float cl = smoothstep(0.35, 0.7, n);

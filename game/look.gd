@@ -155,7 +155,7 @@ static func powerup(p: Dictionary, c) -> void:
 	Cx.restore()
 	var u := fmod(t * 0.8, 1.0)
 	Neon.neon_sh(c, 1.5, Neon.SH.ring, x, y, 24.0 + u * 16.0, 0.0, (1.0 - u) * 0.7)
-	Neon.glow_text(p.k, x, y + 1, 14.0 + 6.0 * turn, c, "center")
+	Neon.glow_text(Tx.letra(p.k), x, y + 1, 14.0 + 6.0 * turn, c, "center")
 
 # ======================= inimigos =======================
 ## extras por inimigo, chamados depois do corpo (Foes.drawEnemy)

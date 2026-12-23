@@ -50,9 +50,9 @@ static func _test_card() -> void:
 		G.bannerSub = ""
 		if k == "boss" and G.wave % 5 == 0:
 			var bi = Boss.bossInfo(G.wave)
-			G.bannerTxt = str(bi.def.nome).to_upper(); G.bannerCol = bi.def.col; G.banner = 2.4
+			G.bannerTxt = Tx.nave(str(bi.def.nome)).to_upper(); G.bannerCol = bi.def.col; G.banner = 2.4
 		else:
-			G.bannerTxt = "ONDA " + str(G.wave); G.bannerCol = "#ff3df2"; G.banner = 2.4
+			G.bannerTxt = Tx.f("ONDA %s", [G.wave]); G.bannerCol = "#ff3df2"; G.banner = 2.4
 
 static func draw() -> void:
 	# chamado no fim do Core.draw (camada do jogo, por baixo dos menus)
@@ -130,7 +130,7 @@ static func _splash_draw() -> void:
 		Cx.alpha = 1.0
 	if s > 0.8:
 		var ta := clampf((s - 0.8) / 0.3, 0.0, 1.0) * a
-		var title := "PATRULHA NEON"
+		var title := " ".join(Tx.TITULO)
 		var fs := Neon.fit_size(title, 34, W * 0.8)
 		# letras espaçadas que se aproximam
 		var sp := lerpf(fs * 0.9, fs * 0.28, _ease((s - 0.8) / 0.6))
@@ -413,8 +413,8 @@ static func _logo_draw() -> void:
 	if splash >= 0.0 and _splash_ok: lt = 0.0
 	var b1 := r.position.y + S * 0.86
 	var b2 := b1 + S * 0.98
-	_logo_line("PATRULHA", CY, r.get_center().x, b1, S, lt, 0.0, 0.075, simple, 0)
-	_logo_line("NEON", MG, r.get_center().x, b2, S, lt, 0.45, 0.12, simple, 8)
+	_logo_line(Tx.TITULO[0], CY, r.get_center().x, b1, S, lt, 0.0, 0.075, simple, 0)
+	_logo_line(Tx.TITULO[1], MG, r.get_center().x, b2, S, lt, 0.45, 0.12, simple, 8)
 	# piscada de letreiro: de vez em quando uma letra falha
 	if lt > 2.2:
 		_flkNext -= get_dt()
@@ -514,7 +514,7 @@ static func _banner_update() -> void:
 		_bWave = _wave_n
 		var LTon: bool = bool(G.LT.get("on"))
 		var bb: bool = (G.LT.get("phase") == "chefe") if LTon else (G.wave % 5 == 0 and not (G.portal and G.portal.get("kind") == "lat"))
-		if _bTxt.begins_with("ZONA") or _bTxt == "TRAVESSIA": bb = false
+		if _bTxt.begins_with(Tx.t("ZONA")) or _bTxt == Tx.t("TRAVESSIA"): bb = false
 		_bKind = "boss" if bb else ("zona" if _bSub != "" else "onda")
 	_bLast = G.banner
 
@@ -553,7 +553,7 @@ static func _card_zone(e: float, out: float) -> void:
 	# legenda pequena em cima: onda atual
 	if _bWave > 0 and not G.LT.get("on"):
 		Cx.alpha = clampf((e - 0.1) / 0.3, 0.0, 1.0) * out * 0.8
-		_spaced("ONDA " + str(_bWave), W / 2, y - fs * 0.5 - 30, 17, 6, Color("#9ffcff"), 1.0)
+		_spaced(Tx.f("ONDA %s", [_bWave]), W / 2, y - fs * 0.5 - 30, 17, 6, Color("#9ffcff"), 1.0)
 	# título: letras sobem e acendem uma a uma
 	var tw := 0.0
 	var ws := []
@@ -628,7 +628,7 @@ static func _card_boss(e: float, out: float) -> void:
 	if open < 0.6: return
 	var ta := clampf((e - 0.2) / 0.25, 0.0, 1.0) * out
 	# "ALERTA · NAVE-MÃE" piscando, com triângulos de aviso
-	var head := "ALERTA  ·  NAVE-MÃE"
+	var head := Tx.t("ALERTA  ·  NAVE-MÃE")
 	var hfs := Neon.fit_size(head, 26, W * 0.62)
 	var hy := y - 46
 	var ha := ta * (1.0 if e > 1.4 else (0.35 + 0.65 * float(int(e * 6.0) % 2)))

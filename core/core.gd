@@ -95,7 +95,7 @@ static func useAmmo(q = null, w = null, n = null):
 	if q.ammo[w] <= 0 and q.weapon == w:
 		q.weapon = "base"; q.lasering = false
 		var v3 = G.V3.get("on")
-		G.texts.append({"x": G.W / 2 if v3 else q.x, "y": G.H * 0.3 if v3 else q.y - 60, "txt": WEAP[w] + " acabou", "col": wcol(w), "life": 1.1})
+		G.texts.append({"x": G.W / 2 if v3 else q.x, "y": G.H * 0.3 if v3 else q.y - 60, "txt": Tx.f("%s acabou", [Tx.t(WEAP[w])]), "col": wcol(w), "life": 1.1})
 
 static func useMods(q = null, n = null):
 	if q.triple > 0: q.triple = max(0, q.triple - n)
@@ -126,7 +126,7 @@ static func settle(p = null):
 		if not is_same(q, p) and q.lv >= 2: o = q; break
 	if o:
 		o.lv -= 1; p.lv = 1
-		G.texts.append({"x": G.W / 2, "y": G.H * 0.3, "txt": "J" + str(p.idx + 1) + " pegou uma vida da J" + str(o.idx + 1), "col": p.col, "life": 2.2})
+		G.texts.append({"x": G.W / 2, "y": G.H * 0.3, "txt": Tx.f("J%s pegou uma vida da J%s", [p.idx + 1, o.idx + 1]), "col": p.col, "life": 2.2})
 		return true
 	return false
 
@@ -181,14 +181,14 @@ static func nextWave():
 	Trans.on_wave(G.wave, novaZona)
 	if G.wave % 5 == 0:
 		var bi = Boss.bossInfo(G.wave)
-		G.bannerTxt = str(bi.def.nome).to_upper(); G.bannerCol = bi.def.col
+		G.bannerTxt = Tx.nave(str(bi.def.nome)).to_upper(); G.bannerCol = bi.def.col
 		Snd.M.tr = bi.def.tr; Snd.M.bossBpm = 140 + min(30, (bi.k - 1) * 4)
 	else:
-		G.bannerTxt = "ONDA " + str(G.wave); G.bannerCol = "#ff3df2"; Snd.M.tr = 0
+		G.bannerTxt = Tx.f("ONDA %s", [G.wave]); G.bannerCol = "#ff3df2"; Snd.M.tr = 0
 	if novaZona:
 		var Z = Foes.ZONES[G.zone % 4]
-		G.bannerTxt = "ZONA " + str(G.zone + 1)
-		G.bannerSub = Z.nome + ((" " + ["", "II", "III", "IV"][mini(3, int(floor(G.zone / 4.0)))]) if G.zone >= 4 else "")
+		G.bannerTxt = Tx.f("ZONA %s", [G.zone + 1])
+		G.bannerSub = Tx.t(Z.nome) + ((" " + ["", "II", "III", "IV"][mini(3, int(floor(G.zone / 4.0)))]) if G.zone >= 4 else "")
 		G.bannerCol = Z.col; G.banner = 3.2
 	Snd.sfx("wave")
 	Snd.music_mode("boss" if G.wave % 5 == 0 else "play")
@@ -279,7 +279,7 @@ static func kill(e = null):
 		grp.n -= 1
 		if grp.n <= 0:
 			dropPow(e.x, e.y)
-			G.texts.append({"x": e.x, "y": e.y - 30, "txt": "ESQUADRILHA!", "col": Neon.C.zig, "life": 1.4})
+			G.texts.append({"x": e.x, "y": e.y - 30, "txt": Tx.t("ESQUADRILHA!"), "col": Neon.C.zig, "life": 1.4})
 	if e.type == "split" and e.get("big"):
 		for k in 3:
 			var a := -PI / 2 + (k - 1) * 0.9 + PI
@@ -630,8 +630,8 @@ static func update(dt = null):
 		if who:
 			p.dead = 1; Snd.sfx("power"); G.P = who; collect(p.k); G.P = G.PL[0]
 			var suf := ""
-			if G.NP == 2: suf = " (as duas)" if (G.SPLIT() and p.k != "V") else " (J" + str(who.idx + 1) + ")"
-			G.texts.append({"x": p.x, "y": p.y - 30, "txt": POW[p.k].name + suf, "col": POW[p.k].col, "life": 1.3})
+			if G.NP == 2: suf = Tx.t(" (as duas)") if (G.SPLIT() and p.k != "V") else Tx.f(" (J%s)", [who.idx + 1])
+			G.texts.append({"x": p.x, "y": p.y - 30, "txt": Tx.t(POW[p.k].name) + suf, "col": POW[p.k].col, "life": 1.3})
 			G.rings.append({"x": p.x, "y": p.y, "r": 20, "vr": 300, "col": POW[p.k].col, "life": 1.0})
 	G.bul = G.bul.filter(func(b): return not b.get("dead"))
 	G.ebul = G.ebul.filter(func(b): return not b.get("dead"))
@@ -699,9 +699,9 @@ static func fireShot():
 ## linhas do HUD com a munição da arma atual e dos modificadores (de baixo para cima no 2D)
 static func armasHud(q = null):
 	var out := []
-	if q.rapid > 0: out.append(["Rápido " + fmtAmmo(q, "rapid"), q.rapid, AMMO.rapid.max, POW.R.col])
-	if q.triple > 0: out.append(["Triplo " + fmtAmmo(q, "triple"), q.triple, AMMO.triple.max, POW.T.col])
-	if q.weapon != "base": out.append([WEAP[q.weapon] + " " + fmtAmmo(q, q.weapon), q.ammo[q.weapon], AMMO[q.weapon].max, wcol(q.weapon)])
+	if q.rapid > 0: out.append([Tx.f("Rápido %s", [fmtAmmo(q, "rapid")]), q.rapid, AMMO.rapid.max, POW.R.col])
+	if q.triple > 0: out.append([Tx.f("Triplo %s", [fmtAmmo(q, "triple")]), q.triple, AMMO.triple.max, POW.T.col])
+	if q.weapon != "base": out.append([Tx.t(WEAP[q.weapon]) + " " + fmtAmmo(q, q.weapon), q.ammo[q.weapon], AMMO[q.weapon].max, wcol(q.weapon)])
 	return out
 
 static func bombHud(x = null, y = null, n = null, col = null, al = null):
@@ -748,8 +748,8 @@ static func draw(dtStars = null):
 	if not (G.V3.get("on") and G.state != "menu"): Fx.draw_front()
 	# frameBody: qps e erro (fora do jogo)
 	Cx.reset()
-	if G.state != "play": Neon.glow_text(str(roundi(fpsM)) + " qps" + (" · leve" if G.LEVE else ""), G.W - 20, G.H - 16, 12, "#9ffcff88", "right")
-	if errT > 0: Neon.glow_text("erro: " + errMsg, 20, G.H - 16, 12, "#ff5a7a", "left")
+	if G.state != "play": Neon.glow_text(Tx.f("%s qps", [roundi(fpsM)]) + (Tx.t(" · leve") if G.LEVE else ""), G.W - 20, G.H - 16, 12, "#9ffcff88", "right")
+	if errT > 0: Neon.glow_text(Tx.f("erro: %s", [errMsg]), 20, G.H - 16, 12, "#ff5a7a", "left")
 	Trans.draw()
 
 static func _draw_world(dtStars: float) -> void:
@@ -766,7 +766,7 @@ static func _draw_world(dtStars: float) -> void:
 		if Look.on(): Look.powerup(p, c); continue
 		var pul := 1 + sin(p.t * 6) * 0.08
 		Neon.neon_sh(c, 2.5, SH.ring, p.x, p.y, 22 * pul, p.t)
-		Neon.glow_text(p.k, p.x, p.y + 1, 22, c, "center")
+		Neon.glow_text(Tx.letra(p.k), p.x, p.y + 1, 22, c, "center")
 	# raios dos laseristas
 	Foes.drawLaserRays()
 	if G.ebul.size() and Look.on(): Look.enemy_bullets(G.ebul)
@@ -857,15 +857,15 @@ static func _draw_world(dtStars: float) -> void:
 
 	# HUD
 	Neon.glow_text(str(G.score).pad_zeros(6), 34, 40, 34, "#ffe14a", "left")
-	Neon.glow_text("RECORDE " + str(G.hi), 34, 78, 16, "#ffe14aaa", "left")
+	Neon.glow_text(Tx.f("RECORDE %s", [G.hi]), 34, 78, 16, "#ffe14aaa", "left")
 	if LTon:
 		var lz = Lat.LZON[G.LT.zt]
-		Neon.glow_text("TRAVESSIA", 34, 108, 20, "#9ffcff", "left")
-		Neon.glow_text("ZONA " + str(G.zone + 1) + " · " + lz.nome, 34, 132, 13, lz.col, "left")
+		Neon.glow_text(Tx.t("TRAVESSIA"), 34, 108, 20, "#9ffcff", "left")
+		Neon.glow_text(Tx.f("ZONA %s", [G.zone + 1]) + " · " + Tx.t(lz.nome), 34, 132, 13, lz.col, "left")
 	else:
 		var Z = Foes.ZONES[G.zone % 4]
-		Neon.glow_text("ONDA " + str(G.wave), 34, 108, 20, "#9ffcff", "left")
-		Neon.glow_text("ZONA " + str(G.zone + 1) + " · " + Z.nome, 34, 132, 13, Z.col, "left")
+		Neon.glow_text(Tx.f("ONDA %s", [G.wave]), 34, 108, 20, "#9ffcff", "left")
+		Neon.glow_text(Tx.f("ZONA %s", [G.zone + 1]) + " · " + Tx.t(Z.nome), 34, 132, 13, Z.col, "left")
 	livesHud()
 	for P in G.PL:
 		var rt: bool = P.idx == 1
@@ -874,8 +874,8 @@ static func _draw_world(dtStars: float) -> void:
 		var yy := G.H - 34
 		bombHud(lx, yy, P.bombs, P.col if G.NP == 2 else "#ffffff", al); yy -= 34
 		for row in armasHud(P): bar(row[0], row[1], row[2], row[3], yy, rt); yy -= 26
-		if P.drones > 0: bar("Drones", P.drones, 15, POW.D.col, yy, rt); yy -= 26
-		if P.reflect > 0: bar("Refletor", P.reflect, 8, POW.Z.col, yy, rt); yy -= 26
+		if P.drones > 0: bar(Tx.t("Drones"), P.drones, 15, POW.D.col, yy, rt); yy -= 26
+		if P.reflect > 0: bar(Tx.t("Refletor"), P.reflect, 8, POW.Z.col, yy, rt); yy -= 26
 	var boss = null
 	for e in G.ens:
 		if e.type == "boss": boss = e; break
@@ -884,7 +884,7 @@ static func _draw_world(dtStars: float) -> void:
 		var bw: float = G.W - 68 if nar else minf(600, G.W * 0.5)
 		var bx: float = 34.0 if nar else G.W / 2 - bw / 2
 		var by: float = 140.0 if nar else 70.0
-		Neon.glow_text(str(boss.get("nome", "")) + (" — FÚRIA" if boss.get("fury") else ""), bx + bw, by + 34, 15, boss.col, "right")
+		Neon.glow_text(Tx.nave(str(boss.get("nome", ""))) + (Tx.t(" — FÚRIA") if boss.get("fury") else ""), bx + bw, by + 34, 15, boss.col, "right")
 		Neon.neon(boss.col, 2, func(): Cx.rect(bx, by, bw, 14))
 		Cx.alpha = 0.8; Cx.fill_rect(bx + 3, by + 3, (bw - 6) * maxf(0, float(boss.hp) / boss.maxhp), 8, boss.col); Cx.alpha = 1
 	# banner de onda/zona/nave-mãe (G.banner*): desenhado pelo Trans.draw (cartões animados)
@@ -910,7 +910,7 @@ static func frameBody(dt = null, raw = null):
 					perfRuim = perfRuim + 1 if perfAcc / perfN > 0.040 else 0
 					if perfRuim >= 3:
 						G.LEVE = true; resize()
-						G.texts.append({"x": G.W / 2, "y": G.H * 0.4, "txt": "MODO LEVE", "col": "#9ffcff", "life": 1.6})
+						G.texts.append({"x": G.W / 2, "y": G.H * 0.4, "txt": Tx.t("MODO LEVE"), "col": "#9ffcff", "life": 1.6})
 					perfAcc = 0; perfN = 0
 	if G.state == "play":
 		var n := maxi(1, int(ceil(dt / 0.0334 - 0.01)))
@@ -979,7 +979,7 @@ static func doContinue():
 	else: G.lives = G.VIDAS_F
 	G.overT = 0; G.ebul = []
 	if G.V3.get("on"): G.V3.orbs = []
-	G.texts.append({"x": G.W / 2, "y": G.H * 0.35, "txt": "CONTINUE", "col": "#6cff5a", "life": 2.0})
+	G.texts.append({"x": G.W / 2, "y": G.H * 0.35, "txt": Tx.t("CONTINUE"), "col": "#6cff5a", "life": 2.0})
 	setState("play")
 
 # ======================= início =======================

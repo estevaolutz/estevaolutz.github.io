@@ -64,8 +64,8 @@ static func _load_rank() -> Array:
 static func esc(t) -> String: return str(t)   # (no HTML escapava; Label não interpreta marcação)
 
 static func rankName(r) -> String:
-	if r.get("m") == "2J": return (r.get("n1", "") if r.get("n1", "") else "J1") + " & " + (r.get("n2", "") if r.get("n2", "") else "J2")
-	return r.get("n1", "") if r.get("n1", "") else "J1"
+	if r.get("m") == "2J": return (r.get("n1", "") if r.get("n1", "") else Tx.t("J1")) + " & " + (r.get("n2", "") if r.get("n2", "") else Tx.t("J2"))
+	return r.get("n1", "") if r.get("n1", "") else Tx.t("J1")
 
 # ===================================================================== estilos
 static func _sb(col: Color, bg_a := 0.0, sh_a := 0.4, sh := 10, rad := 10, bw := 2, center := true) -> StyleBoxFlat:
@@ -198,9 +198,22 @@ static func _make_theme() -> Theme:
 	return t
 
 # ===================================================================== fábricas de nós
+## texto fixo: guarda o português no nó, para trocar de idioma sem refazer as telas
+static func _tx(c: Control, s: String) -> void:
+	c.set_meta("pt", s); c.set("text", Tx.t(s))
+static func _toggle_lang() -> void:
+	Tx.troca()
+	_retraduz(root)
+	N["pb"].tooltip_text = Tx.t("Pausar (P)")
+	N["hi1"].text = Tx.f("Recorde: %s", [G.hi])
+	syncUI(); syncFs(); _sync_ctl_adv(); relayout()
+static func _retraduz(n: Node) -> void:
+	if n.has_meta("pt"): n.set("text", Tx.t(n.get_meta("pt")))
+	for c in n.get_children(): _retraduz(c)
+
 static func _lbl(text: String, fs := 16, col := TX, glow := 0.0) -> Label:
 	var l := Label.new()
-	l.text = text
+	_tx(l, text)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.add_theme_font_size_override("font_size", fs)
@@ -224,7 +237,7 @@ static func _stroke_lbl(text: String, col: Color, stroke: int, h := "") -> Contr
 
 static func _title_layer(text: String, fill: Color, line: Color, size: int, h: String) -> Label:
 	var l := Label.new()
-	l.text = text
+	_tx(l, text)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.add_theme_color_override("font_color", fill)
 	l.add_theme_color_override("font_outline_color", line)
@@ -236,7 +249,7 @@ static func _title_layer(text: String, fill: Color, line: Color, size: int, h: S
 
 static func _btn(id: String, text: String, kind := "", cb = null) -> Button:
 	var b := Button.new()
-	b.text = text
+	_tx(b, text)
 	b.focus_mode = Control.FOCUS_ALL
 	b.mouse_filter = Control.MOUSE_FILTER_STOP
 	b.set_meta("kind", kind)
@@ -433,8 +446,8 @@ static func _build_menu() -> void:
 	row.add_child(_btn("rankBtn", "Recordes", "row", openRank))
 	v.add_child(_center(row))
 	v.add_child(_gap(16))
-	var hi := _lbl("Recorde: 0", 16, YE, 0.5)
-	N["hi1"] = hi
+	var hi := _lbl("", 16, YE, 0.5)
+	N["hi1"] = hi; hi.text = Tx.f("Recorde: %s", [0])
 	v.add_child(hi)
 	_build_ajustes()
 	_build_ajuda()
@@ -455,6 +468,7 @@ static func _build_ajustes() -> void:
 	var row2 := _flow(24)
 	row2.add_child(_btn("perf", "Qualidade gráfica: automática", "row", _perf_click))
 	row2.add_child(_btn("fs", "Tela cheia", "row", fullscreen))
+	row2.add_child(_btn("lang", "", "row", _toggle_lang))
 	v.add_child(row2)
 	var qi := _lbl("", 13, Color(SUBC, 0.6))
 	N["perfInfo"] = qi
@@ -502,7 +516,7 @@ static func _pw_item(letter: String, name: String, col: Color) -> Control:
 	var s := _sb(col, 0.0, 0.5, 5, 12, 2)
 	c.add_theme_stylebox_override("panel", s)
 	c.custom_minimum_size = Vector2(24, 24)
-	var l := _lbl(letter, 12, col); l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var l := _lbl("", 12, col); l.text = Tx.letra(letter); l.autowrap_mode = TextServer.AUTOWRAP_OFF
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	c.add_child(l)
 	h.add_child(c)
@@ -585,15 +599,15 @@ static func _build_ctl() -> void:
 	N["acoes"] = g
 	v.add_child(g)
 	var sl := _flow(24)
-	var st := CheckBox.new(); st.text = "Alavanca analógica"; N["pstick"] = st
+	var st := CheckBox.new(); _tx(st, "Alavanca analógica"); N["pstick"] = st
 	st.toggled.connect(func(on): Inp.pad.stick = on; Inp.savePad())
 	sl.add_child(st)
 	sl.add_child(_opt_row("Eixo horizontal", "pax", func(i): Inp.pad.ax = i; Inp.savePad()))
 	sl.add_child(_opt_row("Eixo vertical", "pay", func(i): Inp.pad.ay = i; Inp.savePad()))
-	var ix := CheckBox.new(); ix.text = "Inverter ↔"; N["pinvx"] = ix
+	var ix := CheckBox.new(); _tx(ix, "Inverter ↔"); N["pinvx"] = ix
 	ix.toggled.connect(func(on): Inp.pad.invX = on; Inp.savePad())
 	sl.add_child(ix)
-	var iy := CheckBox.new(); iy.text = "Inverter ↕"; N["pinvy"] = iy
+	var iy := CheckBox.new(); _tx(iy, "Inverter ↕"); N["pinvy"] = iy
 	iy.toggled.connect(func(on): Inp.pad.invY = on; Inp.savePad())
 	sl.add_child(iy)
 	sl.add_child(_slider_row("Zona morta", "pdz", 0.05, 0.6, 0.05, func(x): Inp.pad.dz = x; Inp.savePad()))
@@ -620,13 +634,13 @@ static func _sync_ctl_adv() -> void:
 	N["ctlAdv"].visible = _ctlAdv
 	N["ctlAdvRow"].visible = true
 	N["ctlSimples"].visible = not _ctlAdv
-	N["ctlAdvBtn"].text = "Esconder botões" if _ctlAdv else "Trocar botões do joystick"
+	_tx(N["ctlAdvBtn"], "Esconder botões" if _ctlAdv else "Trocar botões do joystick")
 	var t := ""
 	if DisplayServer.is_touchscreen_available():
-		t += "Toque: arraste o dedo para andar e atirar · dois toques rápidos soltam a bomba\n\n"
+		t += Tx.t("Toque: arraste o dedo para andar e atirar · dois toques rápidos soltam a bomba\n\n")
 	else:
-		t += "Teclado: setas ou WASD movem · Espaço atira · B bomba · P pausa · F tela cheia\n\n"
-	t += "Joystick: direcional ou alavanca movem · X atira · Quadrado bomba\nLB e RB esquivam · Start pausa"
+		t += Tx.t("Teclado: setas ou WASD movem · Espaço atira · B bomba · P pausa · F tela cheia\n\n")
+	t += Tx.t("Joystick: direcional ou alavanca movem · X atira · Quadrado bomba\nLB e RB esquivam · Start pausa")
 	N["ctlSimples"].text = t
 
 static func _opt_row(text: String, id: String, cb: Callable) -> Control:
@@ -732,7 +746,7 @@ static func _build_rank() -> void:
 static func _build_play_buttons() -> void:
 	var pb := Button.new()
 	pb.focus_mode = Control.FOCUS_NONE
-	pb.tooltip_text = "Pausar (P)"
+	pb.tooltip_text = Tx.t("Pausar (P)")
 	pb.custom_minimum_size = Vector2(56, 56)
 	pb.size = Vector2(56, 56)
 	pb.anchor_left = 1; pb.anchor_right = 1
@@ -757,7 +771,7 @@ static func _build_play_buttons() -> void:
 	root.add_child(pb)
 	N["pb"] = pb
 	var tb := Button.new()
-	tb.text = "Bomba"
+	_tx(tb, "Bomba")
 	tb.focus_mode = Control.FOCUS_NONE
 	_style_btn(tb, Color.WHITE, 16, 26, 10)
 	var tn := _sb(Color.WHITE, 0.0, 0.45, 10); tn.bg_color = Color(0, 0, 0, 0.4); tn.draw_center = true
@@ -816,8 +830,8 @@ static func _fill(el: GridContainer, rows: Array, cols: int) -> void:
 static func rankTable(el = null, hl = null):
 	var mo := not _narrow()      # @media(max-width:600px): some Modo e Data
 	var cols := 6 if mo else 4
-	var head := [_cell("#", "th"), _cell("Nome", "th"), _cell("Pontos", "th"), _cell("Onda", "th")]
-	if mo: head += [_cell("Modo", "th"), _cell("Data", "th")]
+	var head := [_cell("#", "th"), _cell(Tx.t("Nome"), "th"), _cell(Tx.t("Pontos"), "th"), _cell(Tx.t("Onda"), "th")]
+	if mo: head += [_cell(Tx.t("Modo"), "th"), _cell(Tx.t("Data"), "th")]
 	var rows := [head]
 	if rank.size():
 		var i := 0
@@ -825,12 +839,12 @@ static func rankTable(el = null, hl = null):
 			var h: bool = hl != null and is_same(r, hl)
 			var row := [_cell(str(i + 1), "", h), _cell(rankName(r), "", h), _cell(str(r.get("s", 0)), "pts", h), _cell(str(r.get("w", 0)), "", h)]
 			if mo:
-				var md := ("2 jog." if r.get("m") == "2J" else "1 jog.") + (" · fácil" if r.get("e") else "") + ((" · " + str(r.get("c")) + " cont.") if r.get("c") else "")
-				row += [_cell(md, "mo", h), _cell(str(r.get("t", "")), "mo", h)]
+				var md := Tx.t("2 jog." if r.get("m") == "2J" else "1 jog.") + (Tx.t(" · fácil") if r.get("e") else "") + (Tx.f(" · %s cont.", [r.get("c")]) if r.get("c") else "")
+				row += [_cell(md, "mo", h), _cell(Tx.data(str(r.get("t", ""))), "mo", h)]
 			rows.append(row)
 			i += 1
 	else:
-		var row := [_cell(""), _cell("Nenhum recorde ainda")]
+		var row := [_cell(""), _cell(Tx.t("Nenhum recorde ainda"))]
 		for k in cols - 2: row.append(_cell(""))
 		rows.append(row)
 	_fill(el, rows, cols)
@@ -838,14 +852,14 @@ static func rankTable(el = null, hl = null):
 static func bestTable(el = null):
 	var m := {}
 	for r in rank:
-		var ns: Array = [r.get("n1", "") if r.get("n1", "") else "J1", r.get("n2", "") if r.get("n2", "") else "J2"] if r.get("m") == "2J" else [r.get("n1", "") if r.get("n1", "") else "J1"]
+		var ns: Array = [r.get("n1", "") if r.get("n1", "") else Tx.t("J1"), r.get("n2", "") if r.get("n2", "") else Tx.t("J2")] if r.get("m") == "2J" else [r.get("n1", "") if r.get("n1", "") else Tx.t("J1")]
 		for n in ns:
 			var k: String = str(n).strip_edges().to_lower()
 			var b = m.get(k)
 			if b == null or r.s > b.s: m[k] = {"n": str(n).strip_edges(), "s": r.s, "w": r.w}
 	var l: Array = m.values()
 	l.sort_custom(func(a, b): return a.s > b.s)
-	var rows := [[_cell("#", "th"), _cell("Nome", "th"), _cell("Melhor", "th"), _cell("Onda", "th")]]
+	var rows := [[_cell("#", "th"), _cell(Tx.t("Nome"), "th"), _cell(Tx.t("Melhor"), "th"), _cell(Tx.t("Onda"), "th")]]
 	if l.size():
 		var i := 0
 		for b in l:
@@ -864,7 +878,7 @@ static func finalOver():
 	var rec: bool = G.score >= int(Save.get_v("hi", 0)) and G.score > 0
 	Save.set_v("hi", G.hi)
 	N["fin"].text = str(G.score)
-	N["rec"].text = "Novo recorde!" if rec else "Recorde: " + str(G.hi)
+	N["rec"].text = Tx.t("Novo recorde!") if rec else Tx.f("Recorde: %s", [G.hi])
 	rankNew = null
 	var nm = Save.get_v("names", ["", ""])
 	if not (nm is Array) or nm.size() < 2: nm = ["", ""]
@@ -876,7 +890,7 @@ static func finalOver():
 		rank.append(rankNew); saveRank()
 	N["nomes"].visible = rankNew != null
 	N["nm2l"].visible = G.NP == 2
-	N["nm1t"].text = "J1" if G.NP == 2 else "Nome"
+	N["nm1t"].text = Tx.t("J1" if G.NP == 2 else "Nome")
 	N["nm1"].text = str(nm[0]) if nm[0] else ""
 	N["nm2"].text = str(nm[1]) if nm[1] else ""
 	rankTable(N["rankOver"], rankNew)
@@ -929,13 +943,14 @@ static func syncUI():
 	if N.is_empty(): return
 	var pf: String = G.cfg.perf
 	var nomes := ["leve", "média", "alta"]
-	N["perf"].text = "Qualidade gráfica: " + {"leve": "leve", "medio": "média", "completo": "alta"}.get(pf, "automática (" + nomes[clampi(Q.level(), 0, 2)] + ")")
-	N["perfInfo"].text = {"leve": "Para aparelhos simples: sem brilho extra nem efeitos caros", "medio": "Equilíbrio entre beleza e desempenho", "completo": "Todos os efeitos (aparelhos mais rápidos)"}.get(pf, "Ajusta sozinha conforme o desempenho do aparelho")
-	if N.has("perfP"): N["perfP"].text = "Gráfico: " + {"leve": "leve", "medio": "médio", "completo": "pesado"}.get(pf, "automático")
-	N["vib"].text = "Vibração: " + ("ligada" if G.cfg.get("vibrar", true) else "desligada")
-	N["snd"].text = "Efeitos: " + ("ligados" if G.cfg.sound else "desligados")
-	N["mus"].text = "Música: " + ("ligada" if G.cfg.music else "desligada")
-	N["dif"].text = "Dificuldade: " + ("fácil" if G.cfg.easy else "normal")
+	N["perf"].text = Tx.t({"leve": "Qualidade gráfica: leve", "medio": "Qualidade gráfica: média", "completo": "Qualidade gráfica: alta"}[pf]) if pf in ["leve", "medio", "completo"] else Tx.f("Qualidade gráfica: automática (%s)", [Tx.t(nomes[clampi(Q.level(), 0, 2)])])
+	N["lang"].text = ("Language: " if Tx.en() else "Idioma: ") + Tx.NOMES[Tx.lang()]
+	N["perfInfo"].text = Tx.t({"leve": "Para aparelhos simples: sem brilho extra nem efeitos caros", "medio": "Equilíbrio entre beleza e desempenho", "completo": "Todos os efeitos (aparelhos mais rápidos)"}.get(pf, "Ajusta sozinha conforme o desempenho do aparelho"))
+	if N.has("perfP"): N["perfP"].text = Tx.t({"leve": "Gráfico: leve", "medio": "Gráfico: médio", "completo": "Gráfico: pesado"}.get(pf, "Gráfico: automático"))
+	N["vib"].text = Tx.t("Vibração: ligada" if G.cfg.get("vibrar", true) else "Vibração: desligada")
+	N["snd"].text = Tx.t("Efeitos: ligados" if G.cfg.sound else "Efeitos: desligados")
+	N["mus"].text = Tx.t("Música: ligada" if G.cfg.music else "Música: desligada")
+	N["dif"].text = Tx.t("Dificuldade: fácil" if G.cfg.easy else "Dificuldade: normal")
 	N["difInfo"].visible = bool(G.cfg.easy)
 	Snd.vol_changed()
 	N["volM"].set_value_no_signal(float(G.cfg.get("volM", 0.8)))
@@ -946,7 +961,7 @@ static func syncUI():
 static func syncFs():
 	if N.is_empty(): return
 	var w := DisplayServer.window_get_mode()
-	var t := "Sair da tela cheia" if (w == DisplayServer.WINDOW_MODE_FULLSCREEN or w == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN) else "Tela cheia"
+	var t := Tx.t("Sair da tela cheia" if (w == DisplayServer.WINDOW_MODE_FULLSCREEN or w == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN) else "Tela cheia")
 	N["fs"].text = t; N["fs2"].text = t
 
 # ===================================================================== telas e estado
@@ -969,7 +984,7 @@ static func on_state(s = null) -> void:
 	N["tbomb"].visible = false   # 20/12/2026: sem botão Bomba — bomba = dois toques rápidos
 	if not _mobile():
 		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if playing else Input.MOUSE_MODE_VISIBLE
-	if s == "menu": N["hi1"].text = "Recorde: " + str(G.hi); syncUI(); syncFs()
+	if s == "menu": N["hi1"].text = Tx.f("Recorde: %s", [G.hi]); syncUI(); syncFs()
 	if s == "pause": syncFs()
 	if playing:
 		Inp.up()
@@ -1052,8 +1067,8 @@ static func _focus_later(id: String) -> void:
 ## tela "Continuar?" (showCont do original; o Core chama daqui)
 static func show_cont() -> void:
 	N["contPts"].text = str(G.score)
-	var v: String = (str(G.VIDAS_F) + " vidas cada") if G.SPLIT() else (str(G.VIDAS_F) + " vidas")
-	N["contTxt"].text = "Volte na onda " + str(G.wave) + " com " + v + " — " + ("resta 1 continue" if G.conts == 1 else "restam " + str(G.conts) + " continues")
+	if G.conts == 1: N["contTxt"].text = Tx.f("Volte na onda %s com %s vidas cada — resta 1 continue" if G.SPLIT() else "Volte na onda %s com %s vidas — resta 1 continue", [G.wave, G.VIDAS_F])
+	else: N["contTxt"].text = Tx.f("Volte na onda %s com %s vidas cada — restam %s continues" if G.SPLIT() else "Volte na onda %s com %s vidas — restam %s continues", [G.wave, G.VIDAS_F, G.conts])
 	Core.setState("cont")
 	if G.state != "cont": on_state("cont")
 	N["contSim"].grab_focus()
@@ -1169,7 +1184,7 @@ static func build_acoes() -> void:
 static func set_bind(a: String, t: String) -> void:
 	var l: Label = _bindLbl.get(a)
 	if l == null: return
-	l.text = t if t != "" else "nenhum"
+	l.text = t if t != "" else Tx.t("nenhum")
 	l.add_theme_color_override("font_color", YE if t != "" else Color(SUBC, 0.47))
 
 static func set_learn_btn(b) -> void:
@@ -1208,7 +1223,7 @@ static func pad_vivo(nome: String, nb: int, na: int, nopts: int) -> void:
 		var p := Panel.new()
 		p.custom_minimum_size = Vector2(110, 30)
 		p.add_theme_stylebox_override("panel", _sb(Color(CY, 0.33), 0.0, 0.0, 0, 6, 2))
-		var l := _lbl("Eixo " + str(i + 1), 12, Color(SUBC, 0.73)); l.autowrap_mode = TextServer.AUTOWRAP_OFF
+		var l := _lbl(Tx.f("Eixo %s", [i + 1]), 12, Color(SUBC, 0.73)); l.autowrap_mode = TextServer.AUTOWRAP_OFF
 		l.set_anchors_preset(Control.PRESET_FULL_RECT)
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		p.add_child(l)
@@ -1221,7 +1236,7 @@ static func pad_vivo(nome: String, nb: int, na: int, nopts: int) -> void:
 	for id in ["pax", "pay"]:
 		var o: OptionButton = N[id]
 		o.clear()
-		for i in nopts: o.add_item("Eixo " + str(i + 1), i)
+		for i in nopts: o.add_item(Tx.f("Eixo %s", [i + 1]), i)
 	N["pax"].select(clampi(int(Inp.pad.ax), 0, nopts - 1))
 	N["pay"].select(clampi(int(Inp.pad.ay), 0, nopts - 1))
 
@@ -1275,7 +1290,7 @@ static func relayout() -> void:
 			"h1": w.add_theme_font_size_override("font_size", int(clampf(10 * vw, 48, minf(120, sz.y * 0.13))))
 			"h2": w.add_theme_font_size_override("font_size", int(clampf(6 * vw, 36, 64)))
 			"big": w.add_theme_font_size_override("font_size", int(clampf(7 * vw, 40, 72)))
-	var ww: float = Trans._word("PATRULHA").w
+	var ww: float = Trans._word(Tx.TITULO[0]).w
 	h1_size = minf(clampf(10 * vw, 52, minf(118, sz.y * 0.125)), sz.x * 0.86 * 100.0 / maxf(ww, 1.0))
 	if sz.x <= 600: h1_size = minf(sz.x * 0.86 * 100.0 / maxf(ww, 1.0), 80.0)
 	N["titulo"].custom_minimum_size = Vector2(10, h1_size * 1.98)

@@ -277,7 +277,7 @@ static func startLat():
 		if not q.get("gone"): spawnAt(q)
 		q.rot = PI / 2; q.inv = 2.5
 	G.P = G.PL[0]
-	G.banner = 3.2; G.bannerTxt = "TRAVESSIA"; G.bannerSub = LZON[G.LT.zt].nome; G.bannerCol = LZON[G.LT.zt].col
+	G.banner = 3.2; G.bannerTxt = Tx.t("TRAVESSIA"); G.bannerSub = Tx.t(LZON[G.LT.zt].nome); G.bannerCol = LZON[G.LT.zt].col
 	Snd.M.tr = 0; Snd.M.zone = G.zone
 	Snd.music_mode("lat"); Snd.sfx("wave"); Snd.boom(1.2)
 
@@ -392,7 +392,7 @@ static func updateLat(dt = null):
 	elif L.phase == "chefe":
 		if not G.ens.any(func(e): return e.type == "boss"):
 			L.phase = "saida"; L.pt = 0.0
-			G.texts.append({"x": G.W / 2, "y": G.H * 0.3, "txt": "TRAVESSIA COMPLETA", "col": LZON[L.zt].col, "life": 2.6})
+			G.texts.append({"x": G.W / 2, "y": G.H * 0.3, "txt": Tx.t("TRAVESSIA COMPLETA"), "col": LZON[L.zt].col, "life": 2.6})
 	elif L.phase == "saida":
 		L.pt += dt
 		if L.pt > 4 and G.anyAlive(): endLat()
@@ -483,7 +483,7 @@ static func spawnLBoss():
 		"hp": hp, "maxhp": hp, "pts": 4000 * (c + 1), "t": 0.0, "flash": 0.0, "rot": PI / 2,
 		"pats": pats, "pi": -1, "pt": 2.6, "burst": 0, "bt": 0.0, "spiral": 0.0, "st": 0.0, "sa": 0.0, "beams": [], "hb": [], "dive": null, "fury": false, "furia": furia}
 	G.ens.append(e)
-	G.banner = 2.8; G.bannerTxt = str(def.nome).to_upper(); G.bannerSub = ""; G.bannerCol = def.col
+	G.banner = 2.8; G.bannerTxt = Tx.nave(str(def.nome)).to_upper(); G.bannerSub = ""; G.bannerCol = def.col
 	Snd.music_mode("latboss"); Snd.sfx("wave")
 
 static func latBossPat(e = null, name = null):
@@ -542,7 +542,7 @@ static func updateLBoss(e = null, dt = null, alive = null):
 	if not e.fury and e.hp < e.maxhp * 0.5:
 		e.fury = true; e.pats.append(e.furia); G.shake = 0.5; Snd.boom(1.5)
 		G.rings.append({"x": e.x, "y": e.y, "r": e.r * 0.5, "vr": 900.0, "col": e.col, "life": 1.2})
-		G.texts.append({"x": e.x, "y": e.y - e.ry * 0.8, "txt": "FÚRIA!", "col": e.col, "life": 1.6})
+		G.texts.append({"x": e.x, "y": e.y - e.ry * 0.8, "txt": Tx.t("FÚRIA!"), "col": e.col, "life": 1.6})
 	var spd: float = (1.4 if e.fury else 1.0) * (1 + 0.1 * e.tier)
 	var vext: float = e.get("vext") if e.get("vext") else e.ry
 	var amp := maxf(0.0, H / 2 - vext - 40)
@@ -613,7 +613,7 @@ static func updateTurn(pt = null, dt = null):
 		G.ens = []; G.ebul = []; G.P = G.PL[0]
 		for p in G.pows: Core.collect(p.k)
 		G.pows = []; Snd.set_laser(false)
-		G.banner = 2.6; G.bannerTxt = "TRAVESSIA"; G.bannerSub = LZON[G.zone % 4].nome; G.bannerCol = "#9ffcff"
+		G.banner = 2.6; G.bannerTxt = Tx.t("TRAVESSIA"); G.bannerSub = Tx.t(LZON[G.zone % 4].nome); G.bannerCol = "#9ffcff"
 	var k := minf(1.0, dt * 2.4)
 	for q in G.PL:
 		if float(q.get("gone", 0)) > 1e8: continue
@@ -637,7 +637,7 @@ static func drawTurn(pt = null):
 		var g := _clamp(pt.t + 3, 0, 1)
 		var y := H * 0.28
 		var a := g * (0.6 + 0.4 * sin(time * 8))
-		Neon.glow_text("TRAVESSIA LATERAL", W / 2, y, Neon.fit_size("TRAVESSIA LATERAL", 40, W * 0.9), "#9ffcff", "center")
+		Neon.glow_text(Tx.t("TRAVESSIA LATERAL"), W / 2, y, Neon.fit_size(Tx.t("TRAVESSIA LATERAL"), 40, W * 0.9), "#9ffcff", "center")
 		Neon.neon("#29f3ff", 3, func():
 			for i in 3:
 				var x := W / 2 - 60 + i * 60 + fmod(time * 90, 60.0)

@@ -67,6 +67,13 @@ Leia também `tools/original_CLAUDE.md` (notas de design do original — é a es
 - Visual, naves-mãe e menus foram refeitos em 20–21/12/2026: não refazer.
 - Nada de Google Play, anúncios, cobrança ou contas sem ele pedir; nunca apagar o save.
 
+## Idiomas (23/12/2026)
+- Português e inglês. O texto em **português é a chave**: o código continua em português e só na hora de mostrar passa por `Tx.t("frase")` ou `Tx.f("frase com %s", [valores])`
+  (`core/tx.gd`); a tabela é `core/tx_en.gd`. `Ui._btn`, `Ui._lbl` e os títulos já traduzem o que recebem e guardam o português na meta `pt` do nó (é assim que a troca em Ajustes refaz os textos).
+- Automático: aparelho em pt → português, qualquer outro → inglês; troca em Ajustes (guarda `idioma`). Nomes de nave-mãe: `Tx.nave` (nome + complemento). Letra do bônus: `Tx.letra` (só o desenho; a chave não muda).
+- **Nunca guardar nem comparar texto traduzido**: o placar guarda `1J`/`2J`, o nome vazio e a data dd/mm/aa nos dois idiomas; `Tx.data` só muda como a data aparece.
+- Título do jogo: `Tx.TITULO`. Conferir: `python3 tools/idioma.py` (segundos) e `xvfb-run -a godot --rendering-method gl_compatibility --resolution 420x900 -- --idiomas --idioma=en [--pasta=P]` (minutos: todas as telas).
+
 ## Áudio (refeito em 22/12/2026 — trilha e efeitos próprios, não são mais gravações da versão web)
 - **Tudo é arquivo pronto** em `assets/music/*.ogg` (9 temas, 9,05 MB; eram 23 MB) e `assets/sfx/*.ogg` (98 arquivos, 1,5 MB).
   Gerados por síntese em Python (numpy/scipy + núcleos em C `tools/audio/dsp.c`, compilados com gcc na primeira vez; ffmpeg para o OGG):

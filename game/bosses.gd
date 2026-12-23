@@ -592,7 +592,7 @@ static func updateBoss(e = null, dt = null, alive = null) -> void:
 	if not e.fury and e.hp < e.maxhp * 0.5:
 		e.fury = true; e.pats.append(e.furia); G.shake = 0.5; Snd.boom(1.5); Snd.sfx("furia")
 		G.rings.append({"x": e.x, "y": e.y, "r": e.r * 0.5, "vr": 900, "col": e.col, "life": 1.2})
-		G.texts.append({"x": e.x, "y": e.y - e.r * 0.8, "txt": "FÚRIA!", "col": e.col, "life": 1.6})
+		G.texts.append({"x": e.x, "y": e.y - e.r * 0.8, "txt": Tx.t("FÚRIA!"), "col": e.col, "life": 1.6})
 	var spd: float = (1.4 if e.fury else 1.0) * (1 + 0.1 * e.tier)
 	var P = G.P
 	var W: float = G.W

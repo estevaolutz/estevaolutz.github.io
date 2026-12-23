@@ -267,7 +267,9 @@ static func sh_rad(sh) -> float:
 ## O shadowBlur 12·brilho do canvas vira 3 contornos largos e translúcidos por baixo do texto.
 const GT_FULL := [[24.0, 0.07], [12.0, 0.13], [5.0, 0.22]]
 const GT_LEVE := [[10.0, 0.2]]   # leve: um contorno só (1 draw a mais em vez de 3), mesmo tom
+static var diario = null      # teste de idioma: tudo o que foi escrito na tela
 static func glow_text(t, x, y, size, c, align = "left", outline = false) -> void:
+	if diario != null: diario[str(t)] = 1
 	if t == null: return
 	var s := str(t)
 	if s == "": return

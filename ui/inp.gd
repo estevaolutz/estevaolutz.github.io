@@ -303,9 +303,9 @@ static var NOMES_BOT = ["X", "Círculo", "Quadrado", "Triângulo", "LB", "RB", "
 static func nomeBind(k = null) -> String:
 	if k[0] == "b":
 		var n := int(k.substr(1))
-		return NOMES_BOT[n] if n < NOMES_BOT.size() else "Botão " + str(n + 1)
+		return Tx.t(NOMES_BOT[n]) if n < NOMES_BOT.size() else Tx.f("Botão %s", [n + 1])
 	var i := int(k.substr(1).trim_suffix("+").trim_suffix("-"))
-	return "Eixo " + str(i + 1) + (" −" if k.ends_with("-") else " +")
+	return Tx.f("Eixo %s", [i + 1]) + (" −" if k.ends_with("-") else " +")
 
 static var cfgOpen = false
 static var cfgFrom := "menu"
@@ -336,18 +336,18 @@ static func acaoClick(a: String, m: String, btn: Control) -> void:
 		pad[a] = []; savePad(); atualizaBind(a); Ui.aviso(""); return
 	var g = getPad()
 	if g == null:
-		Ui.aviso("Ligue o joystick e aperte um botão dele primeiro."); return
+		Ui.aviso(Tx.t("Ligue o joystick e aperte um botão dele primeiro.")); return
 	learn = {"a": a, "add": m == "add", "btn": btn, "base": {"b": _pressed_list(g), "ax": _axes_list(g)}, "t": 0.0}
 	Ui.set_learn_btn(btn)
-	Ui.aviso("Aperte no joystick o botão (ou direção) para " + _nomeAcao(a) + "…  (Esc cancela)")
+	Ui.aviso(Tx.f("Aperte no joystick o botão (ou direção) para %s…  (Esc cancela)", [_nomeAcao(a)]))
 
 static func padReset() -> void:
 	pad = PAD_PADRAO.duplicate(true); savePad(); renderAcoes(); syncPadUI(); padSig = "-"
-	Ui.aviso("Configuração padrão restaurada.")
+	Ui.aviso(Tx.t("Configuração padrão restaurada."))
 
 static func _nomeAcao(a: String) -> String:
 	for x in ACOES:
-		if x[0] == a: return x[1]
+		if x[0] == a: return Tx.t(x[1])
 	return a
 
 static func atualizaBind(a = null):
@@ -366,10 +366,10 @@ static func pollCtl(dt = null):
 	var sig: String = (Input.get_joy_name(g) + str(NB) + "/" + str(NA)) if g != null else ""
 	if sig != padSig:
 		padSig = sig
-		var nome := "Nenhum controle encontrado — ligue o joystick e aperte qualquer botão"
+		var nome := Tx.t("Nenhum controle encontrado — ligue o joystick e aperte qualquer botão")
 		if g != null:
 			var rx := RegEx.create_from_string("\\s*\\(.*?\\)\\s*")
-			nome = rx.sub(Input.get_joy_name(g), " ", true).strip_edges() + " — " + str(NB) + " botões, " + str(NA) + " eixos"
+			nome = Tx.f("%s — %s botões, %s eixos", [rx.sub(Input.get_joy_name(g), " ", true).strip_edges(), NB, NA])
 		Ui.pad_vivo(nome, NB if g != null else 0, NA if g != null else 0, maxi(2, NA) if g != null else 8)
 	if g == null: return
 	var bs := _pressed_list(g); var axs := _axes_list(g)
@@ -391,17 +391,17 @@ static func pollCtl(dt = null):
 			for o in ACOES:
 				if o[0] != a and pad[o[0]].has(k):
 					pad[o[0]] = pad[o[0]].filter(func(x): return x != k)
-					moved.append(o[1]); atualizaBind(o[0])
+					moved.append(Tx.t(o[1])); atualizaBind(o[0])
 			if learn.add:
 				if not pad[a].has(k): pad[a].append(k)
 			else: pad[a] = [k]
 			savePad(); atualizaBind(a); Ui.set_learn_btn(null)
-			Ui.aviso(nomeBind(k) + " = " + _nomeAcao(a) + ((" (saiu de " + ", ".join(moved) + ")") if moved.size() else ""))
+			Ui.aviso(nomeBind(k) + " = " + _nomeAcao(a) + (Tx.f(" (saiu de %s)", [", ".join(moved)]) if moved.size() else ""))
 			for o in ACOES:
 				actPrev[o[0] + "0"] = act(g, o[0]); actPrev[o[0] + "1"] = act(g, o[0])
 			learn = null
 		elif learn.t > 10:
-			Ui.set_learn_btn(null); learn = null; Ui.aviso("Nada apertado — tente de novo.")
+			Ui.set_learn_btn(null); learn = null; Ui.aviso(Tx.t("Nada apertado — tente de novo."))
 
 static func getPad():
 	var ps: Array = getPads()

@@ -234,7 +234,7 @@ static func collect3d(k = null):
 		if k == "M": Core.addAmmo(q, "missil")
 		if k == "O": Core.addAmmo(q, "onda")
 	Snd.sfx("power")
-	G.texts.append({"x": G.W / 2.0, "y": G.H * 0.3, "txt": Core.POW[k].name, "col": Core.POW[k].col, "life": 1.4})
+	G.texts.append({"x": G.W / 2.0, "y": G.H * 0.3, "txt": Tx.t(Core.POW[k].name), "col": Core.POW[k].col, "life": 1.4})
 	G.rings.append({"x": G.W / 2.0, "y": G.H / 2.0, "r": 40.0, "vr": 700.0, "col": Core.POW[k].col, "life": 1.0})
 
 static func parts3d():
@@ -263,7 +263,7 @@ static func damage3d(t = null, d = null, quiet = null):
 			var B = t.owner
 			if t.kind == "sat" and not _sats_alive(B):
 				B.fury = true; B.pats.append("espiral"); G.shake = 0.5; Snd.boom(1.5)
-				G.texts.append({"x": G.W / 2.0, "y": G.H * 0.28, "txt": "ESCUDO DESTRUÍDO!", "col": B.col, "life": 1.8})
+				G.texts.append({"x": G.W / 2.0, "y": G.H * 0.28, "txt": Tx.t("ESCUDO DESTRUÍDO!"), "col": B.col, "life": 1.8})
 		elif not quiet: Snd.sfx("hit", -1.0, float(t.get("s", 50) if t.get("s") else 50) / 40.0)
 		return
 	if _is_boss(t) and _sats_alive(t):
@@ -307,7 +307,7 @@ static func start3d():
 	for q in G.PL:
 		q.r = 30; q.rot = 0; q.sc = 1; q.gone = 0; q.cool = 0
 	G.P = G.PL[0]; G.bul = []; G.ebul = []; G.ens = []; G.pows = []; G.form = null
-	G.banner = 3; G.bannerTxt = "SETOR 3D"; G.bannerSub = SETORES[sector].nome; G.bannerCol = SETORES[sector].col
+	G.banner = 3; G.bannerTxt = Tx.t("SETOR 3D"); G.bannerSub = Tx.t(SETORES[sector].nome); G.bannerCol = SETORES[sector].col
 	Snd.M.tr = 0; Snd.music_mode("3d"); Snd.boom(1.5)
 
 static func end3d():
@@ -363,7 +363,7 @@ static func kill3d(e = null):
 			G.rings.append({"x": c.x + (randf() - 0.5) * 200, "y": c.y + (randf() - 0.5) * 120, "r": 10.0, "vr": 300.0 + i * 140, "col": ["#fff", e.col, "#ff3df2"][i % 3], "life": 1.2})
 		G.texts.append({"x": G.W / 2.0, "y": G.H * 0.35, "txt": "+" + str(e.pts), "col": "#ffe14a", "life": 1.8})
 		V.boss = null; V.phase = "saida"; V.t = 0.0; V.exitZ = 4200.0; V.orbs = []; Snd.music_mode("3d"); Core.addLife()
-		G.texts.append({"x": G.W / 2.0, "y": G.H * 0.45, "txt": "Vida extra", "col": Core.POW.V.col, "life": 1.8})
+		G.texts.append({"x": G.W / 2.0, "y": G.H * 0.45, "txt": Tx.t("Vida extra"), "col": Core.POW.V.col, "life": 1.8})
 		return
 	Snd.boom(0.7)
 	if e.type != "rocha3": V.kills += 1
@@ -410,7 +410,7 @@ static func spawnBoss3d():
 			sats.append({"isPart": 1, "kind": "sat", "owner": b, "m": "cube" if v % 2 else "octa", "col": def.col2 if v else "#ffb020", "s": 60, "hp": 8, "pts": 400, "alive": true,
 				"a": float(i) / n * TAU, "x": 0.0, "y": 0.0, "z": 5400.0, "rx": 0.0, "ry": 0.0, "rz": 0.0, "flash": 0.0, "fire": 1 + i * 0.4})
 		b.sats = sats
-	V.boss = b; G.banner = 2.8; G.bannerTxt = str(def.nome).to_upper(); G.bannerSub = "Chefe do setor"; G.bannerCol = def.col
+	V.boss = b; G.banner = 2.8; G.bannerTxt = Tx.nave(str(def.nome)).to_upper(); G.bannerSub = Tx.t("Chefe do setor"); G.bannerCol = def.col
 	Snd.music_mode("boss3d"); Snd.sfx("wave")
 
 static func updateBoss3d(b = null, dt = null, alive = null):
@@ -448,7 +448,7 @@ static func updateBoss3d(b = null, dt = null, alive = null):
 	if not b.fury and b.hp < b.maxhp * 0.5 and not _sats_alive(b):
 		b.fury = true; b.pats.append("espiral"); G.shake = 0.5; Snd.boom(1.5); Snd.sfx("furia")
 		var c: Vector2 = proj(b.x, b.y, b.z)
-		G.texts.append({"x": c.x, "y": c.y - 80, "txt": "FÚRIA!", "col": b.col, "life": 1.6})
+		G.texts.append({"x": c.x, "y": c.y - 80, "txt": Tx.t("FÚRIA!"), "col": b.col, "life": 1.6})
 	b.pt -= dt
 	if b.pt <= 0 and alive:
 		b.pi = (b.pi + 1) % b.pats.size(); b.pt = 2.4 / G.D() / V.h * (0.72 if b.fury else 1.0)
@@ -806,7 +806,7 @@ static func drawPortal2d():
 			var a: float = -G.time * 3 + float(j) / 8 * TAU
 			Cx.move_to(px + cos(a) * R * 0.2, py + sin(a) * R * 0.2); Cx.line_to(px + cos(a + 0.6) * R * 0.95, py + sin(a + 0.6) * R * 0.95)
 	, g * 0.7)
-	if pt.t < 0: Neon.glow_text("PORTAL", px, py + R + 40, 28, "#29f3ff", "center")
+	if pt.t < 0: Neon.glow_text(Tx.t("PORTAL"), px, py + R + 40, 28, "#29f3ff", "center")
 
 # detalhes dos chefes 3D: anéis extras e raios do Guardião, coluna, barbatanas e olhos do Leviatã, íris, pupila e amarras do Olho
 static func pt3(B = null, x = null, y = null, z = null):
@@ -892,7 +892,7 @@ static func mfd(x = null, y = null, w = null, h = null, label = null):
 		for q in [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]]:
 			Cx.move_to(q[0], q[1] + q[3] * k); Cx.line_to(q[0], q[1]); Cx.line_to(q[0] + q[2] * k, q[1])
 	, 0.8)
-	if label and not _ck_nolbl: Neon.glow_text(label, x + 8, y + 15, 10, "#9ffcffcc", "left")
+	if label and not _ck_nolbl: Neon.glow_text(Tx.t(label), x + 8, y + 15, 10, "#9ffcffcc", "left")
 
 ## quadraticCurveTo do canvas (o ponto atual é p0)
 static func _quad(p0: Vector2, cp: Vector2, p1: Vector2, n := 18) -> void:
@@ -1007,8 +1007,8 @@ static func cockpitLayer():
 	Cx.play(_ck_ops, Cx.xf, Cx.alpha)
 	var W: float = G.W; var H: float = G.H; var mid := W / 2; var cw := minf(W * 0.11, H * 0.17)
 	var mw := minf(W * 0.19, 280); var my := H * 0.845; var lx := mid - cw * 1.3 - mw - W * 0.015; var rx2 := mid + cw * 1.3 + W * 0.015
-	Neon.glow_text("ARMAS", lx + 8, my + 15, 10, "#9ffcffcc", "left")
-	Neon.glow_text("J2" if G.NP == 2 else "VOO", rx2 + 8, my + 15, 10, "#9ffcffcc", "left")
+	Neon.glow_text(Tx.t("ARMAS"), lx + 8, my + 15, 10, "#9ffcffcc", "left")
+	Neon.glow_text(Tx.t("J2" if G.NP == 2 else "VOO"), rx2 + 8, my + 15, 10, "#9ffcffcc", "left")
 
 static func _blip(rx: float, ry: float, R: float, c: Dictionary, x: float, z: float, col, r: float, hdr: float) -> void:
 	var bx: float = (x - c.x) / 1400.0; var by := -clampf(z / 4600.0, 0, 1.2)
@@ -1056,7 +1056,7 @@ static func drawCockpit(all = null):
 		for o in V.orbs:
 			if o.z > NEAR and o.z < 800 and Vector2(o.x - c.x, o.y - c.y).length() < 320:
 				perigo = true; break
-	if perigo and int(floor(G.time * 6)) % 2: Neon.glow_text("ALERTA", mid, yc - 12, 15, "#ff3b4e", "center")
+	if perigo and int(floor(G.time * 6)) % 2: Neon.glow_text(Tx.t("ALERTA"), mid, yc - 12, 15, "#ff3b4e", "center")
 	# radar com varredura (a nave no centro, frente para cima)
 	var rx := mid; var ry := H * 0.9; var R := minf(cw * 0.78, H * 0.075)
 	var sa: float = G.time * 2.6
@@ -1102,7 +1102,7 @@ static func drawCockpit(all = null):
 		, 1.0 if on else 0.18)
 	if mw > 150:
 		var wc = "#9ffcff" if P.weapon == "base" else Core.POW[{"laser": "L", "missil": "M", "onda": "O"}[P.weapon]].col
-		Neon.glow_text(str(Core.WEAP[P.weapon]).to_upper(), lx + mw - 8, my + 15, 10, wc, "right")
+		Neon.glow_text(Tx.t(str(Core.WEAP[P.weapon])).to_upper(), lx + mw - 8, my + 15, 10, wc, "right")
 	# tela da direita: horizonte artificial e velocidade (ou bombas do J2)
 	var hr := mh * 0.36; var hx := rx2 + hr + 12; var hy := my + mh * 0.56
 	Neon.neon(CY, 2, func():
@@ -1120,8 +1120,8 @@ static func drawCockpit(all = null):
 		Cx.alpha = oa * 0.85
 		Cx.fill_rect(bx + 2, my + mh * 0.26 + bh2 * (1 - fr), 6, bh2 * fr, "#ff3df2" if V.phase == "tunel" else CY)
 		Cx.alpha = oa
-		Neon.glow_text("VEL " + str(roundi(vel / 10)), bx - 8, my + mh * 0.62, 11, "#9ffcff", "right")
-		Neon.glow_text("ALT " + str(roundi(-c.y)), bx - 8, my + mh * 0.85, 10, "#9ffcffaa", "right")
+		Neon.glow_text(Tx.f("VEL %s", [roundi(vel / 10)]), bx - 8, my + mh * 0.62, 11, "#9ffcff", "right")
+		Neon.glow_text(Tx.f("ALT %s", [roundi(-c.y)]), bx - 8, my + mh * 0.85, 10, "#9ffcffaa", "right")
 	Cx.restore()
 
 ## cenário parado na tela (sol, planeta): no original ia para uma imagem em cache; aqui desenha direto
@@ -1194,8 +1194,8 @@ static func _world3d_gpu() -> Array:
 		if pw.z < NEAR: continue
 		var q: Vector2 = proj(pw.x, pw.y, pw.z); var r := clampf(48 * f / pw.z, 6, 120); var a := clampf(1.4 - pw.z / 4600.0, 0.3, 1)
 		var oa := Cx.alpha
-		Cx.alpha = oa * a; Neon.glow_text(pw.k, q.x, q.y + 1, maxf(8, r * 0.95), Core.POW[pw.k].col, "center"); Cx.alpha = oa
-	if V.phase == "saida" and V.exitZ < 4300 and V.exitZ > 2500: Neon.glow_text("PORTAL DE VOLTA", W / 2, H * 0.2, 30, "#29f3ff", "center")
+		Cx.alpha = oa * a; Neon.glow_text(Tx.letra(pw.k), q.x, q.y + 1, maxf(8, r * 0.95), Core.POW[pw.k].col, "center"); Cx.alpha = oa
+	if V.phase == "saida" and V.exitZ < 4300 and V.exitZ > 2500: Neon.glow_text(Tx.t("PORTAL DE VOLTA"), W / 2, H * 0.2, 30, "#29f3ff", "center")
 	_glass()
 	if OS.get_cmdline_user_args().has("--s3dcmp"):   # DEBUG: arame 2D por cima para conferir a câmera
 		for e in all:
@@ -1356,7 +1356,7 @@ static func _world2d() -> Array:
 					var a := time * (1.5 + i) * (-1 if i % 2 else 1) + float(j) / n * TAU
 					Cx.move_to(p.x + cos(a) * r, p.y + sin(a) * r); Cx.arc(p.x, p.y, r, a, a + TAU / n * 0.7)
 			)
-		if V.exitZ > 2500: Neon.glow_text("PORTAL DE VOLTA", W / 2, H * 0.2, 30, "#29f3ff", "center")
+		if V.exitZ > 2500: Neon.glow_text(Tx.t("PORTAL DE VOLTA"), W / 2, H * 0.2, 30, "#29f3ff", "center")
 	# inimigos (do mais longe para o mais perto)
 	var all: Array = V.en.duplicate()
 	if V.boss:
@@ -1379,7 +1379,7 @@ static func _world2d() -> Array:
 				Cx.move_to(q.x + cos(b) * r2, q.y + sin(b) * r2); Cx.arc(q.x, q.y, r2, b, b + 0.6)
 		, a)
 		var oa := Cx.alpha
-		Cx.alpha = oa * a; Neon.glow_text(pw.k, q.x, q.y + 1, maxf(8, r * 0.95), col, "center"); Cx.alpha = oa
+		Cx.alpha = oa * a; Neon.glow_text(Tx.letra(pw.k), q.x, q.y + 1, maxf(8, r * 0.95), col, "center"); Cx.alpha = oa
 	for w in V.waves:
 		if w.z < NEAR: continue
 		Neon.neon(Core.POW.O.col, 3.5, func():
@@ -1490,24 +1490,24 @@ static func _overlay3d(all: Array) -> void:
 		Neon.neon("#29f3ff", 3, func(): Cx.move_to(kx + 26, ky); Cx.arc(kx, ky, 26, 0, TAU), 0.8)
 	# HUD
 	Neon.glow_text(str(G.score).pad_zeros(6), 34, 40, 34, "#ffe14a", "left")
-	if G.NP == 2: Neon.glow_text("J1 PILOTA · J2 ARTILHEIRO", 34, 106, 13, "#9ffcffaa", "left")
-	var lbl := "SETOR 3D"
-	if V.phase == "luta": lbl = "SETOR 3D · " + str(mini(V.spawned, V.goal)) + "/" + str(V.goal)
-	elif V.phase == "chefe": lbl = "SETOR 3D · " + (str(V.boss.nome).to_upper() if V.boss else "")
+	if G.NP == 2: Neon.glow_text(Tx.t("J1 PILOTA · J2 ARTILHEIRO"), 34, 106, 13, "#9ffcffaa", "left")
+	var lbl := Tx.t("SETOR 3D")
+	if V.phase == "luta": lbl = Tx.f("SETOR 3D · %s", [str(mini(V.spawned, V.goal)) + "/" + str(V.goal)])
+	elif V.phase == "chefe": lbl = Tx.f("SETOR 3D · %s", [Tx.nave(str(V.boss.nome)).to_upper() if V.boss else ""])
 	Neon.glow_text(lbl, 34, 80, 18, "#9ffcff", "left")
 	var yy := 134 if G.NP == 2 else 110
 	var bars: Array = []
 	var ah = Core.armasHud(P)
 	if ah != null:
 		bars = ah.duplicate(); bars.reverse()
-	if P.drones > 0: bars.append(["Drones", P.drones, 15, Core.POW.D.col])
-	if P.reflect > 0: bars.append(["Refletor", P.reflect, 10, Core.POW.Z.col])
+	if P.drones > 0: bars.append([Tx.t("Drones"), P.drones, 15, Core.POW.D.col])
+	if P.reflect > 0: bars.append([Tx.t("Refletor"), P.reflect, 10, Core.POW.Z.col])
 	for bb in bars:
 		Core.bar(bb[0], bb[1], bb[2], bb[3], yy); yy += 24
 	Core.livesHud()
 	if V.boss:
 		var B: Dictionary = V.boss; var nar := W < 900; var bw := W - 68 if nar else minf(600, W * 0.5); var bx := 34.0 if nar else W / 2 - bw / 2; var by := 140.0 if nar else 70.0
-		Neon.glow_text(B.nome + (" — FÚRIA" if B.fury else ""), bx + bw, by + 34, 15, B.col, "right")
+		Neon.glow_text(Tx.nave(B.nome) + (Tx.t(" — FÚRIA") if B.fury else ""), bx + bw, by + 34, 15, B.col, "right")
 		Neon.neon(B.col, 2, func(): Cx.rect(bx, by, bw, 14))
 		Cx.alpha = oa0 * 0.8; Cx.fill_rect(bx + 3, by + 3, (bw - 6) * maxf(0, float(B.hp) / B.maxhp), 8, B.col); Cx.alpha = oa0
 	if G.banner > 0:

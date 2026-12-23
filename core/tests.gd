@@ -38,6 +38,18 @@ static func _aerea() -> void:
 	var cam := Rd.mkCam(c + Vector3(cos(a) * d, d * .7, sin(a) * d), c, Vector3.UP, 0, 0, G.W, G.H, .9); cam.far = d * 3
 	Scene.views[0].set_cam(cam); Scene.frame([cam], cam.far)
 
+## consN --k=I [--alt=.5 --dd=2.2 --yaw=.7]: a I-ésima construção (ou --planta=nome) da pista N, vista de perto
+static func _cons() -> void:
+	var L := []; var want := ""
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--planta="): want = a.substr(9)
+	for mi in Scene.world.find_children("*", "MultiMeshInstance3D", true, false):
+		if mi.material_override != Scene.mats.tower: continue
+		for q in Cons._c: if Cons._c[q].m == mi.multimesh.mesh and (want == "" or want == q): for i in mi.multimesh.instance_count: L.append(mi.multimesh.get_instance_transform(i))
+	if L.is_empty(): return
+	var X: Transform3D = L[int(_arg("k", 0)) % L.size()]; var s := X.basis.get_scale(); var c := X.origin + Vector3(0, s.y * (.5 if not Tema.t.has('vazio') else 0.0), 0); var d := maxf(s.x * 1.4, s.y * .75) * _arg("dd", 2.2); var a := _arg("yaw", .7)
+	var cam := Rd.mkCam(c + Vector3(cos(a) * d, s.y * _arg("alt", .15), sin(a) * d), c, Vector3.UP, 0, 0, G.W, G.H, .9); cam.far = 1100; Scene.hud_layer.visible = false
+	Scene.views[0].set_cam(cam); Scene.frame([cam], cam.far)
+
 static func start(n: String) -> void:
 	name = n; seed(12345); Save.no_disk = true
 	if n == 'menu': return
@@ -52,6 +64,7 @@ static func start(n: String) -> void:
 	G.cfg.players = 1; G.cfg.gm = 'race'; G.cfg.ai = 5; G.cfg.cock = [0, 0]; G.cfg.auto = 0
 	if n.begins_with('ia'): tr = int(n.substr(2)); G.cfg.laps = 2; G.cfg.ai = 6
 	if n.begins_with('ver'): tr = int(n.substr(3))
+	if n.begins_with('cons'): tr = int(n.substr(4))
 	if n.begins_with('aerea'): tr = int(n.substr(5))
 	if n.begins_with('pista'): tr = int(n.substr(5))        # pista0..pista19
 	if n.begins_with('ver') or n.begins_with('pista') or n.begins_with('ia') or n == 'fx': Inp.autopilot = true        # lugar de cada pista, com o piloto automático
@@ -101,9 +114,12 @@ static func _asa() -> void:
 
 static func tick() -> void:
 	f += 1
+	if OS.get_cmdline_user_args().has("--custo") and f % 100 == 0:      # chamadas de desenho e triângulos do quadro inteiro
+		print("custo res://: ", " chamadas=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " primitivas=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
 	if name == 'giro90' and f > 20: Inp.KEYS['KeyC'] = 1
 	if name == 'asa' and f == 2: _asa()
 	if name.begins_with('aerea'): _aerea()
+	if name.begins_with('cons'): _cons()
 	if name.begins_with('ia') and G.race != null: _ia()
 	if name == 'fx' and f in [230, 234, 238]:       # explosão, pulso e pouso, todos à vista
 		var R: Dictionary = G.race; var h: Dictionary

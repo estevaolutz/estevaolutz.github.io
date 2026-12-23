@@ -142,11 +142,21 @@ Constantes no topo de `game/race.gd`:
 
 ## Mundos (22/12/2026)
 - 20 temas em `render/tema.gd` (`Tema.T`), **na mesma ordem de `Trk.PRESETS`**: 0–4 Fronteira Neon, 5–9 Profundezas, 10–14 Coroa de Gelo, 15–19 Órbita. `MUNDOS`/`MUNDO_COR` dão nome e cor. Pistas criadas pelo jogador sorteiam um dos 5 lugares originais.
-- Chaves novas do tema: `gm` (chão: 1 leito do mar, 2 gelo), `vazio` (sem chão), `obj` (cenário de `render/props.gd`: coral, alga, medusa, peixe, rocha, cristal, estação), `float`, `dens`, `bub`, `mus`/`amb` (qual trilha/ambiente existente usar). `void` é palavra reservada em dicionário: use `vazio`.
+- Chaves novas do tema: `gm` (chão: 1 leito do mar, 2 gelo), `vazio` (sem chão), `obj` (cenário de `render/props.gd`: coral, alga, medusa, peixe, rocha, cristal), `float`, `dens`, `bub`, `mus`/`amb` (qual trilha/ambiente existente usar). `void` é palavra reservada em dicionário: use `vazio`.
 - Tela de escolha com abas por mundo; campeonato por mundo (`Race.startChamp(w)`).
 - `Race.cenK(k, b)`: força para fora da curva já com a ajuda da inclinação (25% a 60 m de raio, 58% a 120 m). Usada pelo jogador E pela IA: mexeu nela, meça a dificuldade de novo.
 - Dificuldade medida com o piloto simulado (pistas 0,3,6,12,18; 6 naves): Fácil 1º–2º, Normal ~4º, Difícil 5º–6º.
 - Capturas: `--test=pistaN` (0..19), `--test=select --sel=N`, `--test=telachamp`.
+
+## Construções do cenário (23/12/2026, `render/cons.gd` + `shaders/tower.gdshader`)
+- Prédios, ruínas, rochas habitadas, bases e estações: ~40 PLANTAS (malhas de poucas faces, escala 1, guardadas), um MultiMesh por planta, UM material. Cada face traz
+  o tipo na cor do vértice (janelas, letreiro de sinais inventados, painel solar, vidro, casco, treliça, pista de pouso, motor…) e o shader desenha o detalhe; todo detalhe
+  fino vira cor média por `fwidth` antes de cintilar. Nada disso roda na CPU por quadro.
+- Prédios (`Solid.towers`): escala (w, h, w), a planta NÃO pode sair do quadrado ±1 (a auditoria mede a folga com `t.w`). `Cons.escolhe` sorteia pela posição e pela proporção; a mais
+  de 230 m da pista usa a versão leve (`longe*`, `plantas_longe`). `TETO` limita plantas que ficam feias esticadas.
+- Chaves do tema: `plantas` (troca a cidade por outras plantas), `cons` (bases no chão ou estações, com `Props._free` e sem se encostar nos cristais/corais/rochas). O `taper` do tema não é mais usado.
+- **MultiMesh sem `use_colors` entrega COLOR = 0 ao shader** no gl_compatibility: por isso cristais, corais e rochas saíam pálidos e sem aresta. Sempre `use_colors` + branco.
+- Ver uma planta de perto: `bash tools/shot.sh consN 30 x.png --planta=nome [--k=I --yaw=.7 --alt=.15 --dd=2.2]`; custo: `--custo` (quadros ≥ 100).
 
 ## Pistas (revisão de 22/12/2026)
 - **20 pistas, 4 mundos** (`Trk.WORLDS`, campo `world` em `PRESETS`; 5 por mundo, na ordem de dificuldade; os índices 0–4 são as originais e os temas

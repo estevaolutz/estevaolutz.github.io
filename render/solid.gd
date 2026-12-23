@@ -108,25 +108,17 @@ static func extra_towers(T: Trk.TrackT, n: int) -> Array:
 		if ok: out.append({x=x, z=z, w=w, h=h, ph=rng.randf() * 6})
 	return out
 
-static func towers(list: Array, gy: float, mat: Material, taper: float) -> MeshInstance3D:
-	var A := A3.new()
-	var g := gy - 22                         # enterra um pouco: o chão ondula
+## prédios: planta sorteada pela posição (render/cons.gd), um MultiMesh por planta. O afunilamento do tema virou escolha de planta
+static func towers(list: Array, gy: float, mat: Material, _taper: float) -> Node3D:
+	if list.is_empty(): return null
+	var T: Trk.TrackT = G.race.T; var I := []; var n := Node3D.new()
 	for t in list:
-		var w: float = t.w; var h: float = t.h + 22; var tw := w * taper; var sd := fmod(absf(t.x * .137 + t.z * .071), 1.0)
-		var b := [Vector3(t.x - w, g, t.z - w), Vector3(t.x + w, g, t.z - w), Vector3(t.x + w, g, t.z + w), Vector3(t.x - w, g, t.z + w)]
-		var u := [Vector3(t.x - tw, g + h, t.z - tw), Vector3(t.x + tw, g + h, t.z - tw), Vector3(t.x + tw, g + h, t.z + tw), Vector3(t.x - tw, g + h, t.z + tw)]
-		var ln := [.25, .95, .55, .1]
-		for q in 4:
-			var n := (q + 1) % 4; var o := A.V.size()
-			A.V.append_array([b[q], b[n], u[n], u[q]])
-			A.U.append_array([Vector2(0, 0), Vector2(w * 2, 0), Vector2(w + tw, h), Vector2(w - tw, h)])
-			for k in 4: A.U2.append(Vector2(sd, h)); A.C.append(Color(ln[q], 0, 0))
-			A.I.append_array([o, o + 1, o + 2, o, o + 2, o + 3])
-		var o := A.V.size()
-		A.V.append_array(u); A.U.append_array([Vector2(0, h), Vector2(1, h), Vector2(1, h), Vector2(0, h)])
-		for k in 4: A.U2.append(Vector2(sd, h)); A.C.append(Color(.6, 0, 0))
-		A.I.append_array([o, o + 1, o + 2, o, o + 2, o + 3])
-	return _mi(A.arr(), mat) if A.V.size() else null
+		var d := 1e9
+		for i in range(0, T.N, 16): d = minf(d, Vector2(T.P[i].x - t.x, T.P[i].z - t.z).length_squared())
+		t.longe = d > 230.0 * 230.0; t.planta = Cons.escolhe(t)
+		I.append([t.planta, Cons.xf(t, gy), fmod(absf(t.x * .137 + t.z * .071), 1.0), 0.0])
+	for mi in Cons.emite(I, mat): n.add_child(mi)
+	return n
 
 ## cordilheira: a crista do original com relevo intermediário, em silhueta até o chão
 static func ridge(T: Trk.TrackT, amp: float) -> PackedVector3Array:

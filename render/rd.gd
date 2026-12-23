@@ -152,17 +152,7 @@ static func buildStatic(T: Trk.TrackT, o := {}, ridge := PackedVector3Array(), t
 	for i in ridge.size(): b.add(ridge[i], ridge[(i + 1) % ridge.size()], sty('mount'), 3 * 2)
 	chunks.append(_chunk(b, true))
 	b = Buf.new()
-	var TW := sty('tower'); var TH := sty('towerHi'); var BC := sty('beacon'); var tp: float = Tema.t.taper
-	for t in tw:
-		var w: float = t.w; var top: float = gy + t.h; var w2 := w * tp; var cc := 16
-		for q in 4:
-			var sx: float = [-1, 1, 1, -1][q]; var sz: float = [-1, -1, 1, 1][q]; var sx2: float = [1, 1, -1, -1][q]; var sz2: float = [-1, 1, 1, -1][q]
-			b.add(Vector3(t.x + sx * w, gy - 20, t.z + sz * w), Vector3(t.x + sx * w2, top, t.z + sz * w2), TW, cc)
-			if tp > .2: b.add(Vector3(t.x + sx * w2, top, t.z + sz * w2), Vector3(t.x + sx2 * w2, top, t.z + sz2 * w2), TH, cc + 1)
-		if Tema.t.windows > .5 and t.h > 70:
-			var bp := Vector3(t.x, top + t.h * .15 + 6, t.z)
-			b.add(Vector3(t.x, top, t.z), bp, TH, 16)
-			b.add(bp + Vector3(-1.5, 0, 0), bp + Vector3(1.5, 0, 0), BC, 16, 3, t.ph); b.add(bp + Vector3(0, -1.5, 0), bp + Vector3(0, 1.5, 0), BC, 16, 3, t.ph)
+	for t in tw: Cons.tracos(b, t.planta, Cons.xf(t, gy), t.ph)
 	chunks.append(_chunk(b, true))
 	# pista
 	var N := T.N; var P := T.P; var R := T.R; var U := T.U; var F := T.F

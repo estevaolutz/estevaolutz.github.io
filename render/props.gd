@@ -1,6 +1,7 @@
 class_name Props
 ## Objetos do cenário dos mundos novos. Malhas facetadas com aresta acesa (shaders/prop.gdshader), desenhadas em MultiMesh:
-## no chão (Tema.t.obj): shard (cristal), coral, kelp (alga) · flutuando (Tema.t.float): jelly (medusa), fish, rock, gem, station.
+## no chão (Tema.t.obj): shard (cristal), coral, kelp (alga) · flutuando (Tema.t.float): jelly (medusa), fish, rock, gem.
+## Construções (Tema.t.cons, plantas de render/cons.gd): bases no chão dos mundos sem cidade e estações no espaço.
 ## Todos ficam longe da pista: a folga é conferida contra o traçado inteiro.
 
 class F3 extends RefCounted:
@@ -64,23 +65,7 @@ static func meshes(kind: String) -> Array:
 				else:
 					for t in [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]]:
 						var a: Vector3 = P[t[0]]; var b: Vector3 = P[t[1]]; var c: Vector3 = P[t[2]]; var m := (a + b + c) / 3 * rng.randf_range(.92, 1.18)
-						f.tri(a, b, m, true, false, false); f.tri(b, c, m, true, false, false); f.tri(c, a, m, true, false, false)
-				out.append(f.mesh())
-		'station':
-			for v in 3:
-				var f := F3.new()
-				f.tube(Vector3(0, -1, 0), Vector3(0, 1, 0), .16, .16, 10, 1.0, 40); f.tube(Vector3(0, 1, 0), Vector3(0, 1.35, 0), .16, .04, 10); f.tube(Vector3(0, 1.35, 0), Vector3(0, 1.8, 0), .02, 0.0, 4, 2.0)
-				if v != 1:            # roda habitável
-					var n := 20
-					for i in n:
-						var p := Vector3(cos(i * TAU / n), 0, sin(i * TAU / n)); var q := Vector3(cos((i + 1) * TAU / n), 0, sin((i + 1) * TAU / n)); var u := Vector3(0, .11, 0)
-						f.quad(p * .95 - u, q * .95 - u, q * .95 + u, p * .95 + u, 1.0, 3, 3); f.quad(p * .76 - u, q * .76 - u, q * .76 + u, p * .76 + u); f.quad(p * .76 + u, q * .76 + u, q * .95 + u, p * .95 + u); f.quad(p * .76 - u, q * .76 - u, q * .95 - u, p * .95 - u)
-						if i % 5 == 0: f.tube(p * .15, p * .77, .03, .03, 4)
-				if v != 0:            # painéis solares
-					for s in [-1, 1]:
-						for y in [-.6, .55]:
-							f.tube(Vector3(0, y, 0), Vector3(s * 1.5, y, 0), .02, .02, 4)
-							for j in 4: f.quad(Vector3(s * (.35 + j * .3), y, -.42), Vector3(s * (.62 + j * .3), y, -.42), Vector3(s * (.62 + j * .3), y, .42), Vector3(s * (.35 + j * .3), y, .42))
+						f.tri(a, b, m, true, false, false, .4); f.tri(b, c, m, true, false, false, .4); f.tri(c, a, m, true, false, false, .4)
 				out.append(f.mesh())
 		'fish':                      # cardume: setas pequenas
 			var f := F3.new()
@@ -127,6 +112,9 @@ static func _free(T: Trk.TrackT, p: Vector3, rad: float, ground: bool, top: floa
 static func build(T: Trk.TrackT, gy: float, mats: Dictionary) -> Array:
 	var t := Tema.t; var out := []; var rng := RandomNumberGenerator.new(); rng.seed = 31 + T.N; var lv := Q.level()
 	var obj: String = t.get('obj', ''); var fl: String = t.get('float', '')
+	var m: ShaderMaterial = mats.tower; m.set_shader_parameter("neon", Tema.c('rail')); m.set_shader_parameter("key_dir", t.dir); m.set_shader_parameter("key_col", Tema.c('key')); m.set_shader_parameter("solo", 0.0 if t.has('vazio') else 1.0)
+	var A := []                      # lugares tomados pelas construções: [centro, raio]
+	if t.has('cons'): out.append_array(_cons(T, gy, m, t.cons, lv, A))
 	if obj != '':
 		var L := []; var n: int = [110, 190, 290][lv]
 		for k in n:
@@ -137,7 +125,7 @@ static func build(T: Trk.TrackT, gy: float, mats: Dictionary) -> Array:
 				'shard': h = (44 + rng.randf() * rng.randf() * 170) * t.get('big', 1.0)
 				'coral': h = 42 + rng.randf() * 90
 				_: h = 90 + rng.randf() * 130
-			if not _free(T, p, h * .3, true, gy + h): continue
+			if A.any(func(q): return Vector2(q[0].x - p.x, q[0].z - p.z).length() < q[1] + h * .28) or not _free(T, p, h * .3, true, gy + h): continue
 			var b := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-.16, .16) if obj == 'shard' else 0.0)
 			L.append([Transform3D(b.scaled(Vector3(h, h, h) if obj != 'shard' else Vector3(h * .9, h, h * .9)), p), Color(rng.randf(), 0, 0.0 if obj == 'shard' else (.02 if obj == 'coral' else .1), 0)])
 		_emit(out, obj, L, mats.prop)
@@ -150,16 +138,41 @@ static func build(T: Trk.TrackT, gy: float, mats: Dictionary) -> Array:
 			match fl:
 				'jelly': s = 7 + rng.randf() * 13
 				'fish': s = 16 + rng.randf() * 16
-				'station': s = 26 + rng.randf() * 60
 				'gem': s = 5 + rng.randf() * 16
 				_: s = 7 + rng.randf() * rng.randf() * 62
 			var p := T.P[i] + Vector3(cos(a), 0, sin(a)) * (T.W[i] * .5 + off + s); p.y += rng.randf_range(-40, 80) if not t.has('vazio') else rng.randf_range(-130, 130)
 			if not t.has('vazio'): p.y = maxf(p.y, gy + s * 2.4)
-			if not _free(T, p, s * 1.6 + 8, false, 0): continue
+			if A.any(func(q): return (q[0] - p).length() < q[1] + s * 1.3) or not _free(T, p, s * 1.6 + 8, false, 0): continue
 			var spin := 0.0 if fl == 'jelly' else (rng.randf_range(-.12, .12) if fl != 'fish' else .16)
-			var b := Basis(Vector3.UP, rng.randf() * TAU) * (Basis(Vector3.RIGHT, rng.randf_range(-.7, .7)) if fl in ['rock', 'station'] else Basis())
+			var b := Basis(Vector3.UP, rng.randf() * TAU) * (Basis(Vector3.RIGHT, rng.randf_range(-.7, .7)) if fl == 'rock' else Basis())
 			L.append([Transform3D(b.scaled(Vector3.ONE * s), p), Color(rng.randf(), spin, 0, 0)])
 		_emit(out, fl, L, mats.jelly if fl == 'jelly' else mats.prop)
+	return out
+
+## bases e estações: giram a escolha para as vizinhas não repetirem; as do chão ganham traços de neon (as do espaço têm peças que giram)
+static func _cons(T: Trk.TrackT, gy: float, mat: Material, nomes: Array, lv: int, A: Array) -> Array:
+	var rng := RandomNumberGenerator.new(); rng.seed = 97 + T.N; var I := []; var sp: bool = Tema.t.has('vazio'); var b := Rd.Buf.new()
+	var n: int = ([16, 24, 34] if sp else [14, 22, 30])[lv]
+	for k in n * 5:
+		if I.size() >= n: break
+		var nome: String = nomes[I.size() % nomes.size()]; var i := rng.randi() % T.N; var off := pow(rng.randf(), 1.8) * 280; var p: Vector3; var s: float; var X: Transform3D; var rad: float
+		if sp:
+			s = 38 + rng.randf() * 66; if nome == 'cargueiro': s = 11 + rng.randf() * 9
+			rad = s * 1.6 + 8; var a := rng.randf() * TAU; p = T.P[i] + Vector3(cos(a), 0, sin(a)) * (T.W[i] * .5 + 20 + off + rad); p.y += rng.randf_range(-70, 95)
+			if not _free(T, p, rad, false, 0): continue
+			X = Transform3D((Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-.5, .5))).scaled_local(Vector3.ONE * s), p)
+		else:
+			s = 26 + rng.randf() * 26; if nome == 'catedral': s *= 1.5
+			rad = s * 1.2; p = T.P[i] + T.R[i] * (T.W[i] * .5 + 24 + off + rad) * (1 if rng.randf() < .5 else -1); p.y = gy
+			if not _free(T, p, rad, true, gy + s * 2.1): continue
+			X = Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled_local(Vector3.ONE * s), p)
+		if A.any(func(q): return (q[0] - p).length() < q[1] + rad): continue
+		A.append([p, rad]); I.append([nome, X, rng.randf(), rng.randf_range(.05, .11) * (1 if rng.randf() < .5 else -1)])
+		if not sp: Cons.tracos(b, nome, X, rng.randf() * 6)
+	var out := Cons.emite(I, mat)
+	if b.n:
+		var mm := Rd.mk_mm(b)
+		for m in Rd.line_mats(): var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = m; out.append(mi)
 	return out
 
 static func _emit(out: Array, kind: String, L: Array, mat: Material) -> void:
@@ -168,8 +181,8 @@ static func _emit(out: Array, kind: String, L: Array, mat: Material) -> void:
 		var S := []
 		for i in range(v, L.size(), ms.size()): S.append(L[i])
 		if S.is_empty(): continue
-		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = ms[v]; mm.instance_count = S.size()
-		for i in S.size(): mm.set_instance_transform(i, S[i][0]); mm.set_instance_custom_data(i, S[i][1])
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = ms[v]; mm.instance_count = S.size()
+		for i in S.size(): mm.set_instance_transform(i, S[i][0]); mm.set_instance_color(i, Color.WHITE); mm.set_instance_custom_data(i, S[i][1])
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; mi.custom_aabb = Rd.BIG; out.append(mi)
 static var _j: ArrayMesh = null
 static func _jm() -> ArrayMesh:

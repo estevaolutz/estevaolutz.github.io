@@ -1,7 +1,7 @@
 shader_type spatial;
 // Objetos do cenário dos mundos novos (cristais, corais, asteroides, módulos de estação): corpo escuro facetado e arestas
 // acesas (COLOR.rgb = distância às três arestas do triângulo; 1 = aresta que não aparece). UV2.x = 1 superfície com janelas,
-// 2 ponta luminosa. INSTANCE_CUSTOM = (semente, giro rad/s, balanço, 0)
+// 2 ponta luminosa, 0.4 pedra (aresta fraca). INSTANCE_CUSTOM = (semente, giro rad/s, balanço, 0)
 render_mode unshaded, cull_disabled, shadows_disabled, ambient_light_disabled, fog_disabled;
 uniform vec3 body : source_color = vec3(0.03, 0.05, 0.1);
 uniform vec3 edge : source_color = vec3(0.5, 0.8, 1.0);
@@ -47,6 +47,8 @@ void fragment() {
 	vec3 fw = fwidth(COLOR.rgb); vec3 e = smoothstep(fw * 2.0, vec3(0.0), COLOR.rgb);
 	float ed = max(e.x, max(e.y, e.z)); vec3 e2 = exp(-COLOR.rgb / max(fw, vec3(1e-4)) * 0.20);
 	float fd = 1.0 - smoothstep(0.1, 1.0, dist / (far * 1.5));
+	fd *= clamp(1.25 - max(fw.x, max(fw.y, fw.z)) * 5.0, 0.12, 1.0);      // faceta de poucos pixels: as arestas não podem virar mancha branca
+	if (UV2.x > 0.1 && UV2.x < 0.5) { fd *= 0.30; c += key_col * dl * 0.14 + body * 0.5; }      // asteroide: pedra iluminada, aresta discreta
 	c += edge * (ed * 0.85 + max(e2.x, max(e2.y, e2.z)) * 0.30) * fd;
 	float fog = smoothstep(0.15, 1.7, dist / far) * 0.85;
 	if (base_fog > 0.0) fog = max(fog, exp(-max(wp.y - gy, 0.0) / base_fog) * 0.6);

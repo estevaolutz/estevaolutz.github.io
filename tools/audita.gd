@@ -7,6 +7,7 @@ extends SceneTree
 const LIVRE := 16.0        # vão livre mínimo sobre a pista (câmera a 8,6 m + teto do voo)
 var bad := 0
 var Race
+var Sg = load("res://tools/segura.gd")
 
 func _init() -> void: _run.call_deferred()
 func _run() -> void:
@@ -131,9 +132,13 @@ func audit(def: Dictionary, mapa: String, idx: int) -> void:
 			if ob.s - s > -10 and ob.s - s < 40: e("caixa de item colada em obstáculo (%s)" % at(T, f.i, ids))
 	for i in N:
 		if T.boost[i] and not T.boost[(i - 1 + N) % N]:
+			# a ponta da curva de onde a nave está SAINDO (mesmo lado, só abrindo) não conta como curva à frente (23/12/2026); quem confere essa saída é o voo abaixo
 			var vm := 1e9; var x := 0
+			while x * ds < 170 and absf(T.K[(i + x) % N]) > .001 and T.K[(i + x + 1) % N] * T.K[i] > 0 and absf(T.K[(i + x + 1) % N]) <= absf(T.K[(i + x) % N]) + 2e-5: x += 1
 			while x * ds < 170: vm = minf(vm, vcap(T.K[(i + x) % N], T.B[(i + x) % N])); x += 3
 			if vm < 110: e("turbo apontado para curva de %.0f m/s (%s)" % [vm, at(T, i, ids)])
+			var vo: Dictionary = Sg.voa(Trk, Race, T, i * ds, i * ds + 230, 98.0)      # voa com a física do jogador: pega o turbo e segue de pé no fundo, 80% do comando
+			if vo.folga < 5.0: e("turbo que joga a nave na mureta %.0f m depois, sobram %.1f m (%s)" % [vo.s - i * ds, vo.folga, at(T, i, ids)])
 	# --- prédios
 	var tb := 0; var tm := 1e9
 	for t in T.towers:

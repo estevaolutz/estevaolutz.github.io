@@ -190,11 +190,76 @@ func go(mode: String) -> void:
 			for tr in pis:
 				var r := setup(tr, 0, 1, 1, 5); var m := run(r, 1, 200.0, 'solta')
 				print("SOLTA pista%d: na mureta %.0f%% do tempo em curva, impactos %d, volta %.1f" % [tr, 100.0 * m.sol / maxf(1, m.solN), m.wh, m.t])
+		'abertas': abertas(pis, pil, sem, vol)
+		'segura': segura(pis)
 		'resp': resp()
 		'camera': camera(pis)
 		'unid': unid()
 		'elim': elim(sem)
 		'ia': ia(pis, dif)
+
+## curvas abertas (110 m <= raio < 200 m; as mesmas que tools/curvas.gd confere): o piloto simulado encosta na mureta nelas? Compara com as
+## curvas fechadas e diz a que velocidade e com quanto comando elas são feitas. Trecho = a curva + 45 m de saída. --v=1 lista curva por curva.
+func abertas(pis: Array, pil: Array, sem: int, vol: int) -> void:
+	var tot := {}
+	for tr in pis:
+		var T0 := Trk.buildTrack(Trk.PRESETS[tr].pieces); var N := T0.N; var C := []      # curvas da pista: [início, fim, raio mínimo, peça]
+		var i := 0
+		while i < N:
+			if absf(T0.K[i]) < .004 or T0.U[i].y < .55: i += 1; continue
+			var j := i; var mx := 0.0; var sg := signf(T0.K[i]); var im := i
+			while j < N and T0.K[j] * sg >= .004:
+				if T0.K[j] * sg > mx: mx = T0.K[j] * sg; im = j
+				j += 1
+			if (j - i) * T0.ds > 25: C.append([i, j, 1 / mx, Trk.PRESETS[tr].pieces[T0.piece[im]] if T0.piece[im] >= 0 else 'conexao'])
+			i = j + 1
+		for p in pil:
+			var A := C.map(func(_c): return {n=0, tq=0, mur=0.0, v=0.0, cmd=0.0, vx=0.0, q=0, sat=0.0})
+			for k in sem:
+				kind = p; var r := setup(tr, 0, 1, vol, 100 + k); var R: Dictionary = G.race; var T: Trk.TrackT = R.T; var was := false; var ult := -1
+				while not r.fin and R.time < 600 and G.mode == 'race':
+					pilot(r); Race.updRace(DT)
+					if R.time < 0: continue
+					var ii := int(r.s / T.ds); var fm := Trk.fr(T, r.s); var w: bool = absf(r.d) >= fm.w / 2 - 1.75 and not r.air and r.fall <= 0; var at := -1
+					for c in C.size(): if ii >= C[c][0] and ii <= C[c][1] + 45 / T.ds: at = c
+					if at >= 0:
+						var a: Dictionary = A[at]
+						if at != ult: a.q += 1
+						if w: a.mur += DT
+						if w and not was: a.tq += 1
+						if ii <= C[at][1]: a.n += 1; a.v += r.v; a.vx = maxf(a.vx, r.v); a.cmd += absf(r.stS); a.sat += 1.0 if absf(r.stS) > .97 else 0.0
+					ult = at; was = w
+			for c in C.size():
+				var a: Dictionary = A[c]; var cl := 'fechada(<60)' if C[c][2] < 60 else ('media(60-110)' if C[c][2] < 110 else ('aberta(110-150)' if C[c][2] < 150 else 'aberta(150-250)'))
+				var t: Dictionary = tot.get_or_add(p + ' ' + cl, {q=0, tq=0, mur=0.0, v=0.0, n=0, cmd=0.0, sat=0.0, vx=0.0})
+				for z in ['q', 'tq', 'mur', 'v', 'n', 'cmd', 'sat']: t[z] += a[z]
+				t.vx = maxf(t.vx, a.vx)
+				if arg('v', '') != '' and C[c][2] >= 110: print('  %s pista%d @%d %s R%.0f: %d passagens, %d toques, v=%.0f (max %.0f), comando %.2f, %.0f%% no fim do curso' % [p, tr, C[c][0] * T0.ds, C[c][3], C[c][2], a.q, a.tq, a.v / maxi(1, a.n), a.vx, a.cmd / maxi(1, a.n), 100 * a.sat / maxi(1, a.n)])
+	for z in tot:
+		var t: Dictionary = tot[z]
+		print('ABERTAS %s: %d passagens, toques por passagem %.3f, mureta %.3f s por passagem, v média %.0f (máx %.0f), comando médio %.2f, no fim do curso %.0f%% do tempo' % [z, t.q, float(t.tq) / t.q, t.mur / t.q, t.v / t.n, t.vx, t.cmd / t.n, 100 * t.sat / t.n])
+
+## confere tools/segura.gd contra o jogo de verdade: os mesmos comandos, dados pelo analógico simulado em Race.updRace, têm de levar a nave pelo mesmo caminho
+func segura(pis: Array) -> void:
+	var Sg = load('res://tools/segura.gd'); var pd := 0.0; var pv := 0.0; var nc := 0
+	for tr in pis:
+		var r := setup(tr, 0, 1, 1, 1); var R: Dictionary = G.race; var T: Trk.TrackT = R.T; T.obs = []; R.boxes = []; var s := 150.0
+		while s < T.L - 420:
+			var livre := true
+			for q in range(-20, 300, 5):
+				var f := Trk.fr(T, s + q)
+				if f.gap or f.U.y < .8 or (f.fl & 15) or absf(f.F.y) > .05 or absf(f.k) > 1 / 110.0: livre = false; break
+			if not livre or absf(Trk.fr(T, s + 60).k) < .004: s += 20; continue
+			reset(); var di := []; R.time = 40.0; R.beeps = 0; Sg._um(Trk, Race, T, s, s + 280, 125.0, .8, R.time, di)
+			for z in ['d', 'vd', 'bankA', 'bankW', 'stS', 'slS', 'boost', 'h', 'vh', 'spin', 'stun', 'sv', 'knA', 'fall', 'inv']: r[z] = 0.0
+			r.air = 0; r.lap = 0; r.s = s; r.v = 125.0; r.en = 150.0; r.drift = 0; r.item = null; r.lt = 0; r.fin = 0; r.gapK = 0
+			var md := 0.0; var mv := 0.0
+			for o in di:
+				Inp.KEYS['KeyW'] = 1; var x: float = o[0]; Inp.SIM = [signf(x) * (.2 + .8 * inv_expo(absf(x))) if absf(x) > .004 else 0.0, 0.0, 0.0, 0.0]
+				Race.updRace(DT); md = maxf(md, absf(r.d - o[2])); mv = maxf(mv, absf(r.v - o[3]))
+			nc += 1; pd = maxf(pd, md); pv = maxf(pv, mv)
+			print('SEGURA pista%d @%d: diferença máxima no lugar %.2f m, na velocidade %.2f m/s, no comprimento %.1f m' % [tr, s, md, mv, absf(r.s - di[-1][1])]); s += 280
+	print('SEGURA %d trechos: pior diferença %.2f m e %.2f m/s' % [nc, pd, pv])
 
 ## degrau: numa reta, a 90 m/s, comando total → tempo até 80% da velocidade lateral final; solta; inverte
 func resp() -> void:

@@ -268,12 +268,14 @@ static func drawObs(c: Cam, T: Trk.TrackT, t: float) -> void:
 		elif ob.type == 'slot':
 			var Hh := 13.0; var hw2 := f.w / 2
 			var Pf := func(d: float, y: float) -> Vector3: return f.p + f.R * d + f.U * y
-			for ab in [[-hw2, o.c - o.hw], [o.c + o.hw, hw2]]:
+			var lc: float = minf(o.c, o.c2); var rc: float = maxf(o.c, o.c2)
+			for ab in [[-hw2, lc - o.hw], [lc + o.hw, rc - o.hw], [rc + o.hw, hw2]]:
 				var a: float = ab[0]; var bb: float = ab[1]
 				wseg(c, Pf.call(a, 0), Pf.call(bb, 0), 'obs'); wseg(c, Pf.call(a, Hh), Pf.call(bb, Hh), 'obs'); wseg(c, Pf.call(a, 0), Pf.call(a, Hh), 'obs')
 				panel(Pf.call(a, 0), Pf.call(bb, 0), Pf.call(bb, Hh), Pf.call(a, Hh), sty('obs')[0])
-			wseg(c, Pf.call(o.c - o.hw, 0), Pf.call(o.c - o.hw, Hh), 'field'); wseg(c, Pf.call(o.c + o.hw, 0), Pf.call(o.c + o.hw, Hh), 'field'); wseg(c, Pf.call(o.c - o.hw, Hh), Pf.call(o.c + o.hw, Hh), 'obs')
-			glow(Pf.call(o.c, Hh / 2), Pf.call(o.c, Hh / 2), 9.0, 2, sty('field')[0], .3, .0)
+			for sc in [lc, rc]:
+				wseg(c, Pf.call(sc - o.hw, 0), Pf.call(sc - o.hw, Hh), 'field'); wseg(c, Pf.call(sc + o.hw, 0), Pf.call(sc + o.hw, Hh), 'field'); wseg(c, Pf.call(sc - o.hw, Hh), Pf.call(sc + o.hw, Hh), 'obs')
+				glow(Pf.call(sc, Hh / 2), Pf.call(sc, Hh / 2), 9.0, 2, sty('field')[0], .3, .0)
 		else:
 			var base = f.R * (ob.side * f.w / 2); var fc = f.R * o.face
 			for dd in [[-2.5, 0], [2.5, 0], [-2.5, 4], [2.5, 4]]:
@@ -418,15 +420,3 @@ static func drawShip(c: Cam, r: Dictionary, T: Trk.TrackT) -> void:
 	if r.human and G.race.humans > 1:
 		var t: Vector3 = Bp + BU * 4.4
 		wseg(c, t + BR * -.8, t + BU * -1, r.col); wseg(c, t + BR * .8, t + BU * -1, r.col)
-
-static func nameTags(c: Cam, me) -> void:
-	Cv.text_align = 'center'; Cv.font(600, 12); Cv.shadow_color = 'rgba(0,0,0,.9)'; Cv.shadow_blur = 4
-	for r in G.race.racers:
-		if r == me or r.out or r.fall > 0: continue
-		var B := shipBasis(r, G.race.T); var q := tc(c, B.pos + B.U * (4.2 * r.sc))
-		if q.z < 4 or q.z > 90: continue
-		var x := c.cx + q.x / q.z * c.foc; var y := c.cy - q.y / q.z * c.foc
-		if x < c.vx or x > c.vx + c.vw or y < c.vy or y > c.vy + c.vh: continue
-		Cv.alpha = minf(1, (90 - q.z) / 30); Cv.fill_style = r.col; Cv.fill_text(r.name, x, y)
-	Cv.alpha = 1; Cv.shadow_blur = 0; Cv.text_align = 'left'
-

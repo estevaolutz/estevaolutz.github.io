@@ -46,7 +46,7 @@ func pilot(r: Dictionary) -> void:
 		if dd < 0 or dd > v * 1.1: continue
 		var st := Trk.obsState(ob, o.t + (dd / v) * .6, ah.w)
 		if ob.type == 'slot':
-			tgt = st.c
+			tgt = Trk.slotC(st, d)
 			if dd < v * .5: kn = 1
 		elif ob.type == 'gate': tgt = (st.c - st.hw - 7) if st.c > 0 else (st.c + st.hw + 7)
 		elif ob.type == 'pend': tgt = (st.c - 13) if st.c > 0 else (st.c + 13)
@@ -115,7 +115,7 @@ func setup(tr: int, ai: int, dif: int, laps: int, sd: int) -> Dictionary:
 
 ## corre até o jogador terminar (ou maxT); devolve as medidas
 func run(r: Dictionary, laps: int, maxT := 600.0, mode := 'pil') -> Dictionary:
-	var R: Dictionary = G.race; var T: Trk.TrackT = R.T; var m := {t=0.0, obs=0, tiro=0, mur=0.0, sol=0.0, solN=0.0, en=0.0, gap=0.0, gapN=0, near=0, lead=0, vm=0.0, n=0, bat=0, drf=0.0, largT=0, spread=0.0}
+	var R: Dictionary = G.race; var T: Trk.TrackT = R.T; var m := {t=0.0, obs=0, tiro=0, mur=0.0, sol=0.0, solN=0.0, en=0.0, gap=0.0, gapN=0, near=0, lead=0, vm=0.0, n=0, bat=0, drf=0.0, largT=0, spread=0.0, bh=0, ba=0}; var bt := {}
 	var pe: float = r.en; var ps := 0.0; var px := 0; var wasW := 0
 	while not r.fin and R.time < maxT and not R.end:
 		if mode == 'pil': pilot(r)
@@ -125,8 +125,13 @@ func run(r: Dictionary, laps: int, maxT := 600.0, mode := 'pil') -> Dictionary:
 		if G.mode != 'race': break
 		if R.time < 0: continue
 		m.n += 1; m.vm += r.v
+		for o in R.racers:      # batidas entre naves
+			if o.bmpT > float(bt.get(o.id, 0.0)):
+				if o.human: m.bh += 1
+				else: m.ba += 1
+			bt[o.id] = o.bmpT
 		if r.spin > sp0 + .2:
-			if r.spin > .7:
+			if r.spin > .9:
 				m.tiro += 1
 				if R.time < 12: m.largT += 1
 			else: m.obs += 1
@@ -171,14 +176,15 @@ func go(mode: String) -> void:
 		'corrida':
 			for df in dif:
 				for p in pil:
-					var rk := []; var g := 0.0; var near := 0.0; var lead := 0.0; var tir := 0.0; var lt := 0.0; var fl := 0.0; var tt := 0.0; var al := 0.0
+					var rk := []; var g := 0.0; var near := 0.0; var lead := 0.0; var tir := 0.0; var lt := 0.0; var fl := 0.0; var tt := 0.0; var al := 0.0; var bh := 0; var ba := 0
 					for tr in pis:
 						for k in sem:
 							kind = p; var r := setup(tr, 5, df, vol, 200 + k); var m := run(r, vol)
 							if arg('v', '') != '': print('  pista%d lugar %d volta %.1f tiros %d toques %d obst %d dif 1o-ult %.0f %s' % [tr, m.rank, m.t, m.tiro, m.bat, m.obs, m.gap / m.gapN, r.fl])
-							rk.append(m.rank); g += m.gap / m.gapN; near += float(m.near) / m.n; lead += float(m.lead) / m.n; tir += m.tiro; lt += m.largT; fl += m.falls; tt += m.t
+							bh += m.bh; ba += m.ba; rk.append(m.rank); g += m.gap / m.gapN; near += float(m.near) / m.n; lead += float(m.lead) / m.n; tir += m.tiro; lt += m.largT; fl += m.falls; tt += m.t
 					var n := float(rk.size()); var mr := 0.0
 					for x in rk: mr += x / n
+					print('BATIDAS por corrida: com o jogador %.1f, entre rivais %.1f' % [bh / n, ba / n])
 					print("CORRIDA dif=%d %s lugares=%s medio=%.1f vitorias=%d%% espalhamento=%.0fm rivais<60m=%.1f lidera=%d%% tiros/corrida=%.1f tiros<12s=%.2f quedas=%.1f volta=%.1f (%d ms)" % [df, p, rk, mr, rk.count(1) * 100 / rk.size(), g / n, near / n, int(lead * 100 / n), tir / n, lt / n, fl / n, tt / n, Time.get_ticks_msec() - t0])
 		'solta':
 			for tr in pis:

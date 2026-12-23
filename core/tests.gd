@@ -111,7 +111,7 @@ static func tick() -> void:
 		for r in R.racers: if r.human: h = r
 		if f == 230:
 			var o: Dictionary = R.racers[0]; o.s = fmod(h.s + 55, R.T.L); o.d = -8.0; Race.explode(o); h.shield = 5.0; h.boost = 1.0
-		elif f == 234: h.item = 'pulso'; h.roll = 0.0; Race.useItem(h)
+		elif f == 234: h.item = 'laser'; h.roll = 0.0; Race.useItem(h)
 		else:
 			var o: Dictionary = R.racers[1]; o.s = fmod(h.s + 40, R.T.L); o.d = 9.0; h.item = 'laser'; Race.useItem(h)
 	if name.begins_with('modo_') and f % 600 == 0:

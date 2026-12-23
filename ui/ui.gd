@@ -419,16 +419,15 @@ const HELPWEB := 'Setas ◀ ▶ viram (arraste entre elas para dosar). A nave ac
 const HELP := [['Jogador 1', 'A / D inclina · Z / C gira 90° · V cockpit · W acelera · S freia · Q / E freio aerodinâmico · Espaço usa item · F tela cheia · R ou Shift turbo da volta'],
 	['Jogador 2', '← / → inclina · [ / ] gira 90° · \' cockpit · ↑ acelera · ↓ freia · , / . freio aerodinâmico · Enter usa item · Shift direito turbo da volta'],
 	['Sozinho', 'Setas e WASD funcionam; Espaço ou Enter usa item'],
-	['Controle', 'Padrão: analógico ou direcional vira · X/RT acelera · Círculo/LT freia · LB/RB freio aerodinâmico · analógico direito gira 90° · Select troca a câmera · Quadrado usa item · Triângulo turbo da volta · Start pausa. Troque tudo em Controles no menu.'],
+	['Controle', 'Padrão: analógico ou direcional vira · X acelera · Direcional ↓ ou LT freia · LT/RT freio aerodinâmico · LB/RB gira 90° · Quadrado usa item · Círculo turbo da volta · Select troca a câmera · Start pausa. Troque tudo em Controles no menu.'],
 	['Celular', 'Gire o aparelho como um volante para virar. A nave acelera sozinha e freia nas curvas fechadas, onde faz o drift e sai com um turbo. TIRO usa o item que você pegou · TURBO solta o turbo da volta · 90◀ ▶90 deixam a nave de lado · CAM troca a câmera. Em Controles dá para trocar a inclinação por setas na tela, mudar a sensibilidade e desligar o acelerador automático.'],
 	['Pausa', 'Esc, P, Start ou o botão Voltar do Android'],
 	['Tela cheia', 'Tecla F (ou o botão no menu principal e na pausa)'],
 	['Menus', 'Com o controle: direcional ou analógico navega, o X confirma (como o clique do mouse) e o Triângulo volta.'],
-	['Giro de 90°', 'Segure para deixar a nave de lado (asas na vertical): ela fica fina e passa entre portões, pêndulos e naves. Nas Fendas é o único jeito de passar.'],
+	['Giro de 90°', 'Segure para deixar a nave de lado (asas na vertical): ela fica fina e passa entre portões, pêndulos e naves. Nas paredes com fendas é o único jeito de passar: escolha uma das duas.'],
 	['Turbo da volta', 'A cada volta completa, cada nave ganha um turbo para a volta seguinte (se não usar, perde na próxima volta).'],
 	['Freio aerodinâmico', 'Inclina a nave e faz a curva bem mais fechada, perdendo um pouco de velocidade — ideal para grampos.'],
 	['Drift', 'Segure o freio numa curva enquanto vira: a nave derrapa e carrega faíscas (azul, laranja, roxo). Solte para ganhar turbo.'],
-	['Vácuo', 'Fique colado atrás de outra nave para encher o vácuo e ganhar velocidade extra.'],
 	['Energia', 'Batidas e tiros gastam energia; zerou, a nave explode e volta mais atrás. As faixas verdes no lado direito recarregam.'],
 	['Atalhos', 'Na bifurcação, a pista da esquerda tem turbo e um vão (precisa de velocidade); a da direita é segura, mas áspera. Na ponte sem grade, quem sai da pista cai.'],
 	['Modos', 'Corrida; Eliminação (a cada volta do líder, o último sai); Contra o relógio (sem adversários, checkpoints dão mais tempo, com fantasma da sua melhor volta); Batalha (3 vidas, itens em dobro, 3 minutos). Campeonato: escolha um mundo e corra as 5 pistas dele seguidas, com pontos.'],
@@ -448,7 +447,7 @@ static func _help() -> void:
 		W.helpRows.append([tr, 'cel' if row[0] == 'Celular' else ('tecla' if row[0] in ['Jogador 1', 'Jogador 2', 'Sozinho', 'Controle', 'Tela cheia', 'Menus', 'Freio aerodinâmico', 'Drift'] else '')])
 	v.add_child(g)
 	var items := [['Míssil', '#ff4d6d', ' persegue quem está à sua frente.'], ['Mina', '#ff9a2e', ' fica na pista atrás de você.'], ['Laser', '#ff6bff', ' acerta na hora quem está logo à frente.'],
-		['Pulso', '#7da8ff', ' atordoa todo mundo por perto.'], ['Escudo', '#7df9ff', ' segura um ataque.'], ['Turbo', '#ffe14d', ' dispara a nave. As faixas amarelas na pista também.']]
+		['Escudo', '#7df9ff', ' segura um ataque.'], ['Turbo', '#ffe14d', ' dispara a nave. As faixas amarelas na pista também.']]
 	for it in items:
 		var r := RichTextLabel.new(); r.bbcode_enabled = true; r.fit_content = true; r.scroll_active = false
 		r.add_theme_font_override("normal_font", font(400)); r.add_theme_font_override("bold_font", font(700)); r.add_theme_font_size_override("normal_font_size", 16); r.add_theme_font_size_override("bold_font_size", 16)

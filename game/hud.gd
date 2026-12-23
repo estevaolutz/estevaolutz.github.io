@@ -55,7 +55,7 @@ static func hud(r: Dictionary, v: Dictionary) -> void:
 	Cv.text_baseline = 'top'; Cv.shadow_color = 'rgba(0,0,0,.8)'; Cv.shadow_blur = 6
 	var x0: float = v.x + 16 * sc; var y0: float = v.y + 14 * sc
 	var full: bool = v.h > 380; var pad := 9 * sc
-	plate(x0 - pad, y0 - pad, 168 * sc, (150 * sc + R.racers.size() * 17 * sc if full else 140 * sc) + pad * 1.4, 14 * sc)
+	plate(x0 - pad, y0 - pad, 168 * sc, 140 * sc + pad * 1.4, 14 * sc)
 	Cv.fill_style = r.col; F.call(700, 54); Cv.fill_text(str(r.rank) + 'º', x0, y0); var pw := Cv.measure(str(r.rank) + 'º')
 	F.call(600, 20); Cv.fill_style = '#d6c8ff'; Cv.fill_text('/' + str(R.racers.size()), x0 + pw + 4, y0 + 28 * sc)
 	F.call(600, 18); Cv.fill_style = '#fff'
@@ -68,14 +68,6 @@ static func hud(r: Dictionary, v: Dictionary) -> void:
 	if r.best: Cv.fill_text('melhor ' + fmt(r.best), x0, y0 + 106 * sc)
 	# barra da volta
 	Cv.shadow_blur = 0; Cv.fill_style = 'rgba(138,92,255,.3)'; Cv.fill_rect(x0, y0 + 128 * sc, 130 * sc, 4 * sc); Cv.fill_style = r.col; Cv.fill_rect(x0, y0 + 128 * sc, 130 * sc * (0.0 if r.lap < 0 else r.s / T.L), 4 * sc)
-	# classificação
-	if v.h > 380:
-		F.call(600, 13); var top: Array = R.racers.duplicate(); top.sort_custom(func(a, b): return a.rank < b.rank)
-		for k in top.size():
-			var o: Dictionary = top[k]; var yy: float = y0 + 144 * sc + k * 17 * sc
-			Cv.fill_style = '#fff' if o == r else 'rgba(214,200,255,.65)'; Cv.fill_text(str(o.rank), x0, yy)
-			Cv.fill_style = o.col; Cv.fill_rect(x0 + 18 * sc, yy + 3 * sc, 8 * sc, 8 * sc)
-			Cv.fill_style = '#fff' if o == r else 'rgba(214,200,255,.75)'; Cv.fill_text(o.name + (' ✓' if o.fin else ''), x0 + 32 * sc, yy)
 	# velocímetro
 	var RR := 62 * sc; var ox: float = v.x + 24 * sc + RR; var oy: float = v.y + v.h - (100.0 if touchy else 22 * sc) - RR * .45; var a0 := PI * .8; var a1 := PI * 2.2; var fv := minf(1, r.v / 134)
 	plate(ox - RR - pad, oy - RR - pad, RR * 2 + 186 * sc + pad, RR * 1.62 + pad * 2, 20 * sc)
@@ -92,26 +84,17 @@ static func hud(r: Dictionary, v: Dictionary) -> void:
 	Cv.fill_style = '#ff4d6d' if (r.en < 45 and sin(NOW * 12) > 0) else '#b9a8e6'; Cv.fill_text('ENERGIA', ex, ey - 30 * sc)
 	Cv.fill_style = 'rgba(138,92,255,.25)'; Cv.fill_rect(ex, ey - 12 * sc, ew, 9 * sc); Cv.fill_style = '#5dff9a' if r.en > 90 else ('#ffe14d' if r.en > 45 else '#ff4d6d'); Cv.fill_rect(ex, ey - 12 * sc, ew * maxf(0, r.en) / Race.EMAX, 9 * sc)
 	if r.lt and not touchy:      # no celular quem avisa é o botão TURBO aceso
-		F.call(700, 15); Cv.fill_style = '#ffe14d' if sin(NOW * 5) > -.3 else '#c9a800'; Cv.fill_text('TURBO DA VOLTA pronto', ex, ey + 12 * sc)
-	# drift e vácuo
+		itemIcon('turbo', ex + 12 * sc, ey + 20 * sc, 9 * sc, '#ffe14d')
+	# drift
 	if r.drift:
 		var lv := 3 if r.dc > 3.4 else (2 if r.dc > 2 else (1 if r.dc > .9 else 0))
-		Cv.fill_style = ['#fff2a8', '#4db8ff', '#ff9a2e', '#d36bff'][lv]; F.call(700, 16); Cv.fill_text('DRIFT ' + '●'.repeat(lv) + '○'.repeat(3 - lv), ex, ey - 52 * sc)
-	elif r.slip > .2:
-		Cv.fill_style = '#7df9ff' if r.slip > 1 else 'rgba(125,249,255,.5)'; F.call(700, 15); Cv.fill_text('VÁCUO ▲' if r.slip > 1 else 'vácuo ' + str(roundi(r.slip * 100)) + '%', ex, ey - 52 * sc)
+		Cv.fill_style = ['#fff2a8', '#4db8ff', '#ff9a2e', '#d36bff'][lv]; F.call(700, 16); Cv.fill_text('●'.repeat(lv) + '○'.repeat(3 - lv), ex, ey - 52 * sc)
 	# fantasma, relógio, vidas
 	Cv.text_align = 'center'
-	if r.ghd != null and R.ghost != null:
-		F.call(600, 15); Cv.fill_style = '#5dff9a' if r.ghd < 0 else '#ff9aa8'; Cv.fill_text('fantasma ' + ('−' if r.ghd < 0 else '+') + ("%.1f" % absf(r.ghd)) + ' s', v.x + v.w / 2, v.y + 56 * sc)
 	if R.gm == 'tt' and not r.dnf:
 		F.call(700, 34); Cv.fill_style = '#ff4d6d' if (r.tl < 8 and sin(NOW * 10) > 0) else '#ffe14d'; Cv.fill_text(("%.1f" % r.tl) + ' s', v.x + v.w / 2, v.y + 64 * sc)
 	if R.gm == 'battle':
 		F.call(700, 24); Cv.fill_style = '#ff4d6d'; Cv.fill_text('◆'.repeat(maxi(0, r.lives)) + '◇'.repeat(maxi(0, 3 - r.lives)), v.x + v.w / 2, v.y + 60 * sc)
-	if r.behind and not r.fin:
-		F.call(700, 22); Cv.fill_style = Color(1, 77 / 255.0, 109 / 255.0, .5 + .5 * sin(NOW * 14)); var bxp: float = v.x + v.w / 2 + (0.0 if r.behind == 2 else r.behind * 90 * sc)
-		Cv.fill_text('▼ ! ▼', bxp, v.y + v.h - (150.0 if touchy else 50 * sc))
-	if R.slowT > 0 and R.humansMsg != '':
-		F.call(700, 44); Cv.fill_style = '#ffe14d'; Cv.fill_text(R.humansMsg, v.x + v.w / 2, v.y + v.h * .18)
 	if r.out:
 		F.call(700, 48); Cv.fill_style = '#ff4d6d'; Cv.fill_text('FORA', v.x + v.w / 2, v.y + v.h * .45)
 	Cv.text_align = 'left'
@@ -122,7 +105,7 @@ static func hud(r: Dictionary, v: Dictionary) -> void:
 	if r.item != null and r.roll <= 0 and not touchy:
 		var gl := StyleBoxFlat.new(); gl.draw_center = false; gl.set_corner_radius_all(int(14 * sc)); gl.set_border_width_all(2); gl.border_color = Color.html(Race.ITEMS[r.item][1]); gl.shadow_color = Color(gl.border_color, .35 + .15 * sin(NOW * 6)); gl.shadow_size = int(9 * sc); Cv.ci.draw_style_box(gl, Rect2(ix, iy, s, s))
 	if r.item != null and not touchy:
-		var k: String = Race.ITEMK[int(floor(R.time * 14)) % 6] if r.roll > 0 else r.item; var it: Array = Race.ITEMS[k]
+		var k: String = Race.ITEMK[int(floor(R.time * 14)) % Race.ITEMK.size()] if r.roll > 0 else r.item; var it: Array = Race.ITEMS[k]
 		itemIcon(k, ix + s / 2, iy + s / 2, s * .34, it[1]); F.call(600, 14); Cv.fill_style = it[1]; Cv.text_align = 'center'; Cv.fill_text(it[0], ix + s / 2, iy + s + 4 * sc); Cv.text_align = 'left'
 	if r.shield > 0:
 		F.call(600, 14); Cv.fill_style = '#7df9ff'; Cv.text_align = 'right'; Cv.fill_text('escudo ' + str(int(ceil(r.shield))) + 's', ix + s, iy + (s - 20 * sc if touchy else -20 * sc)); Cv.text_align = 'left'
@@ -152,9 +135,6 @@ static func hud(r: Dictionary, v: Dictionary) -> void:
 		Cv.alpha = clampf((.9 - R.time) * 3, 0, 1); Cv.shadow_color = '#2ff0c8'; Cv.shadow_blur = 18
 		F.call(700, 104 + 70 * R.time); Cv.fill_style = '#d8fff6'; Cv.fill_text('VAI!', v.x + v.w / 2, v.y + v.h * .30); Cv.alpha = 1
 	Cv.shadow_color = 'rgba(0,0,0,.85)'; Cv.shadow_blur = 10
-	var m = R.msgs[r.pi] if r.pi >= 0 and r.pi < R.msgs.size() else null
-	if m != null and m.d > 0:
-		Cv.alpha = minf(1, m.d * 2); F.call(700, 40); Cv.fill_style = '#fff'; Cv.fill_text(m.t, v.x + v.w / 2, v.y + v.h * .3); Cv.alpha = 1
 	Cv.text_align = 'left'; Cv.shadow_blur = 0
 
 ## letreiro de abertura (como o "ZONA 1" do Patrulha Neon): nome da pista e do lugar, com o traço que se abre
@@ -182,8 +162,6 @@ static func itemIcon(k: String, x: float, y: float, s: float, c: String) -> void
 	elif k == 'turbo':
 		for i in 3:
 			var o := (i - 1) * s * .6; Cv.move_to(x - s * .5 + o, y - s * .7); Cv.line_to(x + o + s * .1, y); Cv.line_to(x - s * .5 + o, y + s * .7)
-	elif k == 'pulso':
-		Cv.move_to(x + s * .25, y); Cv.arc(x, y, s * .25, 0, 7); Cv.move_to(x + s * .6, y); Cv.arc(x, y, s * .6, 0, 7); Cv.move_to(x + s, y); Cv.arc(x, y, s, 0, 7)
 	elif k == 'laser':
 		Cv.move_to(x - s, y + s * .6); Cv.line_to(x + s, y - s * .6); Cv.move_to(x - s, y - s * .1); Cv.line_to(x - s * .4, y + s * .9); Cv.move_to(x + s, y - s * .6); Cv.line_to(x + s * .4, y - s)
 	Cv.stroke(); Cv.restore()

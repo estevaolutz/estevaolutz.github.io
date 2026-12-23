@@ -9,8 +9,11 @@ static var KEYS := {}
 static var TOUCH := {l=0, r=0, b=0, i=0, a=0, t=0, k1=0, k2=0, c=0}
 
 const ACTS := [['left', 'Virar à esquerda'], ['right', 'Virar à direita'], ['acc', 'Acelerar'], ['brake', 'Freio'], ['abL', 'Freio aerodinâmico esq.'], ['abR', 'Freio aerodinâmico dir.'], ['item', 'Usar item'], ['knL', 'Girar 90° à esquerda'], ['knR', 'Girar 90° à direita'], ['turbo', 'Turbo da volta'], ['cam', 'Câmera (cockpit)'], ['pause', 'Pausa']]
+## padrão = a configuração que o Estevão montou em 22/12/2026 (lida do jogo dele)
 static func DEFMAP() -> Dictionary:
-	return {left=['a0-', 'b14'], right=['a0+', 'b15'], acc=['b0', 'b7'], brake=['b1', 'b6'], abL=['b4', ''], abR=['b5', ''], item=['b2', ''], turbo=['b3', ''], knL=['a2-', ''], knR=['a2+', ''], cam=['b8', ''], pause=['b9', '']}
+	return {left=['a0-', 'b14'], right=['a0+', 'b15'], acc=['b0', ''], brake=['b13', 'b6'], abL=['b6', ''], abR=['b7', ''], item=['b2', ''], turbo=['b1', ''], knL=['b4', ''], knR=['b5', ''], cam=['b8', ''], pause=['b9', '']}
+## padrão antigo: quem ainda o tem salvo, sem ter mexido, passa para o novo
+const OLDMAP := {left='a0-,b14', right='a0+,b15', acc='b0,b7', brake='b1,b6', abL='b4,', abR='b5,', item='b2,', turbo='b3,', knL='a2-,', knR='a2+,', cam='b8,', pause='b9,'}
 const BN := ['X', 'Círculo', 'Quadrado', 'Triângulo', 'LB', 'RB', 'LT', 'RT', 'Select', 'Start', 'L3', 'R3', 'Direcional ↑', 'Direcional ↓', 'Direcional ←', 'Direcional →', 'Home']
 ## índice "standard" do navegador → botão do Godot (LT/RT são eixos no Godot)
 const WEB2JOY := [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_X, JOY_BUTTON_Y, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER, -1, -1, JOY_BUTTON_BACK, JOY_BUTTON_START, JOY_BUTTON_LEFT_STICK, JOY_BUTTON_RIGHT_STICK, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_GUIDE]
@@ -25,6 +28,7 @@ static func load_pad() -> void:
 		for k in d:
 			if not p.map.has(k): p.map[k] = d[k]
 		if p.map.has("item") and ",".join(p.map.item) == 'b2,b5': p.map.item = ['b2', '']
+		if OLDMAP.keys().all(func(k): return ",".join(p.map[k]) == OLDMAP[k]): p.map = DEFMAP()
 	padCfg = pc
 static func savePad() -> void: Save.set_v('cf_pad', padCfg)
 

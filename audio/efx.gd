@@ -7,13 +7,13 @@ class_name Efx
 ## no próprio player, e limitador/reverberação/filtro são só acabamento.
 
 # ganho em dB de cada one-shot, com v = 1
-const MIX := {laser=-5.0, missile=-5.0, mine=-8.0, emp=-3.0, shield=-7.0, shieldHit=-4.0, turbo=-5.0, boostPad=-7.0, slip=-10.0, knife=-10.0, passa=-12.0, tun=-10.0,
+const MIX := {thr=-8.0, lift=-12.0, brk=-7.0, laser=-5.0, missile=-5.0, mine=-8.0, emp=-3.0, shield=-7.0, shieldHit=-4.0, turbo=-5.0, boostPad=-7.0, slip=-10.0, knife=-10.0, passa=-12.0, tun=-10.0,
 	scrape=-10.0, field=-8.0, fall=-5.0, pickup=-9.0, itemReady=-8.0, alert=-7.0, warn=-6.0, charge=-13.0, count=-6.0, go=-4.0, lap=-7.0, finish=-4.0, boom=-4.0, boom_big=-1.0,
 	uiMove=-3.0, uiOk=-3.0, uiBack=-3.0, thunder=-17.0}
-const VAR := {laser=3, missile=2, shieldHit=2, turbo=2, knife=3, scrape=3, field=2, charge=3, boom=3, boom_big=3, uiMove=2, thunder=3}      # quantas gravações existem (pass_ = 3 e tun_ = 2 são escolhidos em _world)
-const PRIO := {fall=3, finish=3, go=3, count=3, warn=3, alert=3, uiMove=3, uiOk=3, uiBack=3, lap=3, thunder=0, scrape=1, charge=1, slip=1, tun=1}
+const VAR := {thr=3, lift=2, brk=2, laser=3, missile=2, shieldHit=2, turbo=2, knife=3, scrape=3, field=2, charge=3, boom=3, boom_big=3, uiMove=2, thunder=3}      # quantas gravações existem (pass_ = 3 e tun_ = 2 são escolhidos em _world)
+const PRIO := {thr=1, lift=0, brk=1, fall=3, finish=3, go=3, count=3, warn=3, alert=3, uiMove=3, uiOk=3, uiBack=3, lap=3, thunder=0, scrape=1, charge=1, slip=1, tun=1}
 const TUNED := ['count', 'go', 'lap', 'finish', 'itemReady', 'warn', 'alert', 'uiOk', 'uiBack', 'pickup']      # sem variação de altura
-const GAP := {scrape=.22, charge=.16, boom=.05, boom_big=.08}      # intervalo mínimo entre repetições (s)
+const GAP := {thr=.45, lift=.5, brk=.45, scrape=.22, charge=.16, boom=.05, boom_big=.08}      # intervalo mínimo entre repetições (s)
 const NV := 14            # vozes centrais
 const NP := 8             # vozes com pan (rivais)
 const NR := 3             # laços de nave rival
@@ -153,7 +153,6 @@ static func _slip() -> void:
 	for r in G.race.racers:
 		if not r.human: continue
 		var q: Dictionary = prev.get(r.pi, {})
-		if r.slipM and not q.get("slip", 0): q.slip = 1; prev[r.pi] = q; shot('slip'); return
 		if r.slotOk and not q.get("slot", 0): q.slot = 1; prev[r.pi] = q; shot('knife', .8, null, 2, .82); return
 	shot('knife')
 
@@ -214,7 +213,7 @@ static func _world(R: Dictionary, dt: float) -> void:
 		if tu: inT = 1.0; _tunT = .1
 		if q.has("tun") and tu != q.tun and r.v > 25 and now - last.get('tun', -9.0) > .5: shot('tun', clampf(r.v / 90, .3, 1), null, 1, 1.0, 'tun_0' if tu else 'tun_1')
 		if q.get("kn", 0) and not r.knW and r.v > 15: shot('knife', .45, null, 1, .88)      # volta do giro
-		q.tun = tu; q.kn = r.knW; q.slip = r.slipM; q.slot = r.slotOk; prev[r.pi] = q
+		q.tun = tu; q.kn = r.knW; q.slot = r.slotOk; prev[r.pi] = q
 	# ---- contagem: a corrida ainda não chama engineUpd; motor em marcha lenta, e acelerar faz roncar
 	if R.time < 0:
 		for r in hs:
@@ -268,9 +267,9 @@ static func _rival(o: Dictionary, n: Dictionary) -> void:
 	o.ps = Snd.TONE[r.model % 5].b * (.55 + r.v / 170) * clampf(340 / (340 - app * 1.8), .65, 1.5)
 
 # ---------- motor do jogador ----------
-const LAY := ['lo', 'hi', 'wh', 'jet', 'off', 'ab', 'drift', 'wind', 'tun']
+const LAY := ['brk', 'lo', 'hi', 'wh', 'jet', 'off', 'ab', 'drift', 'wind', 'tun']
 static func engine_new(i: int, base: float) -> Dictionary:
-	var e := {base=base, rpm=.12, load=0.0, j=0.0, P={}, model=-1}
+	var e := {base=base, rpm=.12, load=0.0, sur=0.0, pt=0, pb=0, j=0.0, P={}, model=-1}
 	for k in LAY:
 		var p := AudioStreamPlayer.new(); p.bus = "Eng" + str(i); p.volume_db = -80; Snd.inst.add_child(p)
 		if not k in ['lo', 'hi', 'wh']: p.stream = Snd._st('eng_' + k)
@@ -284,16 +283,24 @@ static func engine_upd(e: Dictionary, r: Dictionary, R: Dictionary, rev := -1.0)
 		e.model = r.model
 		for k in ['lo', 'hi', 'wh']: e.P[k].p.stop(); e.P[k].p.stream = Snd._st('eng_' + k + str(r.model % 5))
 	var thr := (1.0 if (on and r.thrL > .5) else 0.0) if rev < 0 else rev; var bst: bool = r.boost > 0 and on > 0; var air: bool = r.air and on > 0
+	# pisar, soltar e frear têm som próprio (22/12/2026); o empurrão (sur) enche o jato logo depois de pisar e some em ~1 s
+	var br: float = r.brL if on else 0.0; var pt := 1 if thr > .5 else 0; var pb := 1 if br > .5 else 0; var sv: float = e.base / .92
+	if on > 0:
+		if pt and not e.pt and e.load < .45: e.sur = 1.0; shot('thr', sv * (.55 + .45 * clampf(1 - v / 120, 0, 1)), null, 1, Snd.TONE[r.model % 5].b)
+		elif e.pt and not pt and e.load > .6 and v > 30: shot('lift', sv * clampf(v / 95, .3, 1))
+		if pb and not e.pb and v > 25: shot('brk', sv * clampf(v / 90, .35, 1))
+	e.pt = pt; e.pb = pb; e.sur = maxf(0, e.sur - dt * 1.1); var push := clampf(1 - v / 105, 0, 1) * thr      # push: quanto a nave ainda está ganhando velocidade
 	var tg := on * (.12 + .5 * minf(1, v / 150) + (.25 if thr else 0.0) + (.22 if bst else 0.0) + (.12 if (air and thr) else 0.0))
-	e.rpm += (tg - e.rpm) * minf(1, dt * (3.2 if tg > e.rpm else 1.6))
+	e.rpm += (tg - e.rpm) * minf(1, dt * (4.4 if tg > e.rpm else (3.2 if br > .5 else 1.9)))
 	e.load += ((thr + (.4 if bst else 0.0)) - e.load) * minf(1, dt * 7); var rpm: float = e.rpm; var ld: float = e.load; var lc := clampf(ld, 0, 1)
 	e.j += (randf() - .5) * dt * .6; e.j *= 1 - dt * 2; var jt: float = 1 + e.j * .04
 	var f0: float = T.b * (42 + rpm * 84) * jt / 60.0; var g: float = on * lerpf(1, T.g, .5); var kn: float = absf(sin(r.knA)); var sp := minf(1.4, v / 100)
 	_lay(e, 'lo', g * (.17 + .10 * rpm) * sqrt(1 - lc) * (.7 if air else 1.0), f0, dt, .06)
 	_lay(e, 'hi', g * (.15 + .13 * rpm) * sqrt(lc) * (.6 if air else 1.0), f0, dt, .05)
 	_lay(e, 'wh', on * (.012 + .075 * rpm * rpm) * (1.4 if air else 1.0) * (1 + .4 * kn), T.w * (.24 + rpm * 1.0) * jt, dt, .06)
-	_lay(e, 'jet', on * minf(1.3, ld) * (.05 + .17 * sp), .5 + rpm * .6 + (.22 if air else 0.0), dt, .06)
+	_lay(e, 'jet', on * minf(1.3, ld) * (.05 + .17 * sp + .10 * push + .09 * e.sur), .5 + rpm * .6 + .10 * e.sur + (.22 if air else 0.0), dt, .06)
 	_lay(e, 'off', on * (1 - lc) * .16 * minf(1, v / 60), .6 + .5 * sp, dt, .14)
+	_lay(e, 'brk', br * (.10 + .22 * minf(1, v / 90)), .72 + .5 * minf(1.3, v / 100), dt, .05 if br > .3 else .16)      # retropropulsor: desce de tom junto com a velocidade
 	_lay(e, 'ab', .25 if bst else 0.0, .92 + .16 * rpm, dt, .07 if bst else .22)
 	_lay(e, 'drift', (.16 + minf(.14, r.dc * .045)) if (r.drift and on) else 0.0, .85 + .12 * minf(3.5, r.dc), dt, .06)
 	_lay(e, 'wind', on * pow(clampf((v - 35) / 95, 0, 1.2), 1.6) * .17 * (1.5 if air else 1.0) * (1 + .5 * kn), .7 + .45 * sp, dt, .15)

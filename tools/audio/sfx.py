@@ -125,6 +125,31 @@ def f(v):
     kick = sine(46 + 130 * np.exp(-t / .03)) * env(s, .001, .12, .02); air = bp(pink(s), pts(s, [(0, 400), (.18, 2100), (1, 500)]), .9) * e
     x = sat(mix((hp(noise(.02), 600) * env(.02, .0004, .003), .5), (kick, .5), (coil, .8), (air, .6)), 1.6)
     return verb(x, 1.1, .24, .015, 1700, 300, tail=.8)
+@shot('thr', 3, lu=-17)
+def f(v):   # acelerar: a câmara acende, o jato enche e a turbina sobe de giro (22/12/2026)
+    seed('thr%d' % v); s = 1.25; t = T(s); k = [1, .92, 1.07][v]
+    kick = sat(sine(k * (46 + 95 * np.exp(-t / .035))) * env(s, .001, .13, .02), 1.6)
+    tick = modal([180 * k, 395 * k, 730 * k], [.03, .018, .01], [.8, .5, .3], .12)                       # válvula abrindo
+    e = pts(s, [(0, 0), (.03, .55), (.16, 1), (.5, .62), (1.25, 0)]) ** 1.4
+    roar = lp(sat(pink(s) * (1 + .5 * lp(noise(s), 60) * 5) * 2.2, 2.0), pts(s, [(0, 420), (.16, 3100), (.55, 1500), (1.25, 300)]), .85) * e
+    tb = pts(s, [(0, 44), (.3, 92), (1.25, 108)]) * k; tur = lp(sat(sum(saw(tb * m) for m in (1, 1.0085, 1.503)) * .7, 1.5), pts(s, [(0, 260), (.22, 1500), (1.25, 300)]), 1.6) * e
+    spool = (sine(pts(s, [(0, 260), (.5, 760), (1.25, 900)]) * k) + .4 * sine(pts(s, [(0, 392), (.5, 1144), (1.25, 1350)]) * k)) * pts(s, [(0, 0), (.12, .7), (.5, 1), (1.25, 0)])
+    return verb(sat(mix((kick, .75), (tick, .35), (roar, 1.0), (tur, .7), (spool, .13), (crackle(s, 50 * np.exp(-t / .25), 160, 1000, .007), .22)), 1.7), 1.0, .2, .012, 1600, 280, tail=.7)
+@shot('lift', 2, lu=-19)
+def f(v):   # soltar o acelerador: o ar represado escapa em sopros cada vez mais lentos e a turbina cai
+    seed('lift%d' % v); s = 1.0; t = T(s); k = [1, .9][v]
+    fl = np.cumsum(pts(s, [(0, 31), (.35, 19), (1, 11)]) * k) / SR; puff = np.maximum(0, np.sin(2 * np.pi * fl)) ** 1.6 * np.exp(-t / .26)
+    air = bp(noise(s), pts(s, [(0, 1500), (.3, 900), (1, 480)]) * k, .8) * (puff + .22 * np.exp(-t / .16)); body = lp(pink(s), pts(s, [(0, 700), (1, 160)])) * env(s, .004, .22, .02) * (.5 + puff)
+    fall = sine(pts(s, [(0, 820), (.6, 430), (1, 330)]) * k) * env(s, .01, .26, .03)
+    return verb(mix((air, 1.0), (body, .7), (fall, .1)), .8, .18, .01, 1700, 300, tail=.5)
+@shot('brk', 2, lu=-17)
+def f(v):   # freio: as conchas do reversor batem e o jato vira para a frente
+    seed('brk%d' % v); s = .95; t = T(s); k = [1, .91][v]
+    clunk = modal([96 * k, 171 * k, 288 * k, 447 * k], [.07, .05, .035, .02], [1, .7, .45, .25], .35); clk = np.zeros(N(s)); clk[:len(clunk)] += clunk; o = N(.055); clk[o:o + len(clunk)] += clunk * .6
+    e = pts(s, [(0, 0), (.05, .5), (.13, 1), (.45, .5), (.95, 0)]) ** 1.3
+    rev = bp(sat(noise(s) * (1 + .6 * np.sin(2 * np.pi * np.cumsum(pts(s, [(0, 46), (.95, 24)])) / SR)) * 2, 1.8), pts(s, [(0, 1700), (.2, 820), (.95, 330)]) * k, .7) * e
+    low = lp(pink(s), pts(s, [(0, 420), (.95, 120)])) * e; mag = lp(saw(pts(s, [(0, 210), (.95, 88)]) * k, None, .3), pts(s, [(0, 1100), (.95, 260)]), 2.0) * e
+    return verb(sat(mix((clk, .8), (rev, 1.0), (low, .7), (mag, .32)), 1.6), .9, .2, .012, 1600, 280, tail=.6)
 def _whoosh(s, pk, f1, f2, f3, q=.9, low=.4):
     e = pts(s, [(0, 0), (pk * s, 1), (s, 0)]); e = np.sin(e * np.pi / 2) ** 2.4; c = pts(s, [(0, f1), (pk * s, f2), (s, f3)])
     n = pink(s); return mix((bp(n, c, q) * e, 1.0), (hp(lp(pink(s), c * .5), 60) * e, low), (bp(noise(s), c * 1.7, 1.2) * e ** 2, .12))
@@ -286,8 +311,17 @@ def whine(m):   # turbina: tom de passagem das pás com bandas laterais do eixo 
 for _m in range(5): LOOPS['eng_wh%d' % _m] = ((lambda m=_m: whine(m)), 5, -20.0)
 def turb(L, d=.5, lo=5, hi=60): return np.maximum(.1, 1 + d * clfo(L, lo, hi) + .3 * clfo(L, .4, 4))
 @loop('eng_jet')
-def f():   # rugido do jato com carga
-    seed('jet'); L = 6.0; x = cnoise(L, MUL(lambda f: f ** -.45, HPs(55), LPs(1500, 3), BUMP(170, .5, 1.2), BUMP(620, .4, .7))) * turb(L, .38, 8, 90); return cfilt(np.tanh(x * .8), LPs(4200, 6))
+def f():   # rugido do jato com carga: coluna grave, corpo rasgado e estalos de combustão (refeito em 22/12/2026)
+    seed('jet2'); L = 6.0; n = N(L); x = cnoise(L, MUL(lambda f: f ** -.45, HPs(48), LPs(1700, 3), BUMP(95, .45, 1.3), BUMP(230, .4, 1.0), BUMP(690, .4, .9))) * turb(L, .42, 8, 90)
+    x = np.tanh(x * 1.05); c = np.roll(crackle(L, 26, 170, 1300, .006), 901); fd = N(.1); c[:fd] *= np.linspace(0, 1, fd); c[-fd:] *= np.linspace(1, 0, fd)
+    t = t_(L); b = sum(a * np.sin(2 * np.pi * cfreq(f, L) * t + RNG.random() * 6) for f, a in ((58, 1), (58.8, .8), (87, .55), (116.5, .4))) * .14 * (1 + .35 * clfo(L, 2, 14))
+    return cfilt(x + c * .3 + b, LPs(4200, 6))
+@loop('eng_brk')
+def f():   # retropropulsor: jato virado para a frente, batendo no ar em pulsos
+    seed('ebrk'); L = 5.0; t = t_(L); p = 1 + .5 * np.sin(2 * np.pi * cfreq(27, L) * t + .9 * clfo(L, .5, 4)) + .25 * np.sin(2 * np.pi * cfreq(54, L) * t)
+    x = cnoise(L, MUL(lambda f: f ** -.35, HPs(70), LPs(1900, 4), BUMP(150, .5, 1.6), BUMP(520, .35, 1.8), BUMP(1150, .3, .8))) * np.maximum(.1, p) * turb(L, .28, 5, 45)
+    m = sum(a * np.sin(2 * np.pi * cfreq(f, L) * t + .7 * clfo(L, .5, 5)) for f, a in ((118, 1), (118.8, .8), (236.6, .5), (355, .28))) * .2 * (.6 + .4 * p)
+    return cfilt(np.tanh((x + m) * 1.1), LPs(3800, 6))
 @loop('eng_off')
 def f():   # sem acelerar: ar passando pelas entradas, turbina rodando solta
     seed('off'); L = 5.0; x = cnoise(L, MUL(lambda f: f ** -.3, HPs(180), BUMP(420, .3, 2.2), BUMP(980, .25, 1.6), LPs(1500, 4))) * turb(L, .22, 3, 18); return x

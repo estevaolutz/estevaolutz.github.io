@@ -179,25 +179,34 @@ static func font_res(weight: int) -> Font:
 static func measure(t: String) -> float:
 	return _font().get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(1, int(round(_fs)))).x
 
+const GRANDE := 128
+## grossura do contorno; na letra grande anda de 4 em 4, porque cada grossura também é uma folha de letras
+static func _borda(mn: int, px: float, z: float) -> int: return maxi(mn, int(px)) if z == 1.0 else maxi(4, roundi(px / z / 4.0) * 4)
+
 static func fill_text(t: String, x: float, y: float) -> void:
 	var k := _k(fill_style)
 	if k.a <= 0.003 or t == "": return
 	var f := _font(); var fs := maxi(1, int(round(_fs))); var w := measure(t)
+	# letra grande: um desenho só (GRANDE) esticado. A Godot guarda uma folha de letras por tamanho, e a contagem da largada e o "VAI!" mudam de
+	# tamanho a cada quadro: a memória subia centenas de MB nos primeiros segundos da corrida (23/12/2026). Não voltar a pedir um tamanho por quadro.
+	var z := 1.0
+	if fs > 64: z = _fs / GRANDE; fs = GRANDE; w = f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x * z
 	var dx := x
 	if text_align == "center": dx = x - w / 2.0
 	elif text_align == "right" or text_align == "end": dx = x - w
 	var dy := y
-	if text_baseline == "top": dy = y + f.get_ascent(fs)
-	elif text_baseline == "middle": dy = y + (f.get_ascent(fs) - f.get_descent(fs)) / 2.0
+	if text_baseline == "top": dy = y + f.get_ascent(fs) * z
+	elif text_baseline == "middle": dy = y + (f.get_ascent(fs) - f.get_descent(fs)) / 2.0 * z
 	var p := Vector2(dx, dy)
-	var tf := xf != Transform2D.IDENTITY
-	if tf: ci.draw_set_transform_matrix(xf)
+	var tf := xf != Transform2D.IDENTITY or z != 1.0
+	if z != 1.0: ci.draw_set_transform_matrix(xf * Transform2D(0.0, Vector2(z, z), 0.0, p)); p = Vector2.ZERO
+	elif tf: ci.draw_set_transform_matrix(xf)
 	if shadow_blur > 0.0 and not G.LEVE:
 		var sc := col(shadow_color)
 		if sc.a > 0.01:
 			var sk := Color(sc.r, sc.g, sc.b, sc.a * alpha * 0.45)
-			ci.draw_string_outline(f, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(2, int(shadow_blur * 0.8)), sk)
+			ci.draw_string_outline(f, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _borda(2, shadow_blur * 0.8, z), sk)
 			sk.a *= 0.5
-			ci.draw_string_outline(f, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(3, int(shadow_blur * 1.6)), sk)
+			ci.draw_string_outline(f, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _borda(3, shadow_blur * 1.6, z), sk)
 	ci.draw_string(f, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, k)
 	if tf: ci.draw_set_transform_matrix(Transform2D.IDENTITY)

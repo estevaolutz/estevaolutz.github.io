@@ -80,7 +80,7 @@ Constantes no topo de `game/race.gd`:
 - `Save` grava em `.tmp` e troca, com a versão anterior em `.bak`. Decisões da IA usam `stepT` (por segundo, não por quadro).
 - Botões de toque encolhem juntos abaixo de 700 px de largura.
 
-- **Letra grande não muda de tamanho a cada quadro (23/12/2026)**: a Godot guarda uma folha de letras por tamanho e por contorno; a contagem e o "VAI!" faziam a memória subir centenas de MB. `Cv.fill_text` desenha tudo
+- **Letra grande não muda de tamanho a cada quadro (23/12/2026)**: a Godot guarda uma folha de letras por tamanho e por contorno; a contagem e o "VAI!" custavam 127 MB em 1600×900 (554 MB sem janela). `Cv.fill_text` desenha tudo
   acima de 64 px numa letra só (`GRANDE`) e estica. Texto animado: usar o `Cv` ou uma transformação, nunca `font_size` diferente por quadro.
 
 ## Telas e plataforma

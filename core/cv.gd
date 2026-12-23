@@ -188,7 +188,7 @@ static func fill_text(t: String, x: float, y: float) -> void:
 	if k.a <= 0.003 or t == "": return
 	var f := _font(); var fs := maxi(1, int(round(_fs))); var w := measure(t)
 	# letra grande: um desenho só (GRANDE) esticado. A Godot guarda uma folha de letras por tamanho, e a contagem da largada e o "VAI!" mudam de
-	# tamanho a cada quadro: a memória subia centenas de MB nos primeiros segundos da corrida (23/12/2026). Não voltar a pedir um tamanho por quadro.
+	# tamanho a cada quadro: a memória subia à toa (medido em 23/12/2026: 127 MB a mais em 1600x900, 554 MB a mais sem janela). Não voltar a pedir um tamanho por quadro.
 	var z := 1.0
 	if fs > 64: z = _fs / GRANDE; fs = GRANDE; w = f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x * z
 	var dx := x

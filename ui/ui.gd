@@ -99,8 +99,7 @@ static func setup(parent: Node) -> void:
 		th.set_stylebox("grabber", sb, g); th.set_stylebox("grabber_highlight", sb, gh); th.set_stylebox("grabber_pressed", sb, gh); th.set_stylebox("scroll", sb, bgs); th.set_stylebox("scroll_focus", sb, bgs)
 	layer.add_child(root)
 	touch = (load("res://ui/touch.gd") as GDScript).new(); root.add_child(touch)
-	Bld.build_ui(root)
-	_menu(); _champ(); _select(); _help(); _pause(); _results(); _ctl(); _code()
+	_menu(); _champ(); _select(); _help(); _pause(); _results(); _ctl()
 	# botões de pausa e câmera (#pauseBtn, #camBtn)
 	pauseBtn = btn('II', '', 15, 36, func(): pause(not G.paused)); pad_btn(pauseBtn, 14, 4); root.add_child(pauseBtn); pauseBtn.visible = false
 	skin(pauseBtn).modulate.a = .62
@@ -143,7 +142,7 @@ static func toast(t: String) -> void:
 static func _menu() -> void:
 	var box := vbox(0); box.custom_minimum_size.x = 0
 	var title = (load("res://ui/title.gd") as GDScript).new(); W.title = title; box.add_child(title)
-	var p := lbl('Monte a pista peça por peça — loopings, saltos, saca-rolhas — e corra de nave contra o computador ou contra alguém do seu lado.', 16, SOFT, 400, true)
+	var p := lbl('Vinte pistas em quatro mundos, com loopings, saltos e saca-rolhas. Corra de nave contra o computador ou contra alguém do seu lado.', 16, SOFT, 400, true)
 	p.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; p.custom_minimum_size.x = 420; W.menuP = p
 	var pm := MarginContainer.new(); pm.add_theme_constant_override("margin_top", 12); pm.add_theme_constant_override("margin_bottom", 24); pm.add_child(p); W.menuPM = pm
 	var pc := CenterContainer.new(); pc.add_child(pm); box.add_child(pc)
@@ -151,7 +150,6 @@ static func _menu() -> void:
 	var col := GridContainer.new(); W.menuCol = col
 	var bs := [btn('Correr', 'main', 18, 52, func(): G.mode = 'select'; renderSelect(); showScreen('select')),
 		btn('Campeonato', '', 18, 52, func(): showScreen('champ')),
-		btn('Construir pista', '', 18, 52, func(): Bld.openBuilder()),
 		btn('Como jogar', '', 18, 52, func(): showScreen('help')),
 		btn('Controles', '', 18, 52, func(): openCtl('menu'))]
 	all.add_child(bs[0]); all.add_child(col)
@@ -161,6 +159,7 @@ static func _menu() -> void:
 	W.sndBtn = btn('Som: ligado', '', 18, 52, func(): _toggle_snd()); col.add_child(W.sndBtn)
 	W.gfxBtn = btn('', '', 18, 52, func(): _toggle_gfx()); col.add_child(W.gfxBtn)
 	W.menuBtns.append_array([W.fsBtn, W.sndBtn, W.gfxBtn]); W.fsBtn.visible = not OS.has_feature("mobile") and not G.ISTOUCH
+	if not W.fsBtn.visible: col.remove_child(bs[1]); all.add_child(bs[1]); all.move_child(bs[1], 1)      # sem Tela cheia, Campeonato ocupa a linha toda e as duas colunas fecham certas
 	for b in W.menuBtns: b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_child(vol_row('m')); col.add_child(vol_row('f'))
 	var cc := CenterContainer.new(); cc.add_child(all); box.add_child(cc)
@@ -272,36 +271,23 @@ static func _select() -> void:
 	W.goRace = btn('Largar!', 'main', 18, 44, func(): var t: Dictionary = G.allTracks()[G.selIdx]; G.raceDef = {name=t.name, pieces=t.pieces}; Race.startRace(G.raceDef, {from='select'}))
 	W.goRace.size_flags_horizontal = Control.SIZE_EXPAND_FILL; cf.add_child(W.goRace)
 	var row := hbox(8)
-	W.editSel = btn('Editar', '', 15, 40, func():
-		var t: Dictionary = G.allTracks()[G.selIdx]
-		if t.has("preset"): Bld.openBuilder({name='Cópia de ' + t.name, pieces=t.pieces})
-		else: Bld.openBuilder(t, t.saved))
-	W.delSel = btn('Apagar', '', 15, 40, _del_sel)
 	var back := btn('Voltar', 'ghost', 15, 40, func(): goMenu())
-	for b in [W.editSel, W.delSel, back]:
+	for b in [back]:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; pad_btn(b, 12, 8); row.add_child(b)
 	cf.add_child(row)
 	grid.add_child(tr); grid.add_child(sh); grid.add_child(cf)
+	for z in [tr, sh, cf]: z.set_meta("navz", 1)
 	screen('select', p, 10)
 
-static var _delArm := 0
-static func _del_sel() -> void:
-	var t: Dictionary = G.allTracks()[G.selIdx]
-	if not t.has("saved"): return
-	if Time.get_ticks_msec() - _delArm > 2500:
-		_delArm = Time.get_ticks_msec(); toast('Toque de novo em Apagar para confirmar'); return
-	G.saved.remove_at(t.saved); Save.set_v('cf_pistas', G.saved); G.selIdx = 0; renderSelect(); toast('Pista apagada')
-
 static var _minis := {}
-## mundo da pista escolhida (as do jogador ficam na aba "Minhas", a última)
-static func world_of(t: Dictionary) -> int: return Tema.mundo(t) if t.has("preset") else Tema.MUNDOS.size()
+## mundo da pista escolhida
+static func world_of(t: Dictionary) -> int: return Tema.mundo(t)
 
 static func _render_worlds(all: Array, cw: int) -> void:
 	var fo := root.get_viewport().gui_get_focus_owner(); var had: bool = fo != null and W.worlds.is_ancestor_of(fo)
 	for c in W.worlds.get_children(): W.worlds.remove_child(c); c.queue_free()
-	var names: Array = Tema.MUNDOS.duplicate(); var cnt := []; cnt.resize(names.size() + 1); cnt.fill(0)
+	var names: Array = Tema.MUNDOS.duplicate(); var cnt := []; cnt.resize(names.size()); cnt.fill(0)
 	for t in all: cnt[world_of(t)] += 1
-	names.append('Minhas')
 	for k in names.size():
 		if cnt[k] == 0: continue
 		var b := btn(names[k], '', 13 if not _short() else 12, 34 if not _short() else 28, func():
@@ -354,25 +340,19 @@ static func renderSelect() -> void:
 			if mini.size(): cn.draw_circle(c0 + mini[0] * ms, 2.5, Color.WHITE, true, -1, true))
 		v.add_child(cn)
 		var nm := lbl(t.name, 14 if not _short() else 12, INK, 700); nm.clip_text = true; v.add_child(nm)
-		var sm := lbl(str(roundi(L)) + ' m · ' + str(t.pieces.size()) + ' peças', 12 if not _short() else 11, MUTED); v.add_child(sm)
+		var sm := lbl(str(roundi(L)) + ' m', 12 if not _short() else 11, MUTED); v.add_child(sm)
 		b.add_child(v)
-		var tag := lbl('pronta' if t.has("preset") else 'sua', 11, CY); tag.position = Vector2(0, 4); tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		tag.set_anchors_preset(Control.PRESET_TOP_RIGHT); tag.offset_left = -50; tag.offset_right = -6; tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		tag.visible = not _short()
-		b.add_child(tag)
 		b.custom_minimum_size = Vector2(124 if _narrow() else 0, _card_h() + (40 if not _short() else 34) + 12)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		set_sel(b, seli)
 		tl.add_child(b)
 		if seli and had: focusEl(b, gpf)
-	var t: Dictionary = all[G.selIdx]
-	W.delSel.visible = t.has("saved"); W.editSel.text = 'Editar cópia' if t.has("preset") else 'Editar'
 	renderCfg(); relayout()
 
 ## descrição e recorde da pista escolhida, para o número de voltas marcado
 static func _sel_info() -> void:
 	var all := G.allTracks(); var t: Dictionary = all[clampi(G.selIdx, 0, all.size() - 1)]; var rec = G.rec_get(t, 'race', int(G.cfg.laps))
-	W.selInfo.text = str(t.get("desc", 'Pista montada por você.')) + ((' Recorde: ' + Hud.fmt(rec.t) + ' (' + rec.who + ', ' + str(rec.laps) + (' volta).' if int(rec.laps) == 1 else ' voltas).')) if rec != null else '')
+	W.selInfo.text = str(t.get("desc", '')) + ((' Recorde: ' + Hud.fmt(rec.t) + ' (' + rec.who + ', ' + str(rec.laps) + (' volta).' if int(rec.laps) == 1 else ' voltas).')) if rec != null else '')
 
 static func renderCfg() -> void:
 	var ph := Inp.phone()      # celular sem joystick: um jogador só, com o acelerador automático dele
@@ -443,7 +423,7 @@ const HELP := [['Jogador 1', 'A / D inclina · Z / C gira 90° · V cockpit · W
 	['Celular', 'Gire o aparelho como um volante para virar. A nave acelera sozinha e freia nas curvas fechadas, onde faz o drift e sai com um turbo. TIRO usa o item que você pegou · TURBO solta o turbo da volta · 90◀ ▶90 deixam a nave de lado · CAM troca a câmera. Em Controles dá para trocar a inclinação por setas na tela, mudar a sensibilidade e desligar o acelerador automático.'],
 	['Pausa', 'Esc, P, Start ou o botão Voltar do Android'],
 	['Tela cheia', 'Tecla F (ou o botão no menu principal e na pausa)'],
-	['Menus', 'Com o controle: direcional ou analógico navega, o X confirma (como o clique do mouse) e o Triângulo volta. No construtor, o analógico direito gira a vista e os gatilhos dão zoom.'],
+	['Menus', 'Com o controle: direcional ou analógico navega, o X confirma (como o clique do mouse) e o Triângulo volta.'],
 	['Giro de 90°', 'Segure para deixar a nave de lado (asas na vertical): ela fica fina e passa entre portões, pêndulos e naves. Nas Fendas é o único jeito de passar.'],
 	['Turbo da volta', 'A cada volta completa, cada nave ganha um turbo para a volta seguinte (se não usar, perde na próxima volta).'],
 	['Freio aerodinâmico', 'Inclina a nave e faz a curva bem mais fechada, perdendo um pouco de velocidade — ideal para grampos.'],
@@ -596,7 +576,7 @@ static func showResults() -> void:
 		var l4 := lbl(rr[4], 16, col); l4.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		tab.add_child(trow([lbl(rr[0], 16, col), nm, lbl(rr[3], 16, col), l4], [34, -1, 0, 90], Vector2(8, 3 if _short() else 7)))
 	W.rAgain.text = ('Novo campeonato' if G.champ.done else 'Próxima pista ▶') if G.champ != null else 'Correr de novo'
-	W.rBack.text = ('Menu' if G.champ.done else 'Abandonar campeonato') if G.champ != null else ('Voltar ao construtor' if R.from == 'builder' else 'Escolher pista')
+	W.rBack.text = ('Menu' if G.champ.done else 'Abandonar campeonato') if G.champ != null else 'Escolher pista'
 	if G.champ != null and G.champ.done: Snd.sfx('finish')
 	showScreen('results'); setTouch()
 
@@ -717,24 +697,6 @@ static func ctlLive() -> void:
 		if _dots[k].get_meta("on", false) != on:
 			_dots[k].set_meta("on", on); _dots[k].queue_redraw()
 
-# ---------- código da pista ----------
-static func _code() -> void:
-	var p := panel_box(560)
-	var v := vbox(10); v.custom_minimum_size.x = 516; p.add_child(v)
-	v.add_child(lbl('Código da pista', 26, INK, 700))
-	v.add_child(lbl('Copie para guardar ou mandar para alguém. Para abrir uma pista, cole o código e toque em Carregar.', 14, MUTED, 400, true))
-	var tx := TextEdit.new(); tx.custom_minimum_size.y = 120; tx.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY; tx.add_theme_font_override("font", font(400)); tx.add_theme_font_size_override("font_size", 16)
-	var ts := StyleBoxFlat.new(); ts.bg_color = Color(5 / 255.0, 3 / 255.0, 15 / 255.0, .8); ts.border_color = Color(138 / 255.0, 92 / 255.0, 1, .45); ts.set_border_width_all(1); ts.set_corner_radius_all(8)
-	ts.content_margin_left = 10; ts.content_margin_right = 10; ts.content_margin_top = 8; ts.content_margin_bottom = 8
-	tx.add_theme_stylebox_override("normal", ts); tx.add_theme_stylebox_override("focus", ts); W.codeTx = tx; v.add_child(tx)
-	W.codeMsg = lbl('', 14, MUTED); v.add_child(W.codeMsg)
-	var row := hbox(10)
-	row.add_child(btn('Copiar', '', 15, 44, func(): DisplayServer.clipboard_set(W.codeTx.text); W.codeMsg.text = 'Copiado!'))
-	row.add_child(btn('Carregar', 'main', 15, 44, func(): Bld.loadCode(W.codeTx.text)))
-	row.add_child(btn('Fechar', 'ghost', 15, 44, func(): showScreen('')))
-	v.add_child(row)
-	screen('codeM', p)
-
 static func _style_input(c: Control) -> void:
 	var ns := StyleBoxFlat.new(); ns.bg_color = Color(5 / 255.0, 3 / 255.0, 15 / 255.0, .8); ns.border_color = Color(138 / 255.0, 92 / 255.0, 1, .45); ns.set_border_width_all(1); ns.set_corner_radius_all(8)
 	ns.content_margin_left = 10; ns.content_margin_right = 10; ns.content_margin_top = 8; ns.content_margin_bottom = 8
@@ -784,15 +746,13 @@ static func _find_btn(n: Node, main: bool):
 	return null
 
 static func goMenu() -> void:
-	Snd.engineOff(); G.mode = 'menu'; Bld.hide(); showScreen('menu')
+	Snd.engineOff(); G.mode = 'menu'; showScreen('menu')
 	if G.race == null or not G.race.demo: Race.startRace(Trk.PRESETS[G.demoI], {demo=1})
 	setTouch()
 
 static func leaveRace() -> void:
 	Snd.engineOff()
-	if G.race != null and G.race.from == 'builder': Bld.openBuilder({name=G.raceDef.name, pieces=G.raceDef.pieces}, Bld.B.editing)
-	else:
-		G.mode = 'select'; renderSelect(); showScreen('select'); Race.startRace(Trk.PRESETS[G.demoI], {demo=1}); G.mode = 'select'
+	G.mode = 'select'; renderSelect(); showScreen('select'); Race.startRace(Trk.PRESETS[G.demoI], {demo=1}); G.mode = 'select'
 	setTouch()
 
 static func pause(on: bool) -> void:
@@ -831,7 +791,6 @@ static func gpf_from_pointer() -> void: pass
 
 static func navTargets() -> Array:
 	var rootc: Control = screens.get(cur) if cur != '' else null
-	if rootc == null and G.mode == 'builder': rootc = Bld.ui
 	if rootc == null: return []
 	var out := []
 	_collect(rootc, out)
@@ -852,21 +811,55 @@ static func focusEl(e: Control, show := true) -> void:
 		var s = skin(b)
 		if s: s.queue_redraw()
 
+## coluna de um botão (meta "navz"): na escolha de pista há três, e para cima/baixo não se sai da coluna
+static func _zone(e: Node):
+	while e != null and e != root:
+		if e.has_meta("navz"): return e
+		e = e.get_parent()
+	return null
+static func _gap(a0: float, a1: float, b0: float, b1: float) -> float: return maxf(0, maxf(b0 - a1, a0 - b1))
+
+## Direcional nos menus (refeito em 22/12/2026). Cima/baixo: sempre a linha seguinte da mesma coluna, e nela o botão mais próximo.
+## Esquerda/direita: o vizinho da mesma linha; no fim da linha, a coluna ao lado.
 static func navMove(dx: int, dy: int) -> void:
 	var els := navTargets()
 	if els.is_empty(): return
 	var curf := root.get_viewport().gui_get_focus_owner()
-	if not els.has(curf) or not gpf:
-		focusEl(els[0]); return
-	var a := curf.get_global_rect(); var ax := a.get_center().x; var ay := a.get_center().y; var best = null; var bs := 1e9
+	if not els.has(curf): focusEl(els[0]); return
+	if not gpf: focusEl(curf); return
+	var a := curf.get_global_rect(); var ac := a.get_center(); var za = _zone(curf); var c := []; var near := 1e9
 	for e in els:
-		if e == curf: continue
-		var r: Rect2 = e.get_global_rect(); var vx := r.get_center().x - ax; var vy := r.get_center().y - ay; var along := vx * dx + vy * dy
-		if along <= 4: continue
-		var sc := along + absf(vx * dy - vy * dx) * 2.4
-		if sc < bs: bs = sc; best = e
-	if best != null:
-		focusEl(best); Snd.sfx('uiMove')
+		if e == curf or e.is_queued_for_deletion(): continue
+		var r: Rect2 = e.get_global_rect(); var rc := r.get_center(); var same: bool = _zone(e) == za
+		if dy != 0:
+			if not same or (rc.y - ac.y) * dy <= 4: continue
+			if _gap(a.position.y, a.end.y, r.position.y, r.end.y) == 0 and absf(rc.y - ac.y) < minf(a.size.y, r.size.y) * .5: continue      # mesma linha
+			var g := _gap(a.position.y, a.end.y, r.position.y, r.end.y)
+			near = minf(near, g); c.append([e, g, _gap(a.position.x, a.end.x, r.position.x, r.end.x) + absf(rc.x - ac.x) * .3])
+		else:
+			if (rc.x - ac.x) * dx <= 4: continue
+			var pv := _gap(a.position.y, a.end.y, r.position.y, r.end.y)
+			if same and pv > 0: continue
+			var g := _gap(a.position.x, a.end.x, r.position.x, r.end.x) + (0.0 if same else 1e4)      # outra coluna só no fim da linha
+			if same: near = minf(near, g); c.append([e, g, absf(rc.y - ac.y)])
+			else:
+				var z: Rect2 = _zone(e).get_global_rect() if _zone(e) != null else r
+				g = 1e4 + _gap(a.position.x, a.end.x, z.position.x, z.end.x); near = minf(near, g)
+				c.append([e, g, (pv + absf(rc.y - ac.y) * .3) * 4 + _gap(a.position.x, a.end.x, r.position.x, r.end.x)])
+	var best = null; var bs := 1e9
+	for q in c:
+		if q[1] <= near + 12 and q[2] < bs: bs = q[2]; best = q[0]
+	if best == null: return
+	# entre os mundos e as pistas: desce para a pista escolhida e sobe para o mundo dela
+	if dy != 0 and cur == 'select':
+		if W.worlds.is_ancestor_of(curf) and W.tl.is_ancestor_of(best): best = _sel_child(W.tl, best)
+		elif W.tl.is_ancestor_of(curf) and W.worlds.is_ancestor_of(best): best = _sel_child(W.worlds, best)
+	focusEl(best); Snd.sfx('uiMove')
+static func _sel_child(box: Node, other):
+	for b in box.get_children():
+		var s = skin(b)
+		if s and s.sel: return b
+	return other
 
 static func navFix() -> void:
 	var t := navTargets(); var f := root.get_viewport().gui_get_focus_owner()
@@ -886,15 +879,9 @@ static func navOk() -> void:
 static func navBack() -> void:
 	Snd.sfx('uiBack')
 	if CT.open: closeCtl()
-	elif cur == 'codeM': showScreen('')
 	elif cur == 'pause': pause(false); return
 	elif cur == 'results': W.rBack.pressed.emit()
 	elif cur == 'select' or cur == 'help' or cur == 'champ': goMenu()
-	elif G.mode == 'builder':
-		var f := root.get_viewport().gui_get_focus_owner()
-		if f == Bld.W.bBack: Bld.W.bBack.pressed.emit()
-		else: focusEl(Bld.W.bBack)
-		return
 	navFix()
 
 # ---------- disposição responsiva (os @media do CSS) ----------
@@ -972,5 +959,4 @@ static func relayout() -> void:
 			W.tlScroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		else: W.tlScroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	if touch: touch.relayout()
-	Bld.relayout()
 	_place_fixed()

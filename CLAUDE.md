@@ -1,4 +1,11 @@
-# Circuito Fantasma — versão Godot (port do jogo web)
+# Circuito Fantasma Corrida — cópia sem o construtor de pistas
+
+**Cópia (22/12/2026, pedido do Estevão)** da branch `circuito-fantasma-godot` (a partir de b4b89f4), sem toda a parte de construir pistas: saíram
+`game/builder.gd`, as telas Construir, Editar, Apagar e Código, a aba "Minhas" e as pistas salvas (`G.saved`). Ficaram as 20 pistas prontas, os 4 campeonatos
+e tudo da corrida. As peças de `core/track.gd` continuam: é com elas que as pistas prontas são descritas. O projeto original segue na branch dele, completo;
+correções úteis aos dois precisam ser levadas de uma branch para a outra. Pacote Android próprio (`…circuitofantasma.corrida`), para os dois conviverem no celular.
+O que o texto abaixo disser sobre o construtor vale só para o original.
+
 
 Port fiel do `tools/original_index.html` (o jogo publicado em https://estevaolutz.github.io/circuito-fantasma/)
 para Godot 4.8, rumo à Google Play. Modelo comercial previsto (pode mudar): **grátis com desbloqueio por compra
@@ -83,6 +90,8 @@ Constantes no topo de `game/race.gd`:
 - **Tela do celular**: sempre horizontal; a tela lógica nunca é menor que 860 × 430 (`main._dpr`) e tudo tem de caber nisso sem rolar (menu, escolha, pausa,
   resultado). `G.SL`/`G.SR` = recorte da câmera. Capturar com `RES=860x430 bash tools/shot.sh CENA N saida.png --touch [--recorte=40]`.
 - **Navegador no celular (22/12/2026)**: sem sensor de inclinação (o quadro do artefato não entrega), então direção por setas + acelerador automático (`Inp.WEB`). Com o aparelho em pé a página deita o canvas (`window.__rot`, remendo no `index.js` feito por `tools/web/build.sh`). Artefato: https://claude.ai/artifact/RJnYDDYbt8nEhqgNAhV2x1
+- **Menus no joystick (22/12/2026)**: `Ui.navMove` é o único que move o foco; as ações `ui_*` do motor são apagadas em `main._ready` (com elas cada toque
+  andava duas vezes). Cima/baixo = linha seguinte da mesma coluna (meta `navz`); esquerda/direita = vizinho da linha, e no fim dela a coluna ao lado.
 - Gráficos automático/completo/médio/leve (menu e pausa; `cfg.perf`, `core/quality.gd`). Muda o custo, não a cor: resolução
   do 3D (640/1000/1440 linhas), alcance da vista, prédios extras, partículas, distorção e borrão do turbo. O automático
   começa em médio no celular e desce sozinho se o quadro passar de 24 ms.

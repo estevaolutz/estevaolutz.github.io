@@ -11,7 +11,6 @@ var buf := Rd.Buf.new()              # traços
 var glo := Rd.Buf.new()              # luzes com corpo
 var pan: Array = []                  # películas dos obstáculos
 var data := {}                       # o "v" do JS: {r, x, y, w, h, i}
-var builder := false
 var ships: Array = []                # MeshInstance3D por vaga
 
 var sv: SubViewport
@@ -85,7 +84,7 @@ func set_cam(c: Rd.Cam) -> void:
 	var m: ShaderMaterial = _dust.material_override; var t := Tema.t
 	var sp := 0.0; var bo := false
 	if not data.is_empty(): sp = clampf(data.r.v / 110.0, 0, 1); bo = data.r.boost > 0
-	_dust.visible = not builder; _dust.multimesh.visible_instance_count = mini(520, int([70, 160, 240][Q.level()] * t.get("dens", 1.0)))
+	_dust.visible = true; _dust.multimesh.visible_instance_count = mini(520, int([70, 160, 240][Q.level()] * t.get("dens", 1.0)))
 	m.set_shader_parameter("vel", _vel); m.set_shader_parameter("drift", t.drift); m.set_shader_parameter("sz", t.get("dsz", 1.0)); m.set_shader_parameter("ring", float(t.get("bub", 0))); m.set_shader_parameter("now", G.NOW); m.set_shader_parameter("pxs", lpx)
 	m.set_shader_parameter("speed_k", 1.7 if bo else sp); m.set_shader_parameter("amt", (.85 if bo else .3 + .2 * sp) * float(t.get("dam", 1.0))); m.set_shader_parameter("col", Tema.c('dust'))
 
@@ -114,5 +113,4 @@ func submit() -> void:
 
 func _draw_over() -> void:
 	Cv.reset(over)
-	if builder: return
 	if G.race != null and not data.is_empty(): Race.drawOverlay(self)

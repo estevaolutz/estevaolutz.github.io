@@ -5,7 +5,7 @@ static var W := 1280.0          # largura da tela em px "CSS" (innerWidth do ori
 static var H := 720.0           # altura (innerHeight)
 static var NOW := 0.0           # segundos (performance.now()/1000)
 static var dt_ := 1.0 / 60.0
-static var mode := "menu"       # menu | select | race | results | builder
+static var mode := "menu"       # menu | select | race | results
 static var race = null          # Dictionary da corrida atual (ou null)
 static var raceDef = null
 static var paused := false
@@ -16,7 +16,6 @@ static var music := true
 static var champ = null
 static var demoI := 0
 static var selIdx := 0
-static var saved: Array = []    # pistas salvas (cf_pistas)
 static var records := {}        # cf_rec
 static var cfg := {players=1, ai=5, laps=3, diff=1, auto=0, gm='race', ship1=0, ship2=3, cock=[0, 0], perf='auto', dir='tilt', sens=1, tauto=1}      # dir, sens e tauto: só no celular sem joystick
 static var LEVE := false        # modo gráfico leve (Android barato)
@@ -29,12 +28,9 @@ static func allTracks() -> Array:
 	var out := []
 	for p in Trk.PRESETS:
 		var d: Dictionary = p.duplicate(); d.preset = 1; out.append(d)
-	for i in saved.size():
-		var d: Dictionary = saved[i].duplicate(); d.saved = i; out.append(d)
 	return out
 
 static func load_all() -> void:
-	saved = Save.get_v("cf_pistas", [])
 	var c = Save.get_v("cf_cfg", {})
 	if c is Dictionary:
 		for k in c: cfg[k] = c[k]

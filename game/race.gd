@@ -921,7 +921,7 @@ static func drawRace() -> void:
 	var cams := []
 	for v in views:
 		var view = Scene.views[v.i]
-		view.data = v; view.builder = false
+		view.data = v
 		view.set_rect(Rect2(v.x, v.y, v.w, v.h))
 		var c := camFor(v.r, v.x, v.y, v.w, v.h, v.i)
 		view.set_cam(c); view.begin(); cams.append(c)

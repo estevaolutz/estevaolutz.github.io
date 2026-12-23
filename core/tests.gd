@@ -49,10 +49,6 @@ static func start(n: String) -> void:
 		'telachamp': Ui.showScreen('champ'); return
 		'help': Ui.showScreen('help'); return
 		'ctl': Ui.openCtl('menu'); return
-		'builder': Bld.openBuilder({name='Cópia de Vale dos Loopings', pieces=Trk.PRESETS[1].pieces}); return
-		'builder0': Bld.openBuilder(); return
-		'paleta2': Bld.openBuilder({name='Peças dos mundos', pieces=['reta', 'mare', 'retaL', 'oitava', 'retaL', 'crista', 'curvaLE']}); return
-		'paleta': Bld.openBuilder({name='Peças novas', pieces=['reta', 'curvaoE', 'cascata', 'curvaoE', 'pareda', 'curvaoE', 'parafuso']}); return
 	var sc: Array = SC.get(n, [0, 100]); var tr: int = sc[0]
 	G.cfg.players = 1; G.cfg.gm = 'race'; G.cfg.ai = 5; G.cfg.cock = [0, 0]; G.cfg.auto = 0
 	if n.begins_with('ia'): tr = int(n.substr(2)); G.cfg.laps = 2; G.cfg.ai = 6
@@ -107,7 +103,6 @@ static func _asa() -> void:
 static func tick() -> void:
 	f += 1
 	if name == 'giro90' and f > 20: Inp.KEYS['KeyC'] = 1
-	if name.begins_with('paleta'): Bld.W.palScroll.scroll_horizontal = int(_arg('x', 1700))
 	if name == 'asa' and f == 2: _asa()
 	if name.begins_with('aerea'): _aerea()
 	if name.begins_with('ia') and G.race != null: _ia()

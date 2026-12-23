@@ -166,18 +166,15 @@ static func buildStatic(T: Trk.TrackT, o := {}, ridge := PackedVector3Array(), t
 	chunks.append(_chunk(b, true))
 	# pista
 	var N := T.N; var P := T.P; var R := T.R; var U := T.U; var F := T.F
-	var builder: bool = o.get("builder", false); var hi: int = o.get("hi", -999)
 	var CH := 256
 	var i0 := 0
 	var RAIL := sty('rail'); var WALL := sty('wall'); var RIB := sty('rib'); var WARN := sty('warn'); var TRUSS := sty('truss')
-	var LANE := sty('lane'); var CHASE := sty('chase'); var HI := sty('hi'); var CONN := sty('conn')
+	var LANE := sty('lane'); var CHASE := sty('chase')
 	while i0 < N:
 		b = Buf.new()
 		for i in range(i0, mini(N, i0 + CH)):
 			var j := (i + 1) % N
-			var key := 'conn' if (T.piece[i] == -1 and builder) else ('hi' if T.piece[i] == hi else 'rail')
-			var KS: Array = CONN if key == 'conn' else (HI if key == 'hi' else RAIL)
-			var KC := C + (32 if key == 'conn' else 0)
+			var KS: Array = RAIL; var KC := C
 			var fli := T.fl[i]; var noL := fli & 2; var nw := fli & 8
 			var hw := T.W[i] / 2; var hj := T.W[j] / 2
 			var li := P[i] - R[i] * hw; var ri := P[i] + R[i] * hw; var lj := P[j] - R[j] * hj; var rj := P[j] + R[j] * hj
@@ -187,7 +184,7 @@ static func buildStatic(T: Trk.TrackT, o := {}, ridge := PackedVector3Array(), t
 				if not noL: b.add(li, lj, KS, KC)
 				b.add(ri, rj, WARN if nw else KS, C if nw else KC)
 				if nw: b.add(li, lj, WARN, C)
-				if key != 'conn' and not nw:
+				if not nw:
 					if not noL: b.add(tli, tlj, WALL, C)
 					b.add(tri, trj, WALL, C)
 			if T.gap[i] != T.gap[j]: b.add(li, ri, WARN, C); b.add(tli, tri, WARN, C)
@@ -236,7 +233,6 @@ static func buildStatic(T: Trk.TrackT, o := {}, ridge := PackedVector3Array(), t
 						var dx: float = P[k].x - tp3.x; var dz: float = P[k].z - tp3.z; var lim := T.W[k] / 2 + 7
 						if dx * dx + dz * dz < lim * lim: free = false; break
 					if free and not Tema.t.has("vazio"): b.add(tp3, Vector3(tp3.x, gy, tp3.z), sty('pylon'), C)
-			if builder: continue
 			var hw2 := T.W[i] / 2
 			if i % 36 == 18 and Ui.y > .5 and not T.gap[i] and not T.tunnel[i]:
 				for sd in [-1, 1]:

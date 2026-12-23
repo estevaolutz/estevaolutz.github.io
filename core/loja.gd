@@ -9,6 +9,6 @@ static func desbloqueado() -> bool:
 	return true   # provisório: sem cobrança ainda
 static func set_desbloqueado(v: bool) -> void:
 	Save.set_v("cf_loja", 1 if v else 0)
-## recurso: "campeonato", "construtor", "pista_<n>" etc. — tudo liberado por enquanto
+## recurso: "campeonato", "pista_<n>" etc. — tudo liberado por enquanto
 static func liberado(_recurso: String) -> bool:
 	return desbloqueado() or int(Save.get_v("cf_loja", 0)) == 1

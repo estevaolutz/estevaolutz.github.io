@@ -23,7 +23,6 @@ Aqui cada bloco do original virou um módulo com `class_name` e funções `stati
 | `Cv` | `core/cv.gd` | o `ctx` do canvas 2D (caminhos, traço, preenchimento, texto com Chakra Petch, sombra aproximada) |
 | `Race` | `game/race.gd` | "CORRIDA": `startRace`, `prog`, `advance`, `onLap`, `toggleCock`, `msg`, `boom`, `hit`, `damage`, `explode`, `knockOut`, `eliminate`, `landHit`, `crashObs`, `ahead`, `pickItem`, `useLapTurbo`, `useItem`, `startFall`, `respawn`, `aiInput`, `updRace`, `camFor`, `drawRace`, `startChamp`, `demoNext`, `nearS/nearR` + constantes (`AIN`, `AIC`, `HC`, `ITEMS`, `DIFF`, `BANKMAX`, `LAT`, `LDRAG`, `CENT`, `GRAV`, `EMAX`, `PTS`) |
 | `Hud` | `game/hud.gd` | `hud`, `cockpit`, `itemIcon`, `fmt` |
-| `Bld` | `game/builder.gd` | "CONSTRUTOR": `B`, `bRebuild`, `bPush`, `bAdd`, `renderSeq`, `iconFor`, paleta, `openBuilder`, `drawBuilder`, gestos, `bSave`, código `CF1:` (compatível com o da web) |
 | `Scene` | `game/scene.gd` | nós de desenho: as 2 vistas, o mundo da pista atual, a linha do 2 jogadores e o véu dos menus |
 | `Ui` | `ui/ui.gd` | "TELAS" (HTML/CSS do original refeito em Control): menu, select, help, pause, results (`showResults`), ctl (`renderCtl`, `startCap`, `capPoll`, `ctlLive`), codeM, toast, gpHint, `navMove/navOk/navBack`, `pause`, `goMenu`, `leaveRace`, `setTouch`, `toggleFs` |
 | skin | `ui/skin.gd` | o visual dos `button` do CSS (fundo, borda, degradê do `.main`, `.on`, `.gpf`...) |
@@ -33,7 +32,7 @@ Aqui cada bloco do original virou um módulo com `class_name` e funções `stati
 | `Snd` (autoload) | `audio/snd.gd` | "SOM": `S.*` → `sfx`, `boom`; `engineOn/engineOff/engineUpd`; trilha (`TEMPO`, `musicLevel`) |
 | `Efx` | `audio/efx.gd` | efeitos: vozes, equilíbrio (MIX), pan/distância/Doppler, motores em camadas, túnel, ambiência |
 | `Loja` | `core/loja.gd` | (novo) ponto previsto para o desbloqueio por compra única |
-| laço | `core/main.gd` | `loop`: lê controles, atualiza a corrida (2 passos se o quadro for longo; câmera lenta na foto-chegada) ou o construtor, desenha |
+| laço | `core/main.gd` | `loop`: lê controles, atualiza a corrida (2 passos se o quadro for longo; câmera lenta na foto-chegada), desenha |
 
 ## Desenho (21/12/2026)
 1. `Scene` monta um mundo 3D (`Scene.world`) por pista; cada vista é uma SubViewport com a sua Camera3D. Ordem na tela:

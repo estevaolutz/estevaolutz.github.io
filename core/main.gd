@@ -1,5 +1,5 @@
 extends Node2D
-## Laço principal (loop do original): lê controles, atualiza a corrida (ou o construtor) e desenha.
+## Laço principal (loop do original): lê controles, atualiza a corrida e desenha.
 
 var _shot := ""
 var _shot_frames := 120
@@ -22,6 +22,8 @@ func _ready() -> void:
 	G.main = self
 	G.ISTOUCH = OS.has_feature("mobile") or OS.get_cmdline_user_args().has("--touch")
 	if OS.has_feature("web"): G.ISTOUCH = bool(JavaScriptBridge.eval("matchMedia('(pointer:coarse)').matches", true))      # celular ou tablet no navegador
+	# o motor também move o foco com direcional, analógico e setas: junto com o Ui.navMove cada toque andava duas vezes (22/12/2026)
+	for a in ["ui_left", "ui_right", "ui_up", "ui_down", "ui_accept", "ui_select"]: InputMap.action_erase_events(a)
 	get_tree().set_auto_accept_quit(false)
 	get_tree().set_quit_on_go_back(false)
 	G.load_all(); Inp.load_pad()
@@ -69,8 +71,7 @@ func _process(delta: float) -> void:
 	var dt := minf(.05, delta); G.dt_ = dt if dt > 0 else 1.0 / 60; G.NOW = Time.get_ticks_msec() / 1000.0; Rd.NOW = G.NOW
 	if _test != "": dt = 1.0 / 60; G.dt_ = dt
 	Inp.pollPads(); Inp.pollTilt(G.dt_)
-	if G.mode == 'builder': Bld.drawBuilder()
-	elif G.race != null:
+	if G.race != null:
 		if not G.paused and G.mode != 'results':
 			var d2 := dt
 			if G.race.slowT > 0:
@@ -88,7 +89,7 @@ func _process(delta: float) -> void:
 			print("bench: atualizar %.2f ms, desenhar %.2f ms, traços %d" % [us_upd / 300000.0, us_draw / 300000.0, Scene.views[0].buf.n]); us_upd = 0; us_draw = 0
 			print(Race.PROF); for k in Race.PROF: Race.PROF[k] = 0
 	Q.tick(delta)
-	var one = Scene.views[0].cam if (G.mode != 'builder' and not Scene.views[1].visible) else null
+	var one = Scene.views[0].cam if not Scene.views[1].visible else null
 	var bo := 0.0
 	if one != null and G.race != null and G.mode == 'race' and not G.paused:
 		var r: Dictionary = Scene.views[0].data.r

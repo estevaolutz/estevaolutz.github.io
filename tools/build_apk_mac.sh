@@ -65,5 +65,5 @@ done
 export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$KS" GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android
 mkdir -p build
 "$GODOT" --headless --path . --import || true
-"$GODOT" --headless --path . --export-debug "Android" build/CircuitoFantasma.apk
-ls -la build/CircuitoFantasma.apk && echo "APK pronto: $(pwd)/build/CircuitoFantasma.apk"
+"$GODOT" --headless --path . --export-debug "Android" build/CircuitoFantasmaCorrida.apk
+ls -la build/CircuitoFantasmaCorrida.apk && echo "APK pronto: $(pwd)/build/CircuitoFantasmaCorrida.apk"

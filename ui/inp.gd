@@ -208,7 +208,7 @@ static func on_key(e: InputEventKey) -> void:
 	var code := code_of(e)
 	if not e.pressed:
 		KEYS[code] = 0; return
-	if e.echo: return
+	if e.echo and not (code.begins_with('Arrow') and not (Ui.CT.open and Ui.CT.cap != null) and (G.mode != 'race' or G.paused)): return      # seta segurada repete só nos menus
 	if Ui.typing(): return
 	if code == 'KeyF':   # regra do Estevão em todos os projetos: F = tela cheia
 		Ui.toggleFs(); return
@@ -233,7 +233,7 @@ static func blur() -> void:
 # ---------- joystick nos menus ----------
 static var padPrev := {ok=0, back=0, init=0}
 static var pausePrev := [false, false]
-static var navRep := {k='', t=0.0}
+static var navRep := {k='', t=0.0, n=0}      # n: leituras com o direcional segurado (num engasgo de quadro o tempo sozinho repetiria um toque simples)
 
 static var _ph := false
 static func pollPads() -> void:
@@ -248,7 +248,7 @@ static func pollPads() -> void:
 			if p and not pausePrev[pi]: Ui.pause(not G.paused)
 			pausePrev[pi] = p
 	var all := pads()
-	Ui.gpHint(all.size() > 0 and G.mode != 'builder' and (G.mode != 'race' or G.paused or G.race.demo))
+	Ui.gpHint(all.size() > 0 and (G.mode != 'race' or G.paused or G.race.demo))
 	if all.is_empty(): return
 	if not padPrev.init:
 		padPrev.init = 1; Ui.navFix()
@@ -262,13 +262,6 @@ static func pollPads() -> void:
 		# menus (21/12/2026): X (índice 0) é o clique do mouse no que está em foco; Start também; Triângulo volta
 		if pressed(p, 0) or pressed(p, 9): ok = 1
 		if pressed(p, 3): back = 1
-		if G.mode == 'builder':
-			var rx := axis(p, 2); var ry := axis(p, 3)
-			if absf(rx) > .2: Bld.B.yaw += rx * .04
-			if absf(ry) > .2:
-				Bld.B.pitch = maxf(.08, minf(1.45, Bld.B.pitch + ry * .03)); Bld.B.top = 0
-			var zi := btn(p, 7) - btn(p, 6)
-			if absf(zi) > .1: Bld.B.zoom = maxf(.3, minf(6, Bld.B.zoom * exp(zi * .03)))
 	var inRace: bool = G.mode == 'race' and not G.race.demo and not G.paused and not Ui.CT.open
 	if inRace:
 		navRep.k = ''; padPrev.ok = ok; padPrev.back = back; return
@@ -276,9 +269,10 @@ static func pollPads() -> void:
 	var t := Time.get_ticks_msec()
 	if key != '':
 		if navRep.k != key:
-			navRep = {k=key, t=t + 380}; Ui.navMove(dx, dy)
-		elif t > navRep.t:
-			navRep.t = t + 130; Ui.navMove(dx, dy)
+			navRep = {k=key, t=t + 380, n=0}; Ui.navMove(dx, dy)
+		else:
+			navRep.n += 1
+			if t > navRep.t and navRep.n >= 8: navRep.t = t + 130; Ui.navMove(dx, dy)
 	else: navRep.k = ''
 	if ok and not padPrev.ok: Ui.navOk()
 	if back and not padPrev.back: Ui.navBack()

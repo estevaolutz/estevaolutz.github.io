@@ -12,7 +12,6 @@ static var mats := {}
 static var chunks: Array = []         # [{c, rad, nodes}]
 static var _fixed: Array = []         # nós da pista atual (refeitos quando ela muda)
 static var _gid := -1
-static var _bkey := ""
 static var _sky_vp: SubViewport
 static var _sky_rect: ColorRect
 static var _sky_n := 0
@@ -78,15 +77,14 @@ static func _v3(h: String) -> Vector3:
 static func _build(T: Trk.TrackT, o: Dictionary) -> void:
 	for n in _fixed: n.queue_free()
 	_fixed.clear(); chunks.clear(); Fx.clear(); Post.clear()
-	var gy := T.minY - 24; _gy = gy; var bld: bool = o.get("builder", false)
-	mats.deck.set_shader_parameter("total", T.L); mats.deck.set_shader_parameter("hl", 1.0 if bld else 0.0)
+	var gy := T.minY - 24; _gy = gy
+	mats.deck.set_shader_parameter("total", T.L); mats.deck.set_shader_parameter("hl", 0.0)
 	mats.ground.set_shader_parameter("gy", gy); _st = o.get("grid", 80.0); mats.ground.set_shader_parameter("st", _st)
 	var vz := Tema.t.has("vazio"); mats.prop.set_shader_parameter("gy", gy)
 	var R := Solid.ridge(T, 1.25 * Tema.t.get("amp", 1.0)) if not vz else PackedVector3Array()
 	var tw: Array = T.towers.duplicate() if not vz and Tema.t.get('obj', '') == '' else []
-	if not bld:
-		for mi in Props.build(T, gy, mats): world.add_child(mi); _fixed.append(mi)
-	if not bld and tw.size(): tw.append_array(Solid.extra_towers(T, [0, 70, 150][Q.level()]))
+	for mi in Props.build(T, gy, mats): world.add_child(mi); _fixed.append(mi)
+	if tw.size(): tw.append_array(Solid.extra_towers(T, [0, 70, 150][Q.level()]))
 	for mi in [Solid.mounts(R, gy, mats.mount) if not vz else null, Solid.towers(tw, gy, mats.tower, Tema.t.taper)]:
 		if mi != null: world.add_child(mi); _fixed.append(mi)
 	for ch in Rd.buildStatic(T, o, R, tw): _add_lines(ch)
@@ -107,18 +105,11 @@ static func _add_lines(ch: Rd.Chunk) -> void:
 ## a pista da corrida mudou: refaz o mundo (uma vez por pista)
 static func track_changed() -> void:
 	var T: Trk.TrackT = G.race.T
-	if T.gid == _gid and _bkey == "": return
-	_gid = T.gid; _bkey = ""
+	if T.gid == _gid: return
+	_gid = T.gid
 	var t0 := Time.get_ticks_msec()
 	_theme(Tema.pick(G.race.def)); _build(T, {})
 	if OS.get_cmdline_user_args().has("--bench"): print("bench: mundo montado em %d ms" % (Time.get_ticks_msec() - t0))
-
-## construtor: peça destacada, conexão tracejada, grade no tamanho da pista
-static func builder_static(T: Trk.TrackT, hi: int, grid: float) -> void:
-	var key := str(T.gid) + "|" + str(hi) + "|" + str(grid)
-	if key == _bkey: return
-	if _bkey == "": _theme(0)
-	_bkey = key; _gid = -1; _build(T, {builder=true, hi=hi, grid=grid})
 
 ## chamado uma vez por quadro, depois das câmeras: liga/desliga pedaços, luzes das naves no piso, ondas, relógio
 static func frame(cams: Array, far: float) -> void:
@@ -143,7 +134,7 @@ static func frame(cams: Array, far: float) -> void:
 	# luzes e ondas
 	var lp := PackedVector4Array(); var lc := PackedVector4Array(); var wv := PackedVector4Array(); var wc := PackedVector4Array()
 	var R = G.race
-	if R != null and G.mode != 'builder' and cams.size():
+	if R != null and cams.size():
 		var L := []
 		for r in R.racers:
 			if r.out or r.fall > 0: continue
@@ -163,7 +154,7 @@ static func frame(cams: Array, far: float) -> void:
 			w[3] *= smoothstep(0.0, 14.0, w[1])
 			wv.append(Vector4(w[0].x, w[0].y, w[0].z, w[1])); wc.append(Vector4(w[2].r, w[2].g, w[2].b, w[3]))
 	var own := PackedVector4Array(); own.resize(2)
-	if R != null and G.mode != 'builder':
+	if R != null:
 		for v in views:
 			if v.visible and not v.data.is_empty() and not v.data.r.out:
 				var r: Dictionary = v.data.r; var q: Vector3 = r.fp if r.fall > 0 else Rd.shipBasis(r, R.T).pos
@@ -198,7 +189,6 @@ static func _hidden(v, r: Dictionary, q: Vector3, T: Trk.TrackT) -> float:
 
 static func _post_draw() -> void:
 	Cv.reset(post)
-	if G.mode == 'builder': return
 	var R = G.race
 	if R == null: return
 	if views[1].visible:

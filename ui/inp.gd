@@ -208,7 +208,7 @@ static func on_key(e: InputEventKey) -> void:
 	var code := code_of(e)
 	if not e.pressed:
 		KEYS[code] = 0; return
-	if e.echo: return
+	if e.echo and not (code.begins_with('Arrow') and not (Ui.CT.open and Ui.CT.cap != null) and (G.mode != 'race' or G.paused)): return      # seta segurada repete só nos menus
 	if Ui.typing(): return
 	if code == 'KeyF':   # regra do Estevão em todos os projetos: F = tela cheia
 		Ui.toggleFs(); return
@@ -233,7 +233,7 @@ static func blur() -> void:
 # ---------- joystick nos menus ----------
 static var padPrev := {ok=0, back=0, init=0}
 static var pausePrev := [false, false]
-static var navRep := {k='', t=0.0}
+static var navRep := {k='', t=0.0, n=0}      # n: leituras com o direcional segurado (num engasgo de quadro o tempo sozinho repetiria um toque simples)
 
 static var _ph := false
 static func pollPads() -> void:
@@ -276,9 +276,10 @@ static func pollPads() -> void:
 	var t := Time.get_ticks_msec()
 	if key != '':
 		if navRep.k != key:
-			navRep = {k=key, t=t + 380}; Ui.navMove(dx, dy)
-		elif t > navRep.t:
-			navRep.t = t + 130; Ui.navMove(dx, dy)
+			navRep = {k=key, t=t + 380, n=0}; Ui.navMove(dx, dy)
+		else:
+			navRep.n += 1
+			if t > navRep.t and navRep.n >= 8: navRep.t = t + 130; Ui.navMove(dx, dy)
 	else: navRep.k = ''
 	if ok and not padPrev.ok: Ui.navOk()
 	if back and not padPrev.back: Ui.navBack()

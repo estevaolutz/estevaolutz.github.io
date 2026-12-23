@@ -282,6 +282,7 @@ static func _select() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; pad_btn(b, 12, 8); row.add_child(b)
 	cf.add_child(row)
 	grid.add_child(tr); grid.add_child(sh); grid.add_child(cf)
+	for z in [tr, sh, cf]: z.set_meta("navz", 1)
 	screen('select', p, 10)
 
 static var _delArm := 0
@@ -852,21 +853,55 @@ static func focusEl(e: Control, show := true) -> void:
 		var s = skin(b)
 		if s: s.queue_redraw()
 
+## coluna de um botão (meta "navz"): na escolha de pista há três, e para cima/baixo não se sai da coluna
+static func _zone(e: Node):
+	while e != null and e != root:
+		if e.has_meta("navz"): return e
+		e = e.get_parent()
+	return null
+static func _gap(a0: float, a1: float, b0: float, b1: float) -> float: return maxf(0, maxf(b0 - a1, a0 - b1))
+
+## Direcional nos menus (refeito em 22/12/2026). Cima/baixo: sempre a linha seguinte da mesma coluna, e nela o botão mais próximo.
+## Esquerda/direita: o vizinho da mesma linha; no fim da linha, a coluna ao lado.
 static func navMove(dx: int, dy: int) -> void:
 	var els := navTargets()
 	if els.is_empty(): return
 	var curf := root.get_viewport().gui_get_focus_owner()
-	if not els.has(curf) or not gpf:
-		focusEl(els[0]); return
-	var a := curf.get_global_rect(); var ax := a.get_center().x; var ay := a.get_center().y; var best = null; var bs := 1e9
+	if not els.has(curf): focusEl(els[0]); return
+	if not gpf: focusEl(curf); return
+	var a := curf.get_global_rect(); var ac := a.get_center(); var za = _zone(curf); var c := []; var near := 1e9
 	for e in els:
-		if e == curf: continue
-		var r: Rect2 = e.get_global_rect(); var vx := r.get_center().x - ax; var vy := r.get_center().y - ay; var along := vx * dx + vy * dy
-		if along <= 4: continue
-		var sc := along + absf(vx * dy - vy * dx) * 2.4
-		if sc < bs: bs = sc; best = e
-	if best != null:
-		focusEl(best); Snd.sfx('uiMove')
+		if e == curf or e.is_queued_for_deletion(): continue
+		var r: Rect2 = e.get_global_rect(); var rc := r.get_center(); var same: bool = _zone(e) == za
+		if dy != 0:
+			if not same or (rc.y - ac.y) * dy <= 4: continue
+			if _gap(a.position.y, a.end.y, r.position.y, r.end.y) == 0 and absf(rc.y - ac.y) < minf(a.size.y, r.size.y) * .5: continue      # mesma linha
+			var g := _gap(a.position.y, a.end.y, r.position.y, r.end.y)
+			near = minf(near, g); c.append([e, g, _gap(a.position.x, a.end.x, r.position.x, r.end.x) + absf(rc.x - ac.x) * .3])
+		else:
+			if (rc.x - ac.x) * dx <= 4: continue
+			var pv := _gap(a.position.y, a.end.y, r.position.y, r.end.y)
+			if same and pv > 0: continue
+			var g := _gap(a.position.x, a.end.x, r.position.x, r.end.x) + (0.0 if same else 1e4)      # outra coluna só no fim da linha
+			if same: near = minf(near, g); c.append([e, g, absf(rc.y - ac.y)])
+			else:
+				var z: Rect2 = _zone(e).get_global_rect() if _zone(e) != null else r
+				g = 1e4 + _gap(a.position.x, a.end.x, z.position.x, z.end.x); near = minf(near, g)
+				c.append([e, g, (pv + absf(rc.y - ac.y) * .3) * 4 + _gap(a.position.x, a.end.x, r.position.x, r.end.x)])
+	var best = null; var bs := 1e9
+	for q in c:
+		if q[1] <= near + 12 and q[2] < bs: bs = q[2]; best = q[0]
+	if best == null: return
+	# entre os mundos e as pistas: desce para a pista escolhida e sobe para o mundo dela
+	if dy != 0 and cur == 'select':
+		if W.worlds.is_ancestor_of(curf) and W.tl.is_ancestor_of(best): best = _sel_child(W.tl, best)
+		elif W.tl.is_ancestor_of(curf) and W.worlds.is_ancestor_of(best): best = _sel_child(W.worlds, best)
+	focusEl(best); Snd.sfx('uiMove')
+static func _sel_child(box: Node, other):
+	for b in box.get_children():
+		var s = skin(b)
+		if s and s.sel: return b
+	return other
 
 static func navFix() -> void:
 	var t := navTargets(); var f := root.get_viewport().gui_get_focus_owner()

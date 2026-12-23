@@ -22,6 +22,8 @@ func _ready() -> void:
 	G.main = self
 	G.ISTOUCH = OS.has_feature("mobile") or OS.get_cmdline_user_args().has("--touch")
 	if OS.has_feature("web"): G.ISTOUCH = bool(JavaScriptBridge.eval("matchMedia('(pointer:coarse)').matches", true))      # celular ou tablet no navegador
+	# o motor também move o foco com direcional, analógico e setas: junto com o Ui.navMove cada toque andava duas vezes (22/12/2026)
+	for a in ["ui_left", "ui_right", "ui_up", "ui_down", "ui_accept", "ui_select"]: InputMap.action_erase_events(a)
 	get_tree().set_auto_accept_quit(false)
 	get_tree().set_quit_on_go_back(false)
 	G.load_all(); Inp.load_pad()

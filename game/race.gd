@@ -19,7 +19,7 @@ static func hcol(p: int) -> String: return CORES[int(G.cfg.get('col' + str(p + 1
 const ITEMS := {missil=['Míssil', '#ff4d6d'], mina=['Mina', '#ff9a2e'], escudo=['Escudo', '#7df9ff'], turbo=['Turbo', '#ffe14d'], laser=['Laser', '#ff6bff']}
 const ITEMK := ['missil', 'mina', 'escudo', 'turbo', 'laser']
 # 22/12/2026: o Estevão achou o Normal muito fácil; o Normal passou a ser um pouco mais duro que o Difícil antigo, e o Difícil subiu junto
-const DIFF := [0.92, 0.965, 1.0]      # 1 = a mesma velocidade de base do jogador (todas as naves têm a mesma aceleração)
+const DIFF := [0.92, 0.95, 0.985]      # 1 = a mesma velocidade de base do jogador (todas as naves têm a mesma aceleração)
 const AICURVE := [0.78, 0.92, 0.94]     # quanto da aderência a IA usa nas curvas
 static var TURN := 2.6
 static var ASSIST := .55
@@ -54,7 +54,7 @@ static var WALLEN := 20.0
 const SLOPE := .3            # ladeira: até ±12% de velocidade máxima
 const BANKDRAG := .07        # asa inclinada perde até 7% da máxima (no drift não)
 const CALM := 10.0           # na largada as caixas só dão turbo ou escudo
-const MERCY := [16.0, 7.0, 4.5]   # por dificuldade: depois de atirar num jogador, os rivais esperam isto para mirar nele de novo
+const MERCY := [18.0, 11.0, 7.0]   # por dificuldade: depois de atirar num jogador, os rivais esperam isto para mirar nele de novo
 const AIDRIFT := [.2, .5, .8]         # mini-turbo da IA na saída das curvas
 # elástico por dificuldade: [distância em que começa, distância em que está cheio, fator da velocidade]
 const RBFRONT := [[10.0, 200.0, .82], [50.0, 220.0, .88], [60.0, 240.0, .88]]     # rival à frente do jogador espera um pouco
@@ -317,7 +317,7 @@ static func useItem(r: Dictionary) -> void:
 
 ## manobra de evasão (pedido de 23/12/2026): o giro de 90° apertado com um míssil chegando vira um parafuso para o lado e o míssil perde a nave
 const EVWIN := [1.5, 1.15, .85]      # quantos segundos antes do impacto já vale (Fácil, Normal, Difícil)
-const AIEVADE := [.12, .25, .4]      # chance de um rival escapar
+const AIEVADE := [.2, .33, .45]      # chance de um rival escapar
 static func evade(r: Dictionary, dir: int) -> void:
 	if r.lock < 0 or r.lock > EVWIN[int(G.cfg.diff)] or r.evT > 0 or r.spin > 0 or r.fall > 0: return
 	var hs: float = G.race.T.W[Trk.fr(G.race.T, r.s).i] / 2.0
@@ -457,7 +457,7 @@ static func aiInput(r: Dictionary) -> Dictionary:
 		if ob.type == 'gate': tgt = (o.c - o.hw - 4) if o.c > 0 else (o.c + o.hw + 4)
 		elif ob.type == 'pend': tgt = (o.c - 8) if o.c > 0 else (o.c + 8)
 		elif ob.type == 'slot': tgt = Trk.slotC(o, r.d)
-		else: tgt = -ob.side * 5
+		else: tgt = (o.face - ob.side * ah.w / 2) / 2      # meio do espaço que sobra
 		tgt = maxf(-ah.w / 2 + 3, minf(ah.w / 2 - 3, tgt)); break
 	var fm := Trk.fr(T, r.s)
 	var vdDes := maxf(-24, minf(24, (tgt - r.d) * 1.1)); var need: float = (vdDes - r.vd) * 3.5 + r.vd * LDRAG + fm.k * r.v * r.v * cenK(fm.k, fm.b)

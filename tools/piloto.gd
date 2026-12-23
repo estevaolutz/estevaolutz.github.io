@@ -50,7 +50,7 @@ func pilot(r: Dictionary) -> void:
 			if dd < v * .5: kn = 1
 		elif ob.type == 'gate': tgt = (st.c - st.hw - 7) if st.c > 0 else (st.c + st.hw + 7)
 		elif ob.type == 'pend': tgt = (st.c - 13) if st.c > 0 else (st.c + 13)
-		else: tgt = -ob.side * 8
+		else: tgt = (st.face - ob.side * ah.w / 2) / 2
 		tgt = clampf(tgt, -ah.w / 2 + 4, ah.w / 2 - 4); break
 	for m in R.mines:
 		var dd: float = m.s - s

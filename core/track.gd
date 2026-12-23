@@ -122,7 +122,7 @@ static func rawPath(ids: Array, noSmooth := false) -> Dictionary:
 					var ob: Array = g.obs
 					for q in int(ob[1]):
 						if k == int(floor(n * (q + .5) / ob[1])):
-							obsRaw.append({r=ri, type=ob[0], ph=q * 1.9 + pi, side=1 if q % 2 else -1, fix=(ob[2] if ob.size() > 2 else 0)})
+							obsRaw.append({r=ri, type=ob[0], ph=(q * PI if ob[0] == 'piston' else q * 1.9) + pi, side=1 if q % 2 else -1, fix=(ob[2] if ob.size() > 2 else 0)})
 	# suavização da curvatura: cada curva entra e sai em rampa (clotoide); o giro total de cada peça se conserva
 	var N := steps.size(); var pit := PackedFloat64Array(); pit.resize(N)
 	for i in N:
@@ -422,7 +422,7 @@ static func obsState(ob: Dictionary, t: float, w: float) -> Dictionary:
 	if ob.type == 'gate':
 		var hw := minf(6, w * .17); return {c=sin(t * .8 + ob.ph) * (w / 2 - hw - 1), hw=hw}
 	if ob.type == 'pend': return {c=sin(t * 1.7 + ob.ph) * (w / 2 - 4)}
-	var ext := maxf(0, sin(t * 1.6 + ob.ph)) * (w * .32)
+	var ext := maxf(0, sin(t * 1.6 + ob.ph)) * (w * .60)      # avança até passar do meio da pista (23/12/2026: era .32)
 	return {face=ob.side * (w / 2 - ext), ext=ext}
 
 static func thash(t: String) -> String:

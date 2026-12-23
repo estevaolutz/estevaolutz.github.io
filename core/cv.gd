@@ -179,9 +179,11 @@ static func font_res(weight: int) -> Font:
 static func measure(t: String) -> float:
 	return _font().get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(1, int(round(_fs)))).x
 
+static var diario = null      # teste de idioma: tudo o que foi escrito na tela
 static func fill_text(t: String, x: float, y: float) -> void:
 	var k := _k(fill_style)
 	if k.a <= 0.003 or t == "": return
+	if diario != null: diario[t] = 1
 	var f := _font(); var fs := maxi(1, int(round(_fs))); var w := measure(t)
 	var dx := x
 	if text_align == "center": dx = x - w / 2.0

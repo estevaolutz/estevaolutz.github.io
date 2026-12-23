@@ -124,6 +124,15 @@ Constantes no topo de `game/race.gd`:
   começa em médio no celular e desce sozinho se o quadro passar de 24 ms.
 - Renderizador **gl_compatibility** em tudo (Android sem Vulkan também roda; é o mesmo que os testes usam).
 
+## Idiomas (23/12/2026)
+- Português e inglês. O texto em **português é a chave**: o código continua em português e só na hora de mostrar passa por `Tx.t('frase')` ou `Tx.f('frase com %s', [valores])`
+  (`core/tx.gd`); a tabela é `core/tx_en.gd`. `Ui.btn` e `Ui.lbl` já traduzem o que recebem. Mudou uma frase em português? Mude a chave na tabela.
+- Automático: aparelho em pt → português, qualquer outro → inglês; troca no botão `Idioma` do menu (guarda `cf_idioma`; `Ui.remonta` refaz as telas).
+- **Nunca guardar nem comparar texto traduzido**: recordes, fantasmas, campeonato, temas e `r.name` continuam com o nome em português (`G.rec_key`, `Metas.chave`, `cf_g_*`).
+- Nome e descrição de pista nova (`PRESETS`), mundo, nave, cor, item: pôr também em `tx_en.gd`. Título do menu: `Tx.TITULO`. No `project.godot`, trocar `config/name` muda a pasta do save no computador.
+- Conferir: `python3 tools/idioma.py` (segundos) e `xvfb-run -a godot --rendering-method gl_compatibility --path . --resolution 860x430 -- --test=idioma --idioma=en --touch [--pasta=P]`
+  (~3 min: passa por todas as telas, acusa português, texto cortado e tela encolhida). `--idioma=pt|en` vale em qualquer cena de teste.
+
 ## Trilha (`audio/musica.gd` + `tools/audio/musica*.py`)
 - Oito temas originais, compostos e sintetizados por código (nenhuma amostra de terceiros): menu (ré menor, 96), Metrópole (synthwave/techno,
   fá menor, 128), Cânion (big beat, mi frígio, 138), Selva (electro orgânico, lá dórico, 124), Abismo (techno em meio-tempo, fá# frígio, 140),

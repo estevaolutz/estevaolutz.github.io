@@ -30,7 +30,7 @@ static var W := {}             # widgets por id (como os $('id') do original)
 static func font(w: int) -> Font: return Cv.font_res(w)
 
 static func btn(text: String, kind := "", fs := 15, minh := 44.0, cb = null) -> Button:
-	var b := Button.new(); b.text = text; b.focus_mode = Control.FOCUS_ALL
+	var b := Button.new(); b.text = Tx.t(text); b.focus_mode = Control.FOCUS_ALL
 	b.add_theme_font_override("font", font(600)); b.add_theme_font_size_override("font_size", fs)
 	var c := Color.WHITE if kind == 'main' else INK
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]: b.add_theme_color_override(k, c)
@@ -54,7 +54,7 @@ static func set_sel(b: Control, on: bool) -> void:
 	if s: s.sel = on; s.queue_redraw()
 
 static func lbl(text: String, fs := 16, col := INK, w := 400, wrap := false) -> Label:
-	var l := Label.new(); l.text = text
+	var l := Label.new(); l.text = Tx.t(text)
 	l.add_theme_font_override("font", font(w)); l.add_theme_font_size_override("font_size", fs); l.add_theme_color_override("font_color", col)
 	if wrap: l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return l
@@ -120,7 +120,7 @@ static func setup(parent: Node) -> void:
 	var hr := RichTextLabel.new(); hr.bbcode_enabled = true; hr.fit_content = true; hr.autowrap_mode = TextServer.AUTOWRAP_OFF; hr.scroll_active = false
 	hr.add_theme_font_override("normal_font", font(400)); hr.add_theme_font_override("bold_font", font(700)); hr.add_theme_font_size_override("normal_font_size", 13); hr.add_theme_font_size_override("bold_font_size", 13)
 	hr.add_theme_color_override("default_color", SOFT)
-	hr.text = "Controle: direcional navega · [b][color=#ff6bff]X[/color][/b] confirma · [b][color=#7df9ff]Triângulo[/color][/b] volta"
+	hr.text = Tx.t('Controle: direcional navega · [b][color=#ff6bff]X[/color][/b] confirma · [b][color=#7df9ff]Triângulo[/color][/b] volta')
 	hr.mouse_filter = Control.MOUSE_FILTER_IGNORE; hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint.add_child(hr); root.add_child(hint); hint.visible = false
 	toast_lbl = PanelContainer.new(); var ts := StyleBoxFlat.new(); ts.bg_color = Color(12 / 255.0, 6 / 255.0, 32 / 255.0, .86); ts.border_color = PINK; ts.set_border_width_all(1); ts.set_corner_radius_all(10)
@@ -145,7 +145,7 @@ static func _place_fixed() -> void:
 	toast_lbl.position = Vector2(G.W / 2 - toast_lbl.size.x / 2, 18)
 
 static func toast(t: String) -> void:
-	(toast_lbl.get_child(0) as Label).text = t; toast_lbl.reset_size(); toast_lbl.visible = true; toast_t = 2.2; _place_fixed()
+	(toast_lbl.get_child(0) as Label).text = Tx.t(t); toast_lbl.reset_size(); toast_lbl.visible = true; toast_t = 2.2; _place_fixed()
 
 # ---------- menu ----------
 static func _menu() -> void:
@@ -169,16 +169,18 @@ static func _menu() -> void:
 	W.gfxBtn = btn('', '', 18, 52, func(): _toggle_gfx()); col.add_child(W.gfxBtn)
 	W.menuBtns.append_array([W.fsBtn, W.sndBtn, W.gfxBtn]); W.fsBtn.visible = not OS.has_feature("mobile") and not G.ISTOUCH
 	var par: Button = bs[1] if W.fsBtn.visible else bs[0]; par.get_parent().remove_child(par); tg.add_child(par); tg.move_child(par, 0)
-	for b in W.menuBtns: b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_child(vol_row('m')); col.add_child(vol_row('f'))
+	W.langBtn = btn('', '', 18, 52, func(): _toggle_lang()); W.langBtn.text = ('Language: ' if Tx.en() else 'Idioma: ') + Tx.NOMES[Tx.lang()]; col.add_child(W.langBtn)
+	W.menuBtns.append(W.langBtn)
+	for b in W.menuBtns: b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var cc := CenterContainer.new(); cc.add_child(all); box.add_child(cc)
 	screen('menu', box)
 	_labels()
 
 static func _labels() -> void:
-	W.sndBtn.text = 'Som: ' + ('ligado' if G.sound else 'desligado')
+	W.sndBtn.text = Tx.t('Som: ligado' if G.sound else 'Som: desligado')
 	var p: String = str(G.cfg.get("perf", "auto"))
-	W.gfxBtn.text = 'Gráficos: ' + ({auto='automático', leve='leve', medio='médio', completo='completo'}.get(p, 'automático')) + ((' (' + Q.nome() + ')') if p == 'auto' else '')
+	W.gfxBtn.text = Tx.f('Gráficos: %s', [Tx.t({auto='automático', leve='leve', medio='médio', completo='completo'}.get(p, 'automático')) + ((' (' + Tx.t(Q.nome()) + ')') if p == 'auto' else '')])
 	fsLabel()
 
 static func _toggle_snd() -> void:
@@ -190,6 +192,14 @@ static func _toggle_gfx() -> void:
 	var order := ['auto', 'completo', 'medio', 'leve']; var p: String = str(G.cfg.get("perf", "auto"))
 	G.cfg.perf = order[(order.find(p) + 1) % 4]; Save.set_v('cf_cfg', G.cfg); G._apply_perf(); _labels()
 	if W.has("pGfx"): W.pGfx.text = W.gfxBtn.text
+
+## troca o idioma: guarda e monta as telas de novo, com o foco no mesmo botão
+static func _toggle_lang() -> void:
+	Tx.troca(); remonta.call_deferred()
+static func remonta() -> void:
+	var pai := layer.get_parent(); pai.remove_child(layer); layer.queue_free()
+	W = {}; screens = {}; _pv = {}; _dots = {}
+	setup(pai); setTouch(); focusEl(W.langBtn, gpf)
 
 ## .vol: "Música − ▮▮▮▮▮▮▮▯▯▯ +"
 static func vol_row(k: String) -> Control:
@@ -307,10 +317,10 @@ static func _des() -> void:
 	screen('des', p)
 static func openDes() -> void:
 	var d := Desafio.dados(); var p: Dictionary = Trk.PRESETS[d.pista]; var f := Desafio.faltam(); var o = Desafio.feito(); var sg := Desafio.seguidas(); var n := Desafio.voltas(d); var w := Tema.mundo(p)
-	W.desSem.text = ('Último dia' if f == 1 else 'Faltam ' + str(f) + ' dias') + (' · ' + str(sg) + ' semanas seguidas com medalha' if sg > 1 else '')
-	W.desPista.text = p.name; W.desPista.add_theme_color_override("font_color", Color.html(Tema.MUNDO_COR[w])); W.desNave.text = Tema.MUNDOS[w] + ' · nave ' + Ships.NAMES[d.nave] + ' · ' + str(n) + (' volta' if n == 1 else ' voltas')
-	W.desRg.text = Desafio.REGRAS[d.rg][0]; W.desRt.text = Desafio.REGRAS[d.rg][1]
-	W.desRes.text = 'Chegue entre os três primeiros para ganhar a medalha.' if o == null else 'Seu melhor: ' + str(int(o.l)) + 'º lugar, ' + Hud.fmt(o.t) + ' · ' + str(int(o.n)) + (' tentativa' if int(o.n) == 1 else ' tentativas')
+	W.desSem.text = (Tx.t('Último dia') if f == 1 else Tx.f('Faltam %s dias', [f])) + (' · ' + Tx.f('%s semanas seguidas com medalha', [sg]) if sg > 1 else '')
+	W.desPista.text = Tx.t(p.name); W.desPista.add_theme_color_override("font_color", Color.html(Tema.MUNDO_COR[w])); W.desNave.text = Tx.f('%s · nave %s · %s volta' if n == 1 else '%s · nave %s · %s voltas', [Tx.t(Tema.MUNDOS[w]), Tx.t(Ships.NAMES[d.nave]), n])
+	W.desRg.text = Tx.t(Desafio.REGRAS[d.rg][0]); W.desRt.text = Tx.t(Desafio.REGRAS[d.rg][1])
+	W.desRes.text = Tx.t('Chegue entre os três primeiros para ganhar a medalha.') if o == null else Tx.f('Seu melhor: %s lugar, %s · %s tentativa' if int(o.n) == 1 else 'Seu melhor: %s lugar, %s · %s tentativas', [Tx.pos(int(o.l)), Hud.fmt(o.t), int(o.n)])
 	W.desMd.queue_redraw(); W.desMap.queue_redraw(); showScreen('des')
 static func _des_map(cn: Control) -> void:
 	var t: Dictionary = Trk.PRESETS[Desafio.dados().pista]; var key: String = t.name + '|' + ",".join(t.pieces)
@@ -432,8 +442,8 @@ static func renderSelect() -> void:
 static func _sel_info() -> void:
 	var all := G.allTracks(); var t: Dictionary = all[clampi(G.selIdx, 0, all.size() - 1)]; var rec = G.rec_get(t, 'race', int(G.cfg.laps))
 	if G.cfg.gm == 'tt' and Metas.tempo(t, 3) > 0:      # no Relógio, as metas da pista (valem pela melhor volta)
-		var mv := Metas.melhor(t); W.selInfo.text = 'Medalhas pela melhor volta: ouro ' + Hud.fmt(Metas.tempo(t, 3)) + ', prata ' + Hud.fmt(Metas.tempo(t, 2)) + ', bronze ' + Hud.fmt(Metas.tempo(t, 1)) + '.' + (' A sua: ' + Hud.fmt(mv) + '.' if mv > 0 else ''); return
-	W.selInfo.text = str(t.get("desc", '')) + ((' Recorde: ' + Hud.fmt(rec.t) + ' (' + rec.who + ', ' + str(rec.laps) + (' volta).' if int(rec.laps) == 1 else ' voltas).')) if rec != null else '')
+		var mv := Metas.melhor(t); W.selInfo.text = Tx.f('Medalhas pela melhor volta: ouro %s, prata %s, bronze %s.', [Hud.fmt(Metas.tempo(t, 3)), Hud.fmt(Metas.tempo(t, 2)), Hud.fmt(Metas.tempo(t, 1))]) + (Tx.f(' A sua: %s.', [Hud.fmt(mv)]) if mv > 0 else ''); return
+	W.selInfo.text = Tx.t(str(t.get("desc", ''))) + (Tx.f(' Recorde: %s (%s, %s volta).' if int(rec.laps) == 1 else ' Recorde: %s (%s, %s voltas).', [Hud.fmt(rec.t), Tx.t(rec.who), rec.laps]) if rec != null else '')
 
 static func renderCfg() -> void:
 	var ph := Inp.phone()      # celular sem joystick: um jogador só, com o acelerador automático dele
@@ -441,13 +451,13 @@ static func renderCfg() -> void:
 	_uniq('')
 	for k in W.cards:
 		var b: Button = W.cards[k][0]; var c: Label = W.cards[k][1]; b.custom_minimum_size.y = 50 if _short() else 64
-		for e in _opts(k): if str(e[0]) == str(G.cfg.get(k)): c.text = e[1]
+		for e in _opts(k): if str(e[0]) == str(G.cfg.get(k)): c.text = Tx.t(e[1])
 		c.set_meta('mx', 17 if _short() else 22)
 		if c.size.x > 0: _autofs(c)
 		c.add_theme_color_override("font_color", Color.html(Race.CORES[int(G.cfg[k]) % Race.CORES.size()][1]) if k.begins_with('col') else INK)
 	W.cards.players[0].visible = not ph; W.cards.auto[0].visible = not ph; W.cards.tauto[0].visible = ph
 	for k in ['ship2', 'col2']: W.cards[k][0].visible = int(G.cfg.players) > 1
-	W.selTr.visible = champW < 0; W.cards.gm[0].visible = champW < 0; W.h2cf.text = 'Corrida' if champW < 0 else 'Campeonato: ' + Tema.MUNDOS[champW]
+	W.selTr.visible = champW < 0; W.cards.gm[0].visible = champW < 0; W.h2cf.text = Tx.t('Corrida') if champW < 0 else Tx.f('Campeonato: %s', [Tx.t(Tema.MUNDOS[champW])])
 	_sel_info()
 	for s in W.segs:
 		var k: String = s.get_meta("k")
@@ -492,7 +502,7 @@ static func _drawShipPrev(cv: Control) -> void:
 		mi.material_override.set_shader_parameter("col", Color.html(Race.hcol(p))); ((mi.get_child(0) as MeshInstance3D).material_override as StandardMaterial3D).albedo_color = Color.html(Race.hcol(p))
 		var x := 0.0 if n == 1 else (half * .5 if p else -half * .5); var s := minf(1.0, half / n / 5.4)
 		mi.transform = Transform3D(Basis(Vector3.UP, Time.get_ticks_msec() / 1700.0 + p * 1.3).scaled(Vector3.ONE * s), Vector3(x, .5, 0))
-		var t = (('J' + str(p + 1) + ' · ') if n > 1 else '') + Rd.MNAMES[idx]
+		var t := Tx.f('J%s · %s', [p + 1, Tx.t(Rd.MNAMES[idx])]) if n > 1 else Tx.t(Rd.MNAMES[idx])
 		var f := font(600); var tw := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x; var cx := w * (.5 if n == 1 else (.75 if p else .25))
 		cv.draw_string(f, Vector2(cx - tw / 2, h - 5), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.html(Race.hcol(p)))
 
@@ -527,7 +537,7 @@ static func _pause() -> void:
 	camLabel()
 
 static func camLabel() -> void:
-	if W.has("pCam"): W.pCam.text = 'Câmera: ' + ('cockpit' if Race.cockOf(0) else 'externa')
+	if W.has("pCam"): W.pCam.text = Tx.t('Câmera: cockpit' if Race.cockOf(0) else 'Câmera: externa')
 
 # ---------- resultado ----------
 static func _results() -> void:
@@ -574,21 +584,21 @@ static func showResults() -> void:
 	var bestH = bh[0] if bh.size() else null
 	var old = G.rec_get(R.def, R.gm, R.laps)
 	if (R.gm == 'race' or R.gm == 'tt') and R.des == null and bestH != null and (old == null or bestH.ft < old.t):
-		G.records[key] = {t=bestH.ft, laps=R.laps, who=bestH.name}; Save.set_v('cf_rec', G.records); recMsg = 'Novo recorde da pista: ' + Hud.fmt(bestH.ft) + ' (' + bestH.name + ')'
-	elif old != null and R.des == null and (R.gm == 'race' or R.gm == 'tt'): recMsg = 'Recorde da pista: ' + Hud.fmt(old.t) + ' — ' + old.who
+		G.records[key] = {t=bestH.ft, laps=R.laps, who=bestH.name}; Save.set_v('cf_rec', G.records); recMsg = Tx.f('Novo recorde da pista: %s (%s)', [Hud.fmt(bestH.ft), Tx.t(bestH.name)])
+	elif old != null and R.des == null and (R.gm == 'race' or R.gm == 'tt'): recMsg = Tx.f('Recorde da pista: %s — %s', [Hud.fmt(old.t), Tx.t(old.who)])
 	var hm: Array = R.racers.filter(func(r): return r.human)
-	var gmn: String = {race='Corrida', elim='Eliminação', tt='Contra o relógio', battle='Batalha'}[R.gm]
-	if R.gm == 'tt': W.resT.text = 'Chegou a tempo!' if hm.any(func(h): return not h.dnf) else 'Tempo esgotado'
-	elif hm.size() == 1: W.resT.text = 'Vitória!' if all.find(hm[0]) == 0 else str(all.find(hm[0]) + 1) + 'º lugar'
-	else: W.resT.text = 'Resultado'
+	var gmn := Tx.t({race='Corrida', elim='Eliminação', tt='Contra o relógio', battle='Batalha'}[R.gm])
+	if R.gm == 'tt': W.resT.text = Tx.t('Chegou a tempo!' if hm.any(func(h): return not h.dnf) else 'Tempo esgotado')
+	elif hm.size() == 1: W.resT.text = Tx.t('Vitória!') if all.find(hm[0]) == 0 else Tx.f('%s lugar', [Tx.pos(all.find(hm[0]) + 1)])
+	else: W.resT.text = Tx.t('Resultado')
 	var rows := []
 	for i in all.size():
 		var r: Dictionary = all[i]
 		var c4 := ''
-		if R.gm == 'elim': c4 = 'eliminado' if r.out else 'vencedor'
-		elif R.gm == 'battle': c4 = 'fora' if r.out else '◆'.repeat(maxi(0, r.lives))
-		else: c4 = 'sem tempo' if r.dnf else (Hud.fmt(r.ft) if r.fin else '—')
-		rows.append([str(i + 1) + 'º', r.col, r.name, ('melhor ' + Hud.fmt(r.best)) if r.best else '', c4, r.human])
+		if R.gm == 'elim': c4 = Tx.t('eliminado' if r.out else 'vencedor')
+		elif R.gm == 'battle': c4 = Tx.t('fora') if r.out else '◆'.repeat(maxi(0, r.lives))
+		else: c4 = Tx.t('sem tempo') if r.dnf else (Hud.fmt(r.ft) if r.fin else '—')
+		rows.append([Tx.pos(i + 1), r.col, Tx.t(r.name), Tx.f('melhor %s', [Hud.fmt(r.best)]) if r.best else '', c4, r.human])
 	var champRows := []
 	if G.champ != null:
 		for i in all.size():
@@ -598,23 +608,23 @@ static func showResults() -> void:
 		var st: Array = []
 		for n in G.champ.pts: st.append([n, G.champ.pts[n]])
 		st.sort_custom(func(a, b): return a[1].p > b[1].p)
-		recMsg = 'Campeonato ' + Tema.MUNDOS[G.champ.w] + ' — corrida ' + str(G.champ.i + 1) + ' de ' + str(Race.champTracks().size()) + ' · ' + R.def.name
+		recMsg = Tx.f('Campeonato %s — corrida %s de %s · %s', [Tx.t(Tema.MUNDOS[G.champ.w]), G.champ.i + 1, Race.champTracks().size(), Tx.t(R.def.name)])
 		champRows.append(null)
-		for i in st.size(): champRows.append([str(i + 1) + 'º', st[i][1].c, st[i][0], '', str(st[i][1].p) + ' pts', st[i][1].h])
+		for i in st.size(): champRows.append([Tx.pos(i + 1), st[i][1].c, Tx.t(st[i][0]), '', Tx.f('%s pts', [st[i][1].p]), st[i][1].h])
 		if G.champ.i >= Race.champTracks().size() - 1:
-			G.champ.done = 1; W.resT.text = 'Campeão: ' + st[0][0]
+			G.champ.done = 1; W.resT.text = Tx.f('Campeão: %s', [Tx.t(st[0][0])])
 			var pod := []
-			for i in mini(3, st.size()): pod.append(str(i + 1) + 'º ' + st[i][0] + ' (' + str(st[i][1].p) + ' pts)')
-			recMsg = 'Pódio: ' + ' · '.join(pod)
+			for i in mini(3, st.size()): pod.append(Tx.pos(i + 1) + ' ' + Tx.t(st[i][0]) + ' (' + Tx.f('%s pts', [st[i][1].p]) + ')')
+			recMsg = Tx.f('Pódio: %s', [' · '.join(pod)])
 	else: recMsg = ((gmn + (' · ' if recMsg != '' else '')) if R.gm != 'race' else '') + recMsg
 	W.resMd.visible = false
 	if R.gm == 'tt' and R.humans == 1 and Metas.tempo(R.def, 3) > 0:
 		var mv := float(R.own.t) if R.own != null else 0.0; var m := Metas.medalha(R.def, mv); W.resMd.visible = true; W.resMd.set_meta('m', m)
-		if m > R.md0: W.resT.text = 'Medalha de ' + Metas.NOMES[m] + '!'
-		recMsg = ('Sua melhor volta: ' + Hud.fmt(mv) + '. ' if mv > 0 else '') + ('Você tem o ouro desta pista.' if m == 3 else 'Falta para ' + ('o ' if m + 1 != 2 else 'a ') + Metas.NOMES[m + 1] + ': ' + (Hud.fmt(Metas.tempo(R.def, m + 1)) if mv <= 0 else ("%.2f" % (mv - Metas.tempo(R.def, m + 1))).replace('.', ',') + ' s') + '.')
+		if m > R.md0: W.resT.text = Tx.t(['', 'Medalha de bronze!', 'Medalha de prata!', 'Medalha de ouro!'][m])
+		recMsg = (Tx.f('Sua melhor volta: %s. ', [Hud.fmt(mv)]) if mv > 0 else '') + (Tx.t('Você tem o ouro desta pista.') if m == 3 else Tx.f(['Falta para o bronze: %s.', 'Falta para a prata: %s.', 'Falta para o ouro: %s.'][m], [Hud.fmt(Metas.tempo(R.def, m + 1)) if mv <= 0 else Tx.dec("%.2f" % (mv - Metas.tempo(R.def, m + 1))) + ' s']))
 	elif R.des != null:
 		var h0: Dictionary = hm[0]; var lg := all.find(h0) + 1; W.resMd.visible = true; W.resMd.set_meta('m', Desafio.medalha(lg)); var nv := Desafio.guarda(R.des, lg, h0.ft); var o: Dictionary = Desafio.feito(R.des.sem)
-		recMsg = 'Desafio da semana · ' + Desafio.REGRAS[R.des.rg][0] + ('. Seu melhor até agora!' if nv else '. Seu melhor: ' + str(int(o.l)) + 'º lugar, ' + Hud.fmt(o.t))
+		var rgn := Tx.t(Desafio.REGRAS[R.des.rg][0]); recMsg = Tx.f('Desafio da semana · %s. Seu melhor até agora!', [rgn]) if nv else Tx.f('Desafio da semana · %s. Seu melhor: %s lugar, %s', [rgn, Tx.pos(int(o.l)), Hud.fmt(o.t)])
 	W.resMd.queue_redraw(); W.resRec.text = recMsg
 	for c in W.resTab.get_children(): c.queue_free()
 	var tab := vbox(0); tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL; W.resTab.add_child(tab)
@@ -633,8 +643,8 @@ static func showResults() -> void:
 		nm.text = "[color=" + rr[1] + "]■[/color] " + str(rr[2]).replace("[", "(")
 		var l4 := lbl(rr[4], 16, col); l4.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		tab.add_child(trow([lbl(rr[0], 16, col), nm, lbl(rr[3], 16, col), l4], [34, -1, 0, 90], Vector2(8, 3 if _short() else 7)))
-	W.rAgain.text = ('Novo campeonato' if G.champ.done else 'Próxima pista ▶') if G.champ != null else 'Correr de novo'
-	W.rBack.text = ('Menu' if G.champ.done else 'Abandonar campeonato') if G.champ != null else ('Voltar ao desafio' if R.des != null else 'Escolher pista')
+	W.rAgain.text = Tx.t(('Novo campeonato' if G.champ.done else 'Próxima pista ▶') if G.champ != null else 'Correr de novo')
+	W.rBack.text = Tx.t(('Menu' if G.champ.done else 'Abandonar campeonato') if G.champ != null else ('Voltar ao desafio' if R.des != null else 'Escolher pista'))
 	if G.champ != null and G.champ.done: Snd.sfx('finish')
 	showScreen('results'); setTouch()
 
@@ -650,7 +660,7 @@ static func _ctl() -> void:
 		tb.draw_rect(Rect2(0, 10, w, 6), Color(.54, .36, 1, .3)); tb.draw_rect(Rect2(w / 2 - 1, 5, 2, 16), SOFT); tb.draw_circle(Vector2(w / 2 + x * (w / 2 - 10), 13), 10, CY, true, -1, true))
 	ph.add_child(tb); W.tiltBar = tb
 	ph.add_child(_cfg_row('Acelerar sozinho', 'tauto', false))
-	ph.add_child(lbl(('No navegador a direção é pelas setas na tela. ' if Inp.WEB else 'Segure o celular deitado e gire como um volante. ') + 'No automático a nave também freia sozinha nas curvas fechadas. Com um joystick ligado, os controles dele aparecem aqui.', 14, MUTED, 400, true))
+	ph.add_child(lbl('No navegador a direção é pelas setas na tela. No automático a nave também freia sozinha nas curvas fechadas. Com um joystick ligado, os controles dele aparecem aqui.' if Inp.WEB else 'Segure o celular deitado e gire como um volante. No automático a nave também freia sozinha nas curvas fechadas. Com um joystick ligado, os controles dele aparecem aqui.', 14, MUTED, 400, true))
 	var outer := v; v = vbox(8); W.ctlJoy = v; outer.add_child(v)
 	var row := hbox(10); row.add_child(lbl('Controles do joystick', 22, INK, 700)); W.ctlP = seg('_ctlP', false); W.segs.erase(W.ctlP); row.add_child(W.ctlP)
 	W.ctlPad = OptionButton.new(); W.ctlPad.size_flags_horizontal = Control.SIZE_EXPAND_FILL; W.ctlPad.add_theme_font_override("font", font(400)); W.ctlPad.add_theme_font_size_override("font_size", 15)
@@ -690,10 +700,10 @@ static func renderCtl() -> void:
 		var b := btn(['Jogador 1', 'Jogador 2'][i], '', 14, 34, func(): CT.pi = i; CT.cap = null; renderCtl())
 		pad_btn(b, 9, 5); set_sel(b, CT.pi == i); W.ctlP.add_child(b)
 	var op: OptionButton = W.ctlPad; op.clear()
-	op.add_item('Automático (' + str(CT.pi + 1) + 'º controle conectado)', 0)
+	op.add_item(Tx.f('Automático (%sº controle conectado)', [CT.pi + 1]), 0)
 	var all := Inp.pads()
-	for g in all: op.add_item('Controle ' + str(g + 1) + ': ' + Input.get_joy_name(g).left(46), g + 1)
-	if pc.pad >= 0 and not all.has(int(pc.pad)): op.add_item('Controle ' + str(pc.pad + 1) + ' (desconectado)', pc.pad + 1)
+	for g in all: op.add_item(Tx.f('Controle %s: %s', [g + 1, Input.get_joy_name(g).left(46)]), g + 1)
+	if pc.pad >= 0 and not all.has(int(pc.pad)): op.add_item(Tx.f('Controle %s (desconectado)', [pc.pad + 1]), pc.pad + 1)
 	op.select(op.get_item_index(int(pc.pad) + 1))
 	var tb: GridContainer = W.ctlTab
 	var fo := root.get_viewport().gui_get_focus_owner(); var fk = fo.get_meta('ck') if fo != null and fo.has_meta('ck') else null      # o foco continua no quadro que acabou de mudar
@@ -723,7 +733,7 @@ static func renderCtl() -> void:
 	for dz in [.1, .2, .3, .4]:
 		var b := btn(str(roundi(dz * 100)) + '%', '', 14, 34, func(): pc.dz = dz; Inp.savePad(); renderCtl())
 		pad_btn(b, 9, 5); set_sel(b, is_equal_approx(float(pc.dz), dz)); W.ctlDz.add_child(b)
-	W.ctlMsg.text = 'Aperte um botão ou mova o analógico no controle…' if CT.cap != null else ((str(all.size()) + ' controle(s) conectado(s). As bolinhas acendem quando a ação é acionada.') if all.size() else 'Nenhum controle detectado — aperte qualquer botão do controle para ele aparecer.')
+	W.ctlMsg.text = Tx.t('Aperte um botão ou mova o analógico no controle…') if CT.cap != null else (Tx.f('%s controle(s) conectado(s). As bolinhas acendem quando a ação é acionada.', [all.size()]) if all.size() else Tx.t('Nenhum controle detectado — aperte qualquer botão do controle para ele aparecer.'))
 
 static func startCap(act: String, slot: int) -> void:
 	var base := {}
@@ -839,7 +849,7 @@ static func isFs() -> bool:
 	var m := DisplayServer.window_get_mode()
 	return m == DisplayServer.WINDOW_MODE_FULLSCREEN or m == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
 static func fsLabel() -> void:
-	var t := 'Sair da tela cheia' if isFs() else 'Tela cheia'
+	var t := Tx.t('Sair da tela cheia' if isFs() else 'Tela cheia')
 	if W.has("fsBtn"): W.fsBtn.text = t
 	if W.has("pFs"): W.pFs.text = t
 static func toggleFs() -> void:

@@ -119,10 +119,10 @@ func _draw() -> void:
 		if b[0] == 'tI' and me != null and me.item != null:      # o item que a nave tem aparece dentro do próprio botão
 			var it: String = Race.ITEMK[int(floor(G.race.time * 14)) % Race.ITEMK.size()] if me.roll > 0 else me.item; var old = Cv.ci
 			Cv.ci = self; Hud.itemIcon(it, c.x, c.y - rad * .14, rad * .42, Race.ITEMS[it][1]); Cv.ci = old
-			var n: String = Race.ITEMS[it][0]; var nw := f.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+			var n := Tx.t(Race.ITEMS[it][0]); var nw := f.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
 			draw_string(f, Vector2(c.x - nw / 2, c.y + rad * .66), n, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.html(Race.ITEMS[it][1])); continue
-		var s: int = b[3]; var tw := f.get_string_size(b[2], HORIZONTAL_ALIGNMENT_LEFT, -1, s).x
-		draw_string(f, Vector2(c.x - tw / 2, c.y + (f.get_ascent(s) - f.get_descent(s)) / 2), b[2], HORIZONTAL_ALIGNMENT_LEFT, -1, s, Color(Ui.INK, .45) if off else Ui.INK)
+		var s: int = b[3]; var tx: String = Tx.t(b[2]) if b[2].length() > 3 else b[2]; var tw := f.get_string_size(tx, HORIZONTAL_ALIGNMENT_LEFT, -1, s).x
+		draw_string(f, Vector2(c.x - tw / 2, c.y + (f.get_ascent(s) - f.get_descent(s)) / 2), tx, HORIZONTAL_ALIGNMENT_LEFT, -1, s, Color(Ui.INK, .45) if off else Ui.INK)
 	# régua da inclinação entre ◀ e ▶ quando o dedo está arrastando
 	if absf(steer) > .01 and rects.has('tL'):
 		var a: Vector2 = rects.tL.get_center(); var bb: Vector2 = rects.tR.get_center(); var m := (a + bb) / 2

@@ -49,9 +49,9 @@ static func axis(dev: int, n: int) -> float:
 static func bLabel(b: String) -> String:
 	if b == '': return '—'
 	var n := int(b.substr(1).replace("+", "").replace("-", ""))
-	if b[0] == 'b': return (BN[n] + ' · ' + str(n)) if n < BN.size() else 'Botão ' + str(n)
-	var nm: String = ['Analóg. esq. ↔', 'Analóg. esq. ↕', 'Analóg. dir. ↔', 'Analóg. dir. ↕'][n] if n < 4 else 'Eixo ' + str(n)
-	return nm + ' ' + ('(−)' if b.ends_with('-') else '(+)')
+	if b[0] == 'b': return (Tx.t(BN[n]) + ' · ' + str(n)) if n < BN.size() else Tx.f('Botão %s', [n])
+	var nm: String = ['Analóg. esq. ↔', 'Analóg. esq. ↕', 'Analóg. dir. ↔', 'Analóg. dir. ↕'][n] if n < 4 else Tx.f('Eixo %s', [n])
+	return (Tx.t(nm) if n < 4 else nm) + ' ' + ('(−)' if b.ends_with('-') else '(+)')
 
 ## nome curto do botão do giro de 90° (aviso de míssil): o do joystick, a tecla, ou nada no celular (lá o próprio botão acende)
 static func knName(pi: int, q: int) -> String:

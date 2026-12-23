@@ -33,5 +33,5 @@ func _line(t: String, y: float, col: Color, glow: Color) -> void:
 		xx += f.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, s).x + sp
 
 func _draw() -> void:
-	_line("CIRCUITO", 0, Color.html('#ff3d7f'), Color(1, 61 / 255.0, 127 / 255.0, 1))
-	_line("FANTASMA", fs * .95, Color.html('#2ff0c8'), Color(47 / 255.0, 240 / 255.0, 200 / 255.0, 1))
+	_line(Tx.TITULO[0], 0, Color.html('#ff3d7f'), Color(1, 61 / 255.0, 127 / 255.0, 1))
+	_line(Tx.TITULO[1], fs * .95, Color.html('#2ff0c8'), Color(47 / 255.0, 240 / 255.0, 200 / 255.0, 1))

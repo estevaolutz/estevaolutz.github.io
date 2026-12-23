@@ -55,6 +55,7 @@ static func start(n: String) -> void:
 	if n == 'menu': return
 	if n == 'atraves': var o = load('res://tools/atraves.gd').new(); G.set_meta('nv', o); o.go(); return
 	if n == 'invade': var o = load('res://tools/invade.gd').new(); G.set_meta('nv', o); o.go(); return
+	if n == 'idioma': var o = load('res://tools/idioma.gd').new(); G.set_meta('nv', o); o.go(); return
 	if n == 'metas': load('res://tools/metas.gd').new().go(''); OS.kill(OS.get_process_id()); return
 	if n.begins_with('fis_'): load('res://tools/piloto.gd').new().go(n.substr(4)); OS.kill(OS.get_process_id()); return   # medições de voo (sai na hora)
 	match n:

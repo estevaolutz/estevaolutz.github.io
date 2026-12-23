@@ -37,7 +37,7 @@ static func telas(r: Dictionary, view) -> void:
 	Cv.stroke_style = '#ffffff'; Cv.begin_path(); Cv.move_to(hx - cos(b) * rd * .92, -sin(b) * rd * .92); Cv.line_to(hx + cos(b) * rd * .92, sin(b) * rd * .92); Cv.stroke()
 	Cv.stroke_style = '#ffe14d'; Cv.line_width = maxf(1.5, h * .035); Cv.begin_path(); Cv.move_to(hx - rd * .5, 0); Cv.line_to(hx - rd * .18, 0); Cv.line_to(hx, rd * .2); Cv.line_to(hx + rd * .18, 0); Cv.line_to(hx + rd * .5, 0); Cv.stroke()
 	var ex := hx + rd + h * .14; var ew := w * .5 - h * .1 - ex; var en: float = maxf(0, r.en) / Race.EMAX; var low: bool = r.en < 45 and sin(NOW * 12) > 0
-	Cv.text_align = 'left'; Cv.font(600, h * .17); Cv.fill_style = '#ff4d6d' if low else '#b9a8e6'; Cv.fill_text('ENERGIA', ex, h * .06)
+	Cv.text_align = 'left'; Cv.font(600, h * .17); Cv.fill_style = '#ff4d6d' if low else '#b9a8e6'; Cv.fill_text(Tx.t('ENERGIA'), ex, h * .06)
 	var ec := '#5dff9a' if r.en > 90 else ('#ffe14d' if r.en > 45 else '#ff4d6d'); var ns := 12; var es := ew / ns
 	for q in ns:
 		var f := clampf(en * ns - q, 0, 1); Cv.fill_style = 'rgba(138,92,255,.25)'; Cv.fill_rect(ex + q * es, h * .2, es * .8, h * .2)
@@ -56,16 +56,16 @@ static func telas(r: Dictionary, view) -> void:
 	if r.item != null:
 		var k: String = Race.ITEMK[int(floor(R.time * 14)) % Race.ITEMK.size()] if r.roll > 0 else r.item; var it: Array = Race.ITEMS[k]
 		Cv.fill_style = Color(Color.html(it[1]), .12 + (.06 * sin(NOW * 6) if r.roll <= 0 else 0.0)); Cv.fill_rect(-w * .5 + h * .08, -h * .42, h * .84, h * .84)
-		itemIcon(k, bx, 0, h * .27, it[1]); Cv.font(700, h * .25); Cv.fill_style = it[1]; Cv.fill_text(it[0], bx + h * .56, -h * .17 if (r.shield > 0 or r.fase > 0) else 0.0)
+		itemIcon(k, bx, 0, h * .27, it[1]); Cv.font(700, h * .25); Cv.fill_style = it[1]; Cv.fill_text(Tx.t(it[0]), bx + h * .56, -h * .17 if (r.shield > 0 or r.fase > 0) else 0.0)
 	else:
 		Cv.stroke_style = 'rgba(150,130,200,.35)'; Cv.line_width = maxf(1.0, h * .02); Cv.begin_path()
 		for q in 4:      # cantos do visor vazio
 			var sx := -1 if q % 2 == 0 else 1; var sy := -1 if q < 2 else 1; var g := h * .36
 			Cv.move_to(bx + sx * g, sy * (g - h * .14)); Cv.line_to(bx + sx * g, sy * g); Cv.line_to(bx + sx * (g - h * .14), sy * g)
-		Cv.stroke(); Cv.font(600, h * .17); Cv.fill_style = 'rgba(185,168,230,.55)'; Cv.fill_text('sem item', bx + h * .56, 0)
+		Cv.stroke(); Cv.font(600, h * .17); Cv.fill_style = 'rgba(185,168,230,.55)'; Cv.fill_text(Tx.t('sem item'), bx + h * .56, 0)
 	var ln: Array = []
-	if r.shield > 0: ln.append(['escudo ' + str(int(ceil(r.shield))) + 's', '#7df9ff'])
-	if r.fase > 0: ln.append(['fase ' + str(int(ceil(r.fase))) + 's', '#cfe4ff'])
+	if r.shield > 0: ln.append([Tx.f('escudo %ss', [int(ceil(r.shield))]), '#7df9ff'])
+	if r.fase > 0: ln.append([Tx.f('fase %ss', [int(ceil(r.fase))]), '#cfe4ff'])
 	for q in ln.size(): Cv.font(600, h * .19); Cv.fill_style = ln[q][1]; Cv.fill_text(ln[q][0], bx + h * .56, h * (.12 + q * .22) if r.item != null else h * (.22 + q * .2))
 	Cv.restore()
 	# mira
@@ -83,16 +83,16 @@ static func hud(r: Dictionary, v: Dictionary, ck := false) -> void:
 	var x0: float = v.x + 16 * sc; var y0: float = v.y + 14 * sc
 	var full: bool = v.h > 380; var pad := 9 * sc
 	plate(x0 - pad, y0 - pad, 168 * sc, 140 * sc + pad * 1.4, 14 * sc)
-	Cv.fill_style = r.col; F.call(700, 54); Cv.fill_text(str(r.rank) + 'º', x0, y0); var pw := Cv.measure(str(r.rank) + 'º')
+	Cv.fill_style = r.col; F.call(700, 54); Cv.fill_text(Tx.pos(r.rank), x0, y0); var pw := Cv.measure(Tx.pos(r.rank))
 	F.call(600, 20); Cv.fill_style = '#d6c8ff'; Cv.fill_text('/' + str(R.racers.size()), x0 + pw + 4, y0 + 28 * sc)
 	F.call(600, 18); Cv.fill_style = '#fff'
 	var vt := ''
-	if R.gm == 'elim': vt = 'ELIMINAÇÃO · restam ' + str(R.racers.filter(func(o): return not o.out).size())
-	elif R.gm == 'battle': vt = 'BATALHA · ' + fmt(maxf(0, 180 - R.time)).left(-3)
-	else: vt = 'VOLTA ' + str(maxi(1, mini(r.lap + 1, R.laps))) + '/' + str(R.laps)
+	if R.gm == 'elim': vt = Tx.f('ELIMINAÇÃO · restam %s', [R.racers.filter(func(o): return not o.out).size()])
+	elif R.gm == 'battle': vt = Tx.f('BATALHA · %s', [fmt(maxf(0, 180 - R.time)).left(-3)])
+	else: vt = Tx.f('VOLTA %s/%s', [maxi(1, mini(r.lap + 1, R.laps)), R.laps])
 	Cv.fill_text(vt, x0, y0 + 62 * sc)
 	Cv.fill_style = '#b9a8e6'; F.call(400, 15); Cv.fill_text(fmt(r.ft if r.fin else R.time), x0, y0 + 86 * sc)
-	if r.best: Cv.fill_text('melhor ' + fmt(r.best), x0, y0 + 106 * sc)
+	if r.best: Cv.fill_text(Tx.f('melhor %s', [fmt(r.best)]), x0, y0 + 106 * sc)
 	# barra da volta
 	Cv.shadow_blur = 0; Cv.fill_style = 'rgba(138,92,255,.3)'; Cv.fill_rect(x0, y0 + 128 * sc, 130 * sc, 4 * sc); Cv.fill_style = r.col; Cv.fill_rect(x0, y0 + 128 * sc, 130 * sc * (0.0 if r.lap < 0 else r.s / T.L), 4 * sc)
 	if not ck: _veloc(r, v, sc, touchy)      # na cabine, isto está nas telas do painel
@@ -100,11 +100,11 @@ static func hud(r: Dictionary, v: Dictionary, ck := false) -> void:
 	Cv.text_align = 'center'
 	if R.gm == 'tt' and not r.dnf:
 		F.call(700, 34); Cv.fill_style = '#ff4d6d' if (r.tl < 8 and sin(NOW * 10) > 0) else '#ffe14d'; Cv.fill_text(("%.1f" % r.tl) + ' s', v.x + v.w / 2, v.y + 64 * sc)
-		if R.ghost != null and R.ghost.has('md'): F.call(600, 15); Cv.fill_style = Metas.COR[R.ghost.md]; Cv.fill_text(Metas.NOMES[R.ghost.md] + ' ' + fmt(R.ghost.t), v.x + v.w / 2, v.y + 100 * sc)
+		if R.ghost != null and R.ghost.has('md'): F.call(600, 15); Cv.fill_style = Metas.COR[R.ghost.md]; Cv.fill_text(Tx.t(Metas.NOMES[R.ghost.md]) + ' ' + fmt(R.ghost.t), v.x + v.w / 2, v.y + 100 * sc)
 	if R.gm == 'battle':
 		F.call(700, 24); Cv.fill_style = '#ff4d6d'; Cv.fill_text('◆'.repeat(maxi(0, r.lives)) + '◇'.repeat(maxi(0, 3 - r.lives)), v.x + v.w / 2, v.y + 60 * sc)
 	if r.out:
-		F.call(700, 48); Cv.fill_style = '#ff4d6d'; Cv.fill_text('FORA', v.x + v.w / 2, v.y + v.h * .45)
+		F.call(700, 48); Cv.fill_style = '#ff4d6d'; Cv.fill_text(Tx.t('FORA'), v.x + v.w / 2, v.y + v.h * .45)
 	Cv.text_align = 'left'
 	if not ck: _item(R, r, v, sc, touchy)
 	# minimapa
@@ -133,7 +133,7 @@ static func hud(r: Dictionary, v: Dictionary, ck := false) -> void:
 		F.call(700, 104 * pop); Cv.fill_style = '#fff6c8'; Cv.fill_text(str(int(ceil(-R.time))), v.x + v.w / 2, y - 52 * sc * (pop - 1)); Cv.alpha = 1
 	elif R.time < .9:
 		Cv.alpha = clampf((.9 - R.time) * 3, 0, 1); Cv.shadow_color = '#2ff0c8'; Cv.shadow_blur = 18
-		F.call(700, 104 + 70 * R.time); Cv.fill_style = '#d8fff6'; Cv.fill_text('VAI!', v.x + v.w / 2, v.y + v.h * .30); Cv.alpha = 1
+		F.call(700, 104 + 70 * R.time); Cv.fill_style = '#d8fff6'; Cv.fill_text(Tx.t('VAI!'), v.x + v.w / 2, v.y + v.h * .30); Cv.alpha = 1
 	Cv.shadow_color = 'rgba(0,0,0,.85)'; Cv.shadow_blur = 10
 	Cv.text_align = 'left'; Cv.shadow_blur = 0
 
@@ -153,7 +153,7 @@ static func _veloc(r: Dictionary, v: Dictionary, sc: float, touchy: bool) -> voi
 	Cv.text_align = 'center'; F.call(700, 26); Cv.fill_style = '#fff'; Cv.fill_text(str(roundi(r.v * 3.6)), ox, oy - 14 * sc); F.call(400, 12); Cv.fill_style = '#b9a8e6'; Cv.fill_text('km/h', ox, oy + 14 * sc); Cv.text_align = 'left'; Cv.line_cap = 'butt'
 	# energia
 	var ex := ox + RR + 18 * sc; var ey := oy + RR * .55; var ew := 150 * sc; F.call(600, 12)
-	Cv.fill_style = '#ff4d6d' if (r.en < 45 and sin(NOW * 12) > 0) else '#b9a8e6'; Cv.fill_text('ENERGIA', ex, ey - 30 * sc)
+	Cv.fill_style = '#ff4d6d' if (r.en < 45 and sin(NOW * 12) > 0) else '#b9a8e6'; Cv.fill_text(Tx.t('ENERGIA'), ex, ey - 30 * sc)
 	Cv.fill_style = 'rgba(138,92,255,.25)'; Cv.fill_rect(ex, ey - 12 * sc, ew, 9 * sc); Cv.fill_style = '#5dff9a' if r.en > 90 else ('#ffe14d' if r.en > 45 else '#ff4d6d'); Cv.fill_rect(ex, ey - 12 * sc, ew * maxf(0, r.en) / Race.EMAX, 9 * sc)
 	# turbo da volta: medalhão encostado no velocímetro, aceso quando há um guardado e apagado quando já foi usado
 	var tx := ex + 20 * sc; var ty := oy - RR * .62; var tr := 19 * sc; var pl := .5 + .5 * sin(NOW * 5)
@@ -178,27 +178,28 @@ static func _item(R: Dictionary, r: Dictionary, v: Dictionary, sc: float, touchy
 		var gl := StyleBoxFlat.new(); gl.draw_center = false; gl.set_corner_radius_all(int(14 * sc)); gl.set_border_width_all(2); gl.border_color = Color.html(Race.ITEMS[r.item][1]); gl.shadow_color = Color(gl.border_color, .35 + .15 * sin(NOW * 6)); gl.shadow_size = int(9 * sc); Cv.ci.draw_style_box(gl, Rect2(ix, iy, s, s))
 	if r.item != null and not touchy:
 		var k: String = Race.ITEMK[int(floor(R.time * 14)) % Race.ITEMK.size()] if r.roll > 0 else r.item; var it: Array = Race.ITEMS[k]
-		itemIcon(k, ix + s / 2, iy + s / 2, s * .34, it[1]); F.call(600, 14); Cv.fill_style = it[1]; Cv.text_align = 'center'; Cv.fill_text(it[0], ix + s / 2, iy + s + 4 * sc); Cv.text_align = 'left'
+		itemIcon(k, ix + s / 2, iy + s / 2, s * .34, it[1]); F.call(600, 14); Cv.fill_style = it[1]; Cv.text_align = 'center'; Cv.fill_text(Tx.t(it[0]), ix + s / 2, iy + s + 4 * sc); Cv.text_align = 'left'
 	if r.fase > 0:
-		F.call(600, 14); Cv.fill_style = '#cfe4ff'; Cv.text_align = 'right'; Cv.fill_text('fase ' + str(int(ceil(r.fase))) + 's', ix + s, iy + (s - 40 * sc if touchy else -38 * sc)); Cv.text_align = 'left'
+		F.call(600, 14); Cv.fill_style = '#cfe4ff'; Cv.text_align = 'right'; Cv.fill_text(Tx.f('fase %ss', [int(ceil(r.fase))]), ix + s, iy + (s - 40 * sc if touchy else -38 * sc)); Cv.text_align = 'left'
 	if r.shield > 0:
-		F.call(600, 14); Cv.fill_style = '#7df9ff'; Cv.text_align = 'right'; Cv.fill_text('escudo ' + str(int(ceil(r.shield))) + 's', ix + s, iy + (s - 20 * sc if touchy else -20 * sc)); Cv.text_align = 'left'
+		F.call(600, 14); Cv.fill_style = '#7df9ff'; Cv.text_align = 'right'; Cv.fill_text(Tx.f('escudo %ss', [int(ceil(r.shield))]), ix + s, iy + (s - 20 * sc if touchy else -20 * sc)); Cv.text_align = 'left'
 
 ## mensagens da chegada (as únicas durante a corrida; pedido de 23/12/2026)
 static func _arrival(R: Dictionary, r: Dictionary, v: Dictionary, F: Callable) -> void:
 	var t := ''; var sub := ''; var col := '#ffffff'
-	if r.dnf: t = 'Tempo esgotado!'; col = '#ff4d6d'
+	if r.dnf: t = Tx.t('Tempo esgotado!'); col = '#ff4d6d'
 	elif r.fin:
-		if R.gm == 'tt': t = 'Chegou a tempo!'; col = '#5dff9a'
+		if R.gm == 'tt': t = Tx.t('Chegou a tempo!'); col = '#5dff9a'
 		else:
-			var p: int = R.order.find(r) + 1; t = 'Vitória!' if p == 1 else str(p) + 'º lugar!'; col = ['#ffe14d', '#dfe6ff', '#ffb27a'][p - 1] if p <= 3 else '#ffffff'
+			var p: int = R.order.find(r) + 1; t = Tx.t('Vitória!') if p == 1 else Tx.f('%s lugar!', [Tx.pos(p)]); col = ['#ffe14d', '#dfe6ff', '#ffb27a'][p - 1] if p <= 3 else '#ffffff'
 		sub = fmt(r.ft)
-	elif R.end and not r.out and (R.gm == 'elim' or R.gm == 'battle') and R.racers.filter(func(o): return not o.out).size() == 1: t = 'Vitória!'; col = '#ffe14d'
+	elif R.end and not r.out and (R.gm == 'elim' or R.gm == 'battle') and R.racers.filter(func(o): return not o.out).size() == 1: t = Tx.t('Vitória!'); col = '#ffe14d'
 	if t == '': return
-	if R.time - R.photo < 2.2: sub = 'FOTO-CHEGADA!'
+	var foto: bool = R.time - R.photo < 2.2
+	if foto: sub = Tx.t('FOTO-CHEGADA!')
 	Cv.text_align = 'center'; Cv.shadow_blur = 14; Cv.shadow_color = 'rgba(0,0,0,.85)'
 	F.call(700, 64); Cv.fill_style = col; Cv.fill_text(t, v.x + v.w / 2, v.y + v.h * .24)
-	if sub != '': F.call(600, 24); Cv.fill_style = '#ffe14d' if sub.begins_with('FOTO') else '#d6c8ff'; Cv.fill_text(sub, v.x + v.w / 2, v.y + v.h * .24 + 72 * maxf(.62, minf(1.25, minf(v.w / 900, v.h / 520))))
+	if sub != '': F.call(600, 24); Cv.fill_style = '#ffe14d' if foto else '#d6c8ff'; Cv.fill_text(sub, v.x + v.w / 2, v.y + v.h * .24 + 72 * maxf(.62, minf(1.25, minf(v.w / 900, v.h / 520))))
 	Cv.shadow_blur = 0
 
 ## aviso de míssil: anel que se fecha até o impacto. Amarelo = vem vindo; vermelho com as setas = aperte o giro de 90° agora
@@ -237,10 +238,10 @@ static func _intro(R: Dictionary, v: Dictionary, sc: float) -> void:
 	if a <= 0: return
 	var cx: float = v.x + v.w / 2; var y: float = v.y + maxf(54.0, v.h * .10); var k := 1 - pow(1 - clampf(t * 1.4, 0, 1), 3); var col := Tema.c('arch')
 	Cv.alpha = a; Cv.shadow_color = col; Cv.shadow_blur = 14
-	Cv.font(700, round(40 * sc)); Cv.fill_style = '#ffffff'; Cv.fill_text(str(R.def.name).to_upper(), cx, y)
+	Cv.font(700, round(40 * sc)); Cv.fill_style = '#ffffff'; Cv.fill_text(Tx.t(str(R.def.name)).to_upper(), cx, y)
 	var w := minf(v.w * .34, 330 * sc) * k; Cv.stroke_style = col; Cv.line_width = 2.5; Cv.begin_path(); Cv.move_to(cx - w, y + 52 * sc); Cv.line_to(cx + w, y + 52 * sc); Cv.stroke()
 	Cv.font(600, round(18 * sc)); Cv.fill_style = col; Cv.shadow_blur = 6; Cv.shadow_color = 'rgba(0,0,0,.8)'
-	Cv.fill_text((Tema.MUNDOS[Tema.cur / 5] if Tema.cur >= 5 else Tema.t.nome) + '  ·  ' + ("%.1f" % (R.T.L / 1000.0)).replace('.', ',') + ' km', cx, y + 62 * sc); Cv.alpha = 1
+	Cv.fill_text(Tx.t(Tema.MUNDOS[Tema.cur / 5] if Tema.cur >= 5 else Tema.t.nome) + '  ·  ' + Tx.dec("%.1f" % (R.T.L / 1000.0)) + ' km', cx, y + 62 * sc); Cv.alpha = 1
 
 static func itemIcon(k: String, x: float, y: float, s: float, c: String) -> void:
 	Cv.save(); Cv.stroke_style = c; Cv.fill_style = c; Cv.line_width = 2.5; Cv.shadow_color = c; Cv.shadow_blur = 10; Cv.begin_path()

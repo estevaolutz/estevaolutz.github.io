@@ -54,7 +54,7 @@ func pilot(r: Dictionary) -> void:
 		tgt = clampf(tgt, -ah.w / 2 + 4, ah.w / 2 - 4); break
 	for m in R.mines:
 		var dd: float = m.s - s
-		if dd > 0 and dd < 45 and absf(m.d - tgt) < 4: tgt = m.d + (-6 if m.d > 0 else 6)
+		if dd > 0 and dd < 70 and absf(m.d - tgt) < 9: tgt = m.d + (-11 if m.d > 0 else 11)
 	# comando: a pessoa sente quanto a curva empurra e quanto falta para o lugar que quer
 	var des: float = clampf((tgt - d) * 1.0, -20, 20)
 	var need: float = (des - o.vd) * 2.2 + o.vd * Race.PDRAG + here.k * errK * v * v * Race.cenP(here.k, here.b)

@@ -64,6 +64,7 @@ const EMAX := 150.0
 const PTS := [10, 8, 6, 5, 4, 3, 2, 1]
 static var PROF := {ship=0, boxes=0, obs=0, submit=0}
 
+const MINER := 6.0        # meia-largura da mina: braços de luz e colisão (23/12/2026: eram 2,7)
 const BOOSTW := 9.0      # meia-largura da faixa de turbo (a mesma do deck.gdshader)
 static func _rnd(a: float, b: float) -> float: return a + randf() * (b - a)
 
@@ -107,7 +108,8 @@ static func startRace(def: Dictionary, opt := {}) -> void:
 			while q < T.L - 40: its.append(q); q += 160
 		else: its = _more_items(T, its)
 		for s in its:
-			for d in [-20, 0, 20]: R.boxes.append({s=s, d=float(d), t=0.0, a=randf() * 6})
+			var bw := minf(24.0, Trk.fr(T, s).w / 2 - 6)      # cinco por fileira, de uma ponta à outra da pista
+			for k in 5: R.boxes.append({s=s, d=(k - 2) * bw / 2, t=0.0, a=randf() * 6})
 	for p in maxi(1, humans): R.cams.append(null)
 	G.paused = false
 	if not opt.get("demo"):
@@ -261,12 +263,12 @@ static func crashObs(r: Dictionary) -> void:
 	if r.human: r.shake = .6; r.flash = .45
 	damage(r, 30)
 
-static func ahead(r: Dictionary, mx: float):
+static func ahead(r: Dictionary, mx: float, mn := 0.0):
 	var best = null; var bd := 1e9
 	for o in G.race.racers:
 		if o == r or o.fall > 0 or o.fin or o.out: continue
 		var d := prog(o) - prog(r)
-		if d > 0 and d < mx and d < bd: bd = d; best = o
+		if d > mn and d < mx and absf(d) < bd: bd = absf(d); best = o
 	return best
 
 static func pickItem(r: Dictionary) -> String:
@@ -296,9 +298,9 @@ static func useItem(r: Dictionary) -> void:
 		if r.pers == 'agressivo':
 			for h in R.racers:
 				if h.human and R.time >= h.calm and prog(h) > prog(r) and prog(h) - prog(r) < 500: tg = h; break
-		if tg == null: tg = ahead(r, 400)
+		if tg == null: tg = ahead(r, 400, -5.0)      # vale também a nave que está ao lado
 		if tg != null and tg.human and not r.human: tg.calm = R.time + MERCY[int(G.cfg.diff)]
-		R.missiles.append({s=r.s + 3, d=r.d, v=r.v + 40, t=tg, life=6.0, own=r}); Snd.sfx('missile', nearR(r))
+		R.missiles.append({s=r.s + 3, d=r.d, v=r.v + 40, t=tg, life=8.0, own=r, age=0.0}); Snd.sfx('missile', nearR(r))
 	elif it == 'mina':
 		R.mines.append({s=fmod(fmod(r.s - 5, T.L) + T.L, T.L), d=r.d, arm=.6, life=45.0, own=r, a=0.0}); Snd.sfx('mine', nearR(r))
 	elif it == 'escudo':
@@ -406,7 +408,7 @@ static func aiInput(r: Dictionary) -> Dictionary:
 	for m in R.mines:
 		var dd: float = m.s - r.s
 		if dd < 0: dd += T.L
-		if dd > 0 and dd < 30 and absf(m.d - tgt) < 3.2: tgt = m.d + (-4.5 if m.d > 0 else 4.5)
+		if dd > 0 and dd < 55 and absf(m.d - tgt) < MINER + 3: tgt = m.d + (-MINER - 4 if m.d > 0 else MINER + 4)
 	for o in R.racers:
 		if o == r or o.out or o.gho > 0: continue
 		var dd: float = o.s - r.s
@@ -853,12 +855,19 @@ static func updRace(dt: float) -> void:
 	# mísseis
 	for r in R.racers: r.lock = -1.0
 	for m in R.missiles:
-		m.life -= dt; m.v = minf(190, m.v + 90 * dt); m.s = fmod(m.s + m.v * dt, T.L)
-		if m.t != null and m.t.fall <= 0:
-			m.d += maxf(-1, minf(1, m.t.d - m.d)) * 18 * dt; var dd: float = m.t.s - m.s
+		m.life -= dt; m.age = m.get('age', 1.0) + dt; m.v = minf(190, m.v + 90 * dt); m.s = fposmod(m.s + m.v * dt, T.L)
+		if m.t != null and (m.t.fall > 0 or m.t.out): m.t = null
+		if m.t != null:
+			# teleguiado (23/12/2026): a curva lateral é calculada para chegar junto com a nave, e de perto ele não passa reto:
+			# segura atrás do alvo até alinhar. Contra um jogador, dá sempre pelo menos 0,9 s de aviso.
+			var dd: float = m.t.s - m.s
 			if dd < -T.L / 2: dd += T.L
 			if dd > T.L / 2: dd -= T.L
-			if absf(dd) < 3 and absf(m.t.d - m.d) < 3: hit(m.t, 1, m.own); m.life = 0.0
+			var off: float = m.t.d - m.d; var tm: float = maxf(.12, dd / maxf(30, m.v - m.t.v))
+			m.d += clampf(off, -1, 1) * minf(clampf(absf(off) / tm * 1.4, 34, 110) * dt, absf(off))
+			var hold := 7.0 if (m.t.human and m.age < .9) else 2.0
+			if dd < hold and (absf(m.t.d - m.d) >= 3 or hold > 3): m.s = fposmod(m.t.s - hold, T.L); m.v = maxf(m.v - 200 * dt, m.t.v + 25); dd = hold
+			if absf(dd) < 3.2 and absf(m.t.d - m.d) < 3: hit(m.t, 1, m.own); m.life = 0.0
 			elif dd > 0:      # quanto falta para acertar: alimenta o aviso na tela e a janela da evasão
 				var tti: float = dd / maxf(12, m.v - m.t.v)
 				if m.t.lock < 0 or tti < m.t.lock: m.t.lock = tti
@@ -879,7 +888,7 @@ static func updRace(dt: float) -> void:
 		for o in rs:
 			if o.fall > 0 or o.air or o.out: continue
 			var dd: float = absf(o.s - m.s); dd = minf(dd, T.L - dd)
-			if dd < 2.3 and absf(o.d - m.d) < 2.7:
+			if dd < 3.2 and absf(o.d - m.d) < MINER + 1.5 - 2.5 * absf(sin(o.knA)):
 				hit(o, 0, m.own); m.life = 0.0; var f := Trk.fr(T, m.s); boom(f.p + f.R * m.d, 'mine', 20); break
 	R.mines = R.mines.filter(func(m): return m.life > 0)
 	for b in R.boxes:
@@ -1005,8 +1014,8 @@ static func drawRace() -> void:
 			if dz < 260:
 				Rd.drawOct(c, bp, f.F, f.U, f.R, -b.a * 1.7, 'core', .95); Rd.ring(f.p + f.R * b.d + f.U * .2, f.F, f.R, 3.4, 20, 'item', 1)
 		for m in R.mines:
-			var f := Trk.fr(T, m.s); var p = f.p + f.R * m.d + f.U * .8; Rd.drawOct(c, p, f.F, f.U, f.R, m.a, 'mine', .8)
-			Rd.glow(p, p, 2.6 if m.arm > 0 or sin(m.a * 4) <= 0 else 4.2, 2, Rd.sty('mine')[0], .8, .5)
+			var f := Trk.fr(T, m.s); var p = f.p + f.R * m.d + f.U * 2.4; Rd.drawOct(c, p, f.F, f.U, f.R, m.a, 'mine', 2.3); Rd.ring(f.p + f.R * m.d + f.U * .2, f.F * .5, f.R, MINER, 28, 'mine', 0); Rd.wseg(c, f.p + f.R * (m.d - MINER) + f.U * .5, f.p + f.R * (m.d + MINER) + f.U * .5, 'mine', 1)
+			Rd.glow(p, p, 5.5 if m.arm > 0 or sin(m.a * 4) <= 0 else 8.0, 2, Rd.sty('mine')[0], .8, .5)
 		for m in R.missiles:
 			var f := Trk.fr(T, m.s); var p = f.p + f.R * m.d + f.U * 1.4
 			Rd.wseg(c, p - f.F * 1.8, p + f.F * 1.8, 'missile'); Rd.glow(p - f.F * 1.6, p - f.F * 9, .9, 0, Rd.sty('flame')[0], 1.0, .9); Rd.glow(p, p, 3.2, 3, Rd.sty('missile')[0], .8, .7)

@@ -101,6 +101,7 @@ Constantes no topo de `game/race.gd`:
   Míssil: `r.lock` = segundos até o impacto; aviso só com desenho (`Hud._lock`) e bipe (`lock`, `lock2`); apertar o giro de 90° dentro de `EVWIN` faz o parafuso (`evade`) e o míssil perde a nave.
   Turbo da volta: medalhão ao lado do velocímetro. Fantasma só no Contra o relógio, com o contorno da nave que gravou. Sem som de aproximação nem de ultrapassagem.
   Piscar na tela: no máximo 3 vezes por segundo (crianças e projetor).
+- **Itens (23/12/2026, 0h57 e 1h03)**: míssil teleguiado (de perto não passa reto; contra jogador, 0,9 s de aviso no mínimo), minas com `MINER` = 6 m de cada lado, fileiras de CINCO caixas.
 - **Nave solta na mão (23/12/2026)**: `PDRAG`, `PHELP`, `PWIND`, `PSTDN` e `cenP` valem só para o jogador; a IA continua com `LDRAG` e `cenK`.
 - **"A nave dirige sozinha"**: a causa era o campo da mureta (segurava a nave na curva em velocidade máxima) e a ajuda da inclinação (.58). Hoje o campo é só da IA,
   `HELP` .46, `LAT` 125 e `CENT` 1,2. Provar com `--test=fis_solta` (só acelera, sem virar): tem de ficar uns 40% mais lento que `fis_solo`.

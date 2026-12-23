@@ -21,6 +21,7 @@ func _ready() -> void:
 ## quais botões aparecem: com inclinação e acelerador automático (o padrão do celular) só os dois giros, TURBO e TIRO
 func _process(_d: float) -> void:
 	if visible: queue_redraw()
+	if visible and _ck != _cock(): relayout()
 
 func relayout() -> void:
 	var tilt := Inp.tilting(); var auto := Inp.phoneAuto()
@@ -36,7 +37,17 @@ func relayout() -> void:
 	x = G.W - G.SR - pad
 	for b in R:
 		var s: float = b[1] * k0; x -= s; rects[b[0]] = Rect2(x, G.H - pad - s, s, s); x -= 12 * k0
+	# de dentro da cabine, com mais botões na tela, os menores sobem para uma segunda fileira e não tapam as telas do painel
+	_ck = _cock()
+	if _ck:
+		var up := func(id: String, sobre: String) -> void:
+			if rects.has(id) and rects.has(sobre): var a: Rect2 = rects[sobre]; var b: Rect2 = rects[id]; rects[id] = Rect2(a.get_center().x - b.size.x / 2, a.position.y - 24 - b.size.y, b.size.x, b.size.y)
+		if not tilt: up.call('tK1', 'tL'); up.call('tK2', 'tR')
+		if not auto: up.call('tT', 'tA'); up.call('tB', 'tI')
 	_release_all(); queue_redraw()
+
+var _ck := false
+func _cock() -> bool: return G.cfg.get("cock") is Array and G.cfg.cock[0] == 1
 
 func _steer_rect() -> Rect2: return Rect2(-999, -999, 0, 0) if not rects.has('tL') else rects.tL.merge(rects.tR).grow_individual(10, 20, 10, 14)
 

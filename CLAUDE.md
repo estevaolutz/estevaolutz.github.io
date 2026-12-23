@@ -47,7 +47,7 @@ Leia também `tools/original_CLAUDE.md` (notas de design do original — é a es
 A pedido do Estevão a física deixou de ser cópia da web. O que NÃO pode regredir continua em `tools/original_CLAUDE.md`
 (voa como avião, bico alinhado; sem comando sai para fora na curva; controlável com 0,2 s de reação; pouso sem pancada).
 Constantes no topo de `game/race.gd`:
-- **Resposta**: `LAT` 100, `LDRAG` 3,2, `CENT` .95 sobem JUNTOS (eram 75 / 2,4 / .75): a velocidade lateral final (22 m/s) e a
+- **Resposta** (números de 21/12; hoje `LAT` 125, `CENT` 1,2, `HELP` .46, ver "A nave dirige sozinha"): `LAT` 100, `LDRAG` 3,2, `CENT` .95 sobem JUNTOS (eram 75 / 2,4 / .75): a velocidade lateral final (22 m/s) e a
   inclinação que cada curva pede ficam iguais; só o atraso diminui. Mexer em um só muda a dificuldade: aumentar `CENT` sozinho
   joga mais para fora, diminuir faz a nave "dirigir sozinha".
 - **Asas**: mola `ROLLW`/`ROLLA` (chão/ar) e `ROLLZ` .7 (passa ~2% do ponto). O comando sobe em rampa (`STUP`, `STDN`): toque
@@ -79,6 +79,9 @@ Constantes no topo de `game/race.gd`:
 - Atingida de cabeça para baixo, a nave mantém no mínimo 45 m/s (antes 62% dos tiros em looping viravam queda). `inv` vale também contra o pulso.
 - `Save` grava em `.tmp` e troca, com a versão anterior em `.bak`. Decisões da IA usam `stepT` (por segundo, não por quadro).
 - Botões de toque encolhem juntos abaixo de 700 px de largura.
+
+- **Letra grande não muda de tamanho a cada quadro (23/12/2026)**: a Godot guarda uma folha de letras por tamanho e por contorno; a contagem e o "VAI!" custavam 127 MB em 1600×900 (554 MB sem janela). `Cv.fill_text` desenha tudo
+  acima de 64 px numa letra só (`GRANDE`) e estica. Texto animado: usar o `Cv` ou uma transformação, nunca `font_size` diferente por quadro.
 
 ## Telas e plataforma
 - Android em **paisagem** (sensor). Tecla **F** = tela cheia (regra do Estevão em todos os projetos; nunca usar F
@@ -184,7 +187,10 @@ Constantes no topo de `game/race.gd`:
   procuram a pista pelo NOME). Cada pista tem um momento-assinatura só dela: ver `tools/roteiros.txt`.
 - **Pedido do Estevão (22/12)**: nada de curva enorme nem de ficar preso na raia de fora; pistas mais curtas (4,6 a 6,8 km, volta de ~45 a 68 s).
 - **Regras de curva** (`tools/curvas.gd`, tem de dar 0): curva contínua para o mesmo lado ≤ 250 m (2,2 s); duas iguais com menos de 60 m de respiro contam
-  como uma; UMA espiral de até 368 m por pista; raio ≥ 110 m se segura a 125 m/s com 80% do comando; curva fechada pede reta antes e nenhum turbo nos 230 m anteriores.
+  como uma; UMA espiral de até 368 m por pista; curva aberta (raio ≥ 110 m) tem de se segurar entrando a 125 m/s com no máximo 80% do comando e o pé no fundo, sobrando 5 m até a mureta; curva fechada pede reta antes e nenhum turbo nos 230 m anteriores.
+- **As duas ferramentas medem com a física do JOGADOR (23/12/2026)**: `tools/segura.gd` voa o trecho com as contas de `Race.updRace` (`cenP`, `PDRAG`, `PWIND`, 0,2 s de reação). Antes usavam a conta parada da IA
+  (`cenK`): quando `HELP` caiu de .58 para .46, acusaram 23 pistas + o turbo da Nevasca sem nenhuma peça ter mudado (com .58 voltavam a dar 0). Nenhuma pista foi alterada. Mexeu em `updRace`? Rode `--test=fis_segura` (compara com o jogo:
+  a diferença tem de ficar abaixo de ~1 m) e só depois confie nelas. Prova de que a regra reprova: `curvas.gd -- --cent=1.5`. `--test=fis_abertas --pil=tecl,anal,cel` mede toques na mureta por tipo de curva.
 - **Regras gerais** (`tools/audita.gd`, tem de dar 0): 16 m livres sobre a pista; 120 m de visão reta antes de obstáculo e 110 m depois de salto; caixa a cada
   1,6 km e recarga a cada 4,3 km no máximo; nada de 330 m sem acontecer coisa; conexão final quase reta; UMA fenda simples por pista.
 - **Geometria** (`core/track.gd`): giro espalhado em 110 m conservando o total (`_spread`), rampas em 14 m (só peças do grupo Relevo); `ez` = entrada e saída

@@ -98,9 +98,9 @@ void fragment() {
 		float fr = pow(1.0 - clamp(nv, 0.0, 1.0), 4.0);
 		c += HZ * fr * 0.5;
 		c += lights / (1.0 + 0.9 * max(lights.r, max(lights.g, lights.b))) + rc * 0.3;
-		// turbo: setas acesas correndo
+		// turbo: setas acesas correndo, com a ponta no sentido da corrida
 		if (COLOR.r > 0.02) {
-			float q = fract((s - ad * 0.75) / 10.0 - now * 2.6);
+			float q = fract((s + ad * 0.75) / 10.0 - now * 2.6);
 			float ch = smoothstep(0.0, 0.06, q) * smoothstep(0.42, 0.34, q) * smoothstep(9.0, 7.6, ad) ;
 			c += vec3(1.0, 0.8, 0.16) * (ch * 0.75 + 0.05 * smoothstep(12.0, 0.0, ad)) * COLOR.r * (1.0 - fog * 0.6);
 		}

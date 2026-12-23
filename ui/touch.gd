@@ -104,7 +104,7 @@ func _draw() -> void:
 		draw_arc(c, rad - .5, 0, TAU, 48, bc, 1.0, true)
 		if on: draw_arc(c, rad + 2, 0, TAU, 48, Color(1, .24, .5, .35), 3.0, true)
 		if b[0] == 'tI' and me != null and me.item != null:      # o item que a nave tem aparece dentro do próprio botão
-			var it: String = Race.ITEMK[int(floor(G.race.time * 14)) % 6] if me.roll > 0 else me.item; var old = Cv.ci
+			var it: String = Race.ITEMK[int(floor(G.race.time * 14)) % Race.ITEMK.size()] if me.roll > 0 else me.item; var old = Cv.ci
 			Cv.ci = self; Hud.itemIcon(it, c.x, c.y - rad * .14, rad * .42, Race.ITEMS[it][1]); Cv.ci = old
 			var n: String = Race.ITEMS[it][0]; var nw := f.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
 			draw_string(f, Vector2(c.x - nw / 2, c.y + rad * .66), n, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.html(Race.ITEMS[it][1])); continue

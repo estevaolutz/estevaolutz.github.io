@@ -413,8 +413,12 @@ static func fr(T: TrackT, s: float) -> Fm:
 	o.gap = T.gap[n]; o.boost = T.boost[i]; o.k = T.K[i]; o.b = T.B[i]; o.fl = T.fl[n]
 	return o
 
+## a fenda mais perto de quem está em d
+static func slotC(o: Dictionary, d: float) -> float: return o.c if absf(o.c - d) <= absf(o.c2 - d) else o.c2
 static func obsState(ob: Dictionary, t: float, w: float) -> Dictionary:
-	if ob.type == 'slot': return {c=(ob.fix * .85 if ob.fix else sin(ob.ph * 2.7 + 1)) * (w / 2 - 12), hw=3.4}
+	if ob.type == 'slot':      # duas fendas por parede (22/12/2026): a segunda fica do outro lado
+		var c1: float = (ob.fix * .85 if ob.fix else sin(ob.ph * 2.7 + 1)) * (w / 2 - 12); var sg := 1.0 if c1 >= 0 else -1.0
+		return {c=c1, c2=(-c1 if absf(c1) >= 8 else maxf(-w / 2 + 6, c1 - 16) if sg > 0 else minf(w / 2 - 6, c1 + 16)), hw=3.4}
 	if ob.type == 'gate':
 		var hw := minf(6, w * .17); return {c=sin(t * .8 + ob.ph) * (w / 2 - hw - 1), hw=hw}
 	if ob.type == 'pend': return {c=sin(t * 1.7 + ob.ph) * (w / 2 - 4)}

@@ -45,7 +45,7 @@ Constantes no topo de `game/race.gd`:
   joga mais para fora, diminuir faz a nave "dirigir sozinha".
 - **Asas**: mola `ROLLW`/`ROLLA` (chão/ar) e `ROLLZ` .7 (passa ~2% do ponto). O comando sobe em rampa (`STUP`, `STDN`): toque
   curto no teclado vira correção fina. O analógico tem curva `Inp.expo`; o piloto simulado compensa essa curva.
-- **Velocidade**: ladeira ±12% (`SLOPE`), asa inclinada até −7% (`BANKDRAG`, menos no drift), vácuo gradual até +12%.
+- **Velocidade**: ladeira ±12% (`SLOPE`), asa inclinada até −7% (`BANKDRAG`, menos no drift).
 - **Drift** (freio + curva): se a curva é mais fechada do que o drift aguenta (`vh`), ele freia de verdade. Antes acelerava e
   jogava na mureta. Carrega mais rápido em curva de verdade, avisa cada nível (som e vibração), tolera 0,2 s de dedo solto.
 - **No ar**: segurar o freio levanta o bico e plana (gravidade 75%, quase sem perder velocidade).
@@ -83,6 +83,16 @@ Constantes no topo de `game/race.gd`:
 - **Tela do celular**: sempre horizontal; a tela lógica nunca é menor que 860 × 430 (`main._dpr`) e tudo tem de caber nisso sem rolar (menu, escolha, pausa,
   resultado). `G.SL`/`G.SR` = recorte da câmera. Capturar com `RES=860x430 bash tools/shot.sh CENA N saida.png --touch [--recorte=40]`.
 - **Navegador no celular (22/12/2026)**: sem sensor de inclinação (o quadro do artefato não entrega), então direção por setas + acelerador automático (`Inp.WEB`). Com o aparelho em pé a página deita o canvas (`window.__rot`, remendo no `index.js` feito por `tools/web/build.sh`). Artefato: https://claude.ai/artifact/RJnYDDYbt8nEhqgNAhV2x1
+- **Pedidos de 22/12/2026, 23h42** (não regredir): sem vácuo, sem pulso, sem nomes de naves na corrida (nem lista, nem etiqueta) e sem mensagens de quem acertou, passou ou
+  colou. Às 23h56 pediu NENHUMA mensagem durante a corrida: `Race.msg` não existe mais; ficam só a contagem da largada e os mostradores. Toda parede de fenda tem DUAS fendas (`c`, `c2`; `Trk.slotC` = a mais perto). Fileiras extras de
+  caixas em `Race._more_items`. Obstáculo: velocidade ×0,3, giro de 0,8 s e 30 de energia. Mureta (só jogador): `WALLHIT`, `WALLDRAG`, `WALLEN`, quase sem quique.
+- **"A nave dirige sozinha"**: a causa era o campo da mureta (segurava a nave na curva em velocidade máxima) e a ajuda da inclinação (.58). Hoje o campo é só da IA,
+  `HELP` .46, `LAT` 125 e `CENT` 1,2. Provar com `--test=fis_solta` (só acelera, sem virar): tem de ficar uns 40% mais lento que `fis_solo`.
+- **Rivais (23h57)**: todas as naves têm a mesma velocidade (98 m/s) e aceleração de base; rival = `DIFF` × 0,965–1,015, Chefe +3,5%. O elástico de quem vem atrás caiu de até
+  +20% para +3/5/8% (`RBBACK`): com ele o jogador era ultrapassado de graça. Batidas: ninguém mais mira no jogador; `_free_line`, `_taken`, `_apart` e `_tail` fazem os rivais
+  escolher a linha vazia, abrir espaço e aliviar atrás. Medir em `fis_corrida` (linha BATIDAS: eram ~22 com o jogador por corrida, hoje ~8 a 12).
+- **Joystick padrão** = o que o Estevão montou (`Inp.DEFMAP`): X acelera, Direcional ↓/LT freia, LT/RT freio aerodinâmico, LB/RB giro de 90°, Quadrado item, Círculo turbo.
+- **Som de acelerar e frear**: `thr` (ignição), `lift` (alívio), `brk` (reversor) e o laço `eng_brk`; quem dispara é `Efx.engine_upd` (`r.brL`, `e.sur`).
 - **Menus no joystick (22/12/2026)**: `Ui.navMove` é o único que move o foco; as ações `ui_*` do motor são apagadas em `main._ready` (com elas cada toque
   andava duas vezes). Cima/baixo = linha seguinte da mesma coluna (meta `navz`); esquerda/direita = vizinho da linha, e no fim dela a coluna ao lado.
 - Gráficos automático/completo/médio/leve (menu e pausa; `cfg.perf`, `core/quality.gd`). Muda o custo, não a cor: resolução
@@ -144,7 +154,7 @@ Constantes no topo de `game/race.gd`:
   -16 LUFS (400 ms), pico real ≤ -1,5 dBTP; laços a -20 LUFS, calculados em domínio circular (sem emenda) e sem nada útil acima de ~5 kHz,
   para aguentar pitch alto sem serrilhar. Depois rode `--import`. Medir: `python3 tools/audio/sfx_check.py [--sheet pasta]`.
 - **Equilíbrio e lógica**: `audio/efx.gd` (Efx); `Snd` é só a porta de entrada. `MIX` = dB por evento; `PRIO` = quem perde a voz (14 vozes centrais
-  + 8 com pan). Vácuo, giro de 90° e fenda chegam todos como `sfx('slip')`: o Efx separa pelo estado da nave. Eventos de rivais: o pan sai de
+  + 8 com pan). Giro de 90° e fenda chegam os dois como `sfx('knife')`: o Efx separa pelo estado da nave. Eventos de rivais: o pan sai de
   quem tem aquela proximidade (`Race.nearS`), por isso não mude a conta do volume em `nearR` sem olhar `Efx._from`.
 - **Barramentos**: Eng0/Eng1, World (rivais, mísseis, ambiência), Shots (Far = longe, abafado) → Fx (reverb só no túnel + compressor) → Master
   (limitador -1,5 dB). No navegador os efeitos de barramento não rodam; volume, pan dos rivais e altura são feitos no player.

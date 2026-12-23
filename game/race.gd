@@ -1037,18 +1037,19 @@ static func drawRace() -> void:
 			if b.t > 0: continue
 			var f := Trk.fr(T, b.s); var bp = f.p + f.R * b.d + f.U * (3.6 + sin(b.a * 1.3) * .4)
 			var dz: float = (bp - c.pos).length()
-			if dz > c.far * .8: continue
+			if dz > c.far * .8 or not Rd.frente(c, f.p + f.R * b.d, f.U): continue      # apoiada no avesso de um looping: a pista a esconde
 			Rd.drawOct(c, bp, f.F, f.U, f.R, b.a, 'item', 2.2); Rd.glow(bp, bp, 4.6, 2, ci, .55, .25)
 			if dz < 260:
 				Rd.drawOct(c, bp, f.F, f.U, f.R, -b.a * 1.7, 'core', .95); Rd.ring(f.p + f.R * b.d + f.U * .2, f.F, f.R, 3.4, 20, 'item', 1)
 		for m in R.mines:
 			var f := Trk.fr(T, m.s); var p = f.p + f.R * m.d + f.U * (2.6 + sin(m.a * .7) * .25)
-			if (p - c.pos).length() > c.far * .8: continue
+			if (p - c.pos).length() > c.far * .8 or not Rd.frente(c, f.p + f.R * m.d, f.U): continue
 			var pl := .5 + .5 * sin(m.a * 2.2); var on: bool = m.arm <= 0
 			view.bolha(Transform3D(Basis(f.F, f.U, f.R).rotated(f.U, m.a * .3).scaled_local(Vector3.ONE * (2.1 + .15 * pl)), p), true, 1.0 if on else .45)
 			Rd.glow(p, p, 2.2, 3, Color(1, .8, .45), .8 if on else .3, 1); Rd.glow(p, p, 4.6 + 1.2 * pl, 2, Rd.sty('mine')[0], .5 if on else .2, .2)
 		for m in R.missiles:
 			var f := Trk.fr(T, m.s); var p = f.p + f.R * m.d + f.U * 1.4
+			if not Rd.frente(c, f.p + f.R * m.d, f.U): continue
 			Rd.wseg(c, p - f.F * 1.8, p + f.F * 1.8, 'missile'); Rd.glow(p - f.F * 1.6, p - f.F * 9, .9, 0, Rd.sty('flame')[0], 1.0, .9); Rd.glow(p, p, 3.2, 3, Rd.sty('missile')[0], .8, .7)
 			if randf() < .5: Fx.add({p=p - f.F * 2, v=Vector3((randf() - .5) * 6, randf() * 5, (randf() - .5) * 6), l=.4, c='flame'})
 		for l in R.lands: Rd.ring(l.p, l.F * 1.3, l.R, 2 + l.t * (18 + l.k * 30), 28, l.col, 0 if l.t < .2 else (1 if l.t < .35 else 2))
@@ -1078,6 +1079,9 @@ static func drawRace() -> void:
 		var _ts := Time.get_ticks_usec()
 		for r in R.racers:
 			if r.out or (c.cock and r == vr): continue
+			if r != vr and r.fall <= 0 and not r.air:
+				var fr2 := Trk.fr(T, r.s)
+				if not Rd.frente(c, fr2.p + fr2.R * r.d, fr2.U): continue      # do outro lado do piso: escondida
 			Rd.drawTrail(c, r); Rd.drawShip(c, r, T)
 		PROF.ship += Time.get_ticks_usec() - _ts
 		for b in R.blasts:

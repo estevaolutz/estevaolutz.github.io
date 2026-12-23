@@ -107,6 +107,8 @@ Constantes no topo de `game/race.gd`:
   Mina e escudo = `View.bolha` (shaders/bolha.gdshader): mina = esfera de energia laranja (a de metal com espinhos ficou exagerada; losango nunca mais); escudo = espectro translúcido que cobre a nave. Powerup **Fase** (`r.fase`, 3 s): atravessa paredes, obstáculos, naves, minas e tiros, e não recarrega energia.
 - **Nada do cenário entra na pista**: rodar `godot --headless --audio-driver Dummy --path . -- --test=invade` (tools/invade.gd) sempre que mexer em objetos, construções ou pistas; tem de dar total 0.
 - **Aviso de míssil**: amarelo = vem vindo, vermelho = girar agora. **Campeonato**: depois do mundo abre a escolha de nave (`Ui.champW`).
+- **Nada aparece através da pista (23/12/2026)**: o avanço de profundidade dos traços tem teto (lines3d.gdshader); caixa, mina, míssil e rival apoiados no avesso não se desenham (`Rd.frente`); marca pintada no piso
+  leva a normal em `Buf.nor` (`Rd.oct5`). O lado do piso vem de `FRONT_FACING`, nunca da normal suavizada (meia ondulação ficava preta); o avesso tem placas e vigas, não pode voltar a ser preto. Conferir: `--test=atraves`.
 - **Nave solta na mão (23/12/2026)**: `PDRAG`, `PHELP`, `PWIND`, `PSTDN` e `cenP` valem só para o jogador; a IA continua com `LDRAG` e `cenK`.
 - **"A nave dirige sozinha"**: a causa era o campo da mureta (segurava a nave na curva em velocidade máxima) e a ajuda da inclinação (.58). Hoje o campo é só da IA,
   `HELP` .46, `LAT` 125 e `CENT` 1,2. Provar com `--test=fis_solta` (só acelera, sem virar): tem de ficar uns 40% mais lento que `fis_solo`.

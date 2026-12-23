@@ -53,6 +53,7 @@ static func _cons() -> void:
 static func start(n: String) -> void:
 	name = n; seed(12345); Save.no_disk = true
 	if n == 'menu': return
+	if n == 'atraves': var o = load('res://tools/atraves.gd').new(); G.set_meta('nv', o); o.go(); return
 	if n == 'invade': var o = load('res://tools/invade.gd').new(); G.set_meta('nv', o); o.go(); return
 	if n.begins_with('fis_'): load('res://tools/piloto.gd').new().go(n.substr(4)); OS.kill(OS.get_process_id()); return   # medições de voo (sai na hora)
 	match n:

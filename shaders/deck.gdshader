@@ -55,10 +55,16 @@ void fragment() {
 		// lateral da laje: friso de luz embaixo do trilho
 		float y = ad - hw;
 		c = K * 0.8 + R * exp(-y * 2.6) * 0.55;
-	} else if (nv < 0.0) {
+	} else if (!FRONT_FACING) {      // o lado vem da FACE: pela normal suavizada, o topo das ondulações visto de raspão virava avesso (mancha preta)
 		// por baixo: estrutura escura, só o contorno respira
-		float rb = gline(s / 24.0, 0.02, fwidth(s) / 24.0);
-		c = K * 0.7 + GR * rb * 0.3 + R * exp(-(hw - ad) * 0.35) * 0.22;
+		// (23/12/2026: era quase preto e parecia buraco) placas foscas com vigas, travessas e a luz do horizonte rebatida
+		float fs = fwidth(s); float fd = fwidth(d);
+		float rb = gline(s / 24.0, 0.022, fs / 24.0); float rb2 = gline(s / 6.0, 0.010, fs / 6.0);
+		float vg = gline(d / (hw / 2.0), 0.014, fd / (hw / 2.0));
+		float pl = 0.75 + 0.25 * step(0.5, fract((floor(s / 24.0) + floor(d / (hw / 2.0))) * 0.5));
+		float ob = 1.0 - abs(nv);
+		c = K * 1.1 + (GR * 0.085 + HZ * 0.16) * pl + HZ * ob * ob * 0.30;
+		c += GR * (rb * 0.42 + rb2 * 0.10 + vg * 0.24) * (1.0 - fog) + R * exp(-(hw - ad) * 0.35) * 0.26;
 	} else {
 		vec2 g = vec2(d, s);
 		vec3 lights = vec3(0.0);

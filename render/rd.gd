@@ -60,9 +60,10 @@ class Buf extends RefCounted:
 		if o + 16 > a.size(): a.resize(maxi(4096, a.size() * 2))
 		var k: Color = s[0]
 		a[o] = A.x; a[o + 1] = A.y; a[o + 2] = A.z; a[o + 3] = B.x; a[o + 4] = B.y; a[o + 5] = B.z; a[o + 6] = s[1]; a[o + 7] = code + s[2]
-		a[o + 8] = k.r; a[o + 9] = k.g; a[o + 10] = k.b; a[o + 11] = 1.0; a[o + 12] = anim; a[o + 13] = prm; a[o + 14] = slot; a[o + 15] = 0.0
+		a[o + 8] = k.r; a[o + 9] = k.g; a[o + 10] = k.b; a[o + 11] = 1.0; a[o + 12] = anim; a[o + 13] = prm; a[o + 14] = slot; a[o + 15] = nor
 		n += 1
 	var slot := 0.0
+	var nor := 0.0        # marca de piso: normal da pista em octaedro de 5+5 bits (Rd.oct5); 0 = traço comum
 
 static var D: Buf = Buf.new()     # traços da vista atual
 static var GL: Buf = Buf.new()    # luzes com corpo da vista atual
@@ -70,6 +71,14 @@ static var PAN: Array = []        # películas da vista atual: [a, b, c, d, cor,
 static var VIEW = null
 static var NOW := 0.0
 const BIG := AABB(Vector3(-1e5, -1e5, -1e5), Vector3(2e5, 2e5, 2e5))
+
+## normal em 10 bits, para o sombreador esconder marcas de piso vistas por baixo
+static func oct5(n: Vector3) -> float:
+	var q := n / (absf(n.x) + absf(n.y) + absf(n.z)); var v := Vector2(q.x, q.z)
+	if q.y < 0: v = Vector2((1 - absf(q.z)) * (1.0 if q.x >= 0 else -1.0), (1 - absf(q.x)) * (1.0 if q.z >= 0 else -1.0))
+	return 1.0 + roundf((v.x * .5 + .5) * 31) * 32 + roundf((v.y * .5 + .5) * 31)
+## o ponto da pista (centro p, normal U) está virado para a câmera? O que fica apoiado no avesso não se desenha
+static func frente(c, p: Vector3, U: Vector3) -> bool: return (c.pos - p).dot(U) > 0
 
 ## traço no mundo. bk = faixa de brilho forçada (0 forte, 1 média, 2 fraca)
 static func wseg(_c, p: Vector3, q: Vector3, key: String, bk := -1) -> void:
@@ -185,6 +194,7 @@ static func buildStatic(T: Trk.TrackT, o := {}, ridge := PackedVector3Array(), t
 				if fli & 1:
 					b.add(p + Ui * 1.8, P[j] + U[j] * 1.8, sty('div'), C)
 					if i % 4 == 0: b.add(p, p + Ui * 1.8, sty('div'), C)
+				b.nor = oct5(Ui)
 				if (fli & 32) and i % 5 == 0:
 					var c0 := p - Ri * (hw3 / 2) + Ui * .15; var tip := c0 + Fi * 3
 					b.add(c0 - Ri * 4, tip, sty('boost'), C); b.add(tip, c0 + Ri * 4, sty('boost'), C)
@@ -194,11 +204,14 @@ static func buildStatic(T: Trk.TrackT, o := {}, ridge := PackedVector3Array(), t
 					if i % 10 == 0:
 						var cc := p + Ri * (hw3 - 8.5) + Ui * .3
 						b.add(cc - Fi * 2, cc + Fi * 2, sty('charge'), C); b.add(cc - Ri * 2, cc + Ri * 2, sty('charge'), C)
+				b.nor = 0.0
 				if (fli & 8) and i % 6 == 0:
 					b.add(p - Ri * hw3, p - Ri * hw3 + Ui * .8, sty('obs'), C); b.add(p + Ri * hw3, p + Ri * hw3 + Ui * .8, sty('obs'), C)
 			if T.boost[i] and i % 5 == 0:
+				b.nor = oct5(Ui)
 				var c0 := p + Ui * .15; var tip := c0 + Fi * 3
 				b.add(c0 - Ri * 4, tip, sty('boost'), C); b.add(tip, c0 + Ri * 4, sty('boost'), C)
+			b.nor = 0.0
 			if T.tunnel[i] and i % 12 == 0:
 				var rr := T.W[i] * .72; var cc := p + Ui * 3; var pr = null
 				for q in 25:

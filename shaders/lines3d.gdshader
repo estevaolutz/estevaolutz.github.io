@@ -45,6 +45,14 @@ void vertex() {
 	if (pass_glow > 0.5 && glow < 0.5) ok = 0.0;
 	if (anim > 1.5 && anim < 2.5) gain = 0.35 + 0.65 * step(-0.6, sin(now * 3.0 + prm));
 	else if (anim > 2.5 && anim < 3.5) { if (sin(now * 2.5 + prm) <= 0.2) ok = 0.0; }
+	// marca pintada no piso (setas, recarga): só existe para quem está do lado de cima da pista
+	if (INSTANCE_CUSTOM.w > 0.5) {
+		float cw = floor(INSTANCE_CUSTOM.w - 0.5); vec2 oc = vec2(floor(cw / 32.0), mod(cw, 32.0)) / 31.0 * 2.0 - 1.0;
+		vec3 nn = vec3(oc.x, 1.0 - abs(oc.x) - abs(oc.y), oc.y);
+		if (nn.y < 0.0) nn.xz = (1.0 - abs(nn.zx)) * vec2(nn.x >= 0.0 ? 1.0 : -1.0, nn.z >= 0.0 ? 1.0 : -1.0);
+		vec3 ev = CAMERA_POSITION_WORLD - A;
+		if (dot(normalize(nn), ev) < -0.05 * length(ev)) ok = 0.0;
+	}
 	vec3 a = (VIEW_MATRIX * vec4(A, 1.0)).xyz;
 	vec3 b = (VIEW_MATRIX * vec4(B, 1.0)).xyz;
 	float NR = 0.45;
@@ -82,7 +90,8 @@ void vertex() {
 	vec2 cap = dir * (e * 2.0 - 1.0) * (pass_glow > 0.5 ? 0.0 : 0.5);
 	c.xy += (nrm * side * ex + cap) / (VIEWPORT_SIZE * 0.5) * c.w;
 	// puxa a profundidade para a câmera: o traço não briga com a superfície em que está apoiado
-	float pull = pass_glow > 0.5 ? 0.6 + z * 0.06 : 0.05 + z * 0.004;
+	// com teto (23/12/2026): sem ele, a 300 m o halo andava 18 m e as caixas apareciam através dos loopings
+	float pull = pass_glow > 0.5 ? min(0.6 + z * 0.06, 2.6) : min(0.05 + z * 0.004, 1.1);
 	vec4 cz = PROJECTION_MATRIX * vec4(p.xy, min(p.z + pull, -0.42), 1.0);
 	c.z = cz.z / cz.w * c.w;
 	vd = side * ex;

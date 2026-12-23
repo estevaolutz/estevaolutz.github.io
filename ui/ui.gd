@@ -1,6 +1,6 @@
 class_name Ui
 ## "TELAS" do original (HTML/CSS) refeitas com nós Control, no mesmo visual: menu, escolha de pista (select),
-## como jogar (help), pausa, resultado, controles do joystick (ctl), código da pista (codeM), aviso (toast),
+## pausa, resultado, controles do joystick (ctl), código da pista (codeM), aviso (toast),
 ## dica do controle (gpHint), botões de pausa/câmera e os controles de toque (ui/touch.gd).
 ## Tamanhos em px CSS (G.W x G.H). Navegação pelo controle/teclado = navMove/navOk/navBack (espacial, como no JS).
 
@@ -108,7 +108,7 @@ static func setup(parent: Node) -> void:
 		th.set_stylebox("grabber", sb, g); th.set_stylebox("grabber_highlight", sb, gh); th.set_stylebox("grabber_pressed", sb, gh); th.set_stylebox("scroll", sb, bgs); th.set_stylebox("scroll_focus", sb, bgs)
 	layer.add_child(root)
 	touch = (load("res://ui/touch.gd") as GDScript).new(); root.add_child(touch)
-	_menu(); _champ(); _select(); _help(); _pause(); _results(); _ctl()
+	_menu(); _champ(); _select(); _pause(); _results(); _ctl()
 	# botões de pausa e câmera (#pauseBtn, #camBtn)
 	pauseBtn = btn('II', '', 15, 36, func(): pause(not G.paused)); pad_btn(pauseBtn, 14, 4); root.add_child(pauseBtn); pauseBtn.visible = false
 	skin(pauseBtn).modulate.a = .62
@@ -159,7 +159,6 @@ static func _menu() -> void:
 	var col := GridContainer.new(); W.menuCol = col
 	var bs := [btn('Correr', 'main', 18, 52, func(): G.mode = 'select'; renderSelect(); showScreen('select')),
 		btn('Campeonato', '', 18, 52, func(): showScreen('champ')),
-		btn('Como jogar', '', 18, 52, func(): showScreen('help')),
 		btn('Controles', '', 18, 52, func(): openCtl('menu'))]
 	all.add_child(bs[0]); all.add_child(col)
 	for b in bs.slice(1): col.add_child(b)
@@ -168,7 +167,7 @@ static func _menu() -> void:
 	W.sndBtn = btn('Som: ligado', '', 18, 52, func(): _toggle_snd()); col.add_child(W.sndBtn)
 	W.gfxBtn = btn('', '', 18, 52, func(): _toggle_gfx()); col.add_child(W.gfxBtn)
 	W.menuBtns.append_array([W.fsBtn, W.sndBtn, W.gfxBtn]); W.fsBtn.visible = not OS.has_feature("mobile") and not G.ISTOUCH
-	if not W.fsBtn.visible: col.remove_child(bs[1]); all.add_child(bs[1]); all.move_child(bs[1], 1)      # sem Tela cheia, Campeonato ocupa a linha toda e as duas colunas fecham certas
+	if W.fsBtn.visible: col.remove_child(bs[1]); all.add_child(bs[1]); all.move_child(bs[1], 1)      # com Tela cheia, Campeonato ocupa a linha toda e as duas colunas fecham certas
 	for b in W.menuBtns: b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_child(vol_row('m')); col.add_child(vol_row('f'))
 	var cc := CenterContainer.new(); cc.add_child(all); box.add_child(cc)
@@ -463,54 +462,6 @@ static func _card_h() -> float:
 	if _short(): return 34.0
 	return 76.0
 
-# ---------- como jogar ----------
-const HELPWEB := 'Setas ◀ ▶ viram (arraste entre elas para dosar). A nave acelera sozinha e freia nas curvas fechadas, onde faz o drift e sai com um turbo. TIRO usa o item que você pegou · TURBO solta o turbo da volta · 90◀ ▶90 deixam a nave de lado · CAM troca a câmera. A direção por inclinação só existe no aplicativo Android.'
-const HELP := [['Jogador 1', 'A / D inclina · Z / C gira 90° · V cockpit · W acelera · S freia · Q / E freio aerodinâmico · Espaço usa item · F tela cheia · R ou Shift turbo da volta'],
-	['Jogador 2', '← / → inclina · [ / ] gira 90° · \' cockpit · ↑ acelera · ↓ freia · , / . freio aerodinâmico · Enter usa item · Shift direito turbo da volta'],
-	['Sozinho', 'Setas e WASD funcionam; Espaço ou Enter usa item'],
-	['Controle', 'Padrão: analógico ou direcional vira · X acelera · Direcional ↓ ou LT freia · LT/RT freio aerodinâmico · LB/RB gira 90° · Quadrado usa item · Círculo turbo da volta · Select troca a câmera · Start pausa. Troque tudo em Controles no menu.'],
-	['Celular', 'Gire o aparelho como um volante para virar. A nave acelera sozinha e freia nas curvas fechadas, onde faz o drift e sai com um turbo. TIRO usa o item que você pegou · TURBO solta o turbo da volta · 90◀ ▶90 deixam a nave de lado · CAM troca a câmera. Em Controles dá para trocar a inclinação por setas na tela, mudar a sensibilidade e desligar o acelerador automático.'],
-	['Pausa', 'Esc, P, Start ou o botão Voltar do Android'],
-	['Tela cheia', 'Tecla F (ou o botão no menu principal e na pausa)'],
-	['Menus', 'Com o controle: direcional ou analógico navega, o X confirma (como o clique do mouse) e o Triângulo volta.'],
-	['Giro de 90°', 'Segure para deixar a nave de lado (asas na vertical): ela fica fina e passa entre portões, pêndulos e naves. Nas paredes com fendas é o único jeito de passar: escolha uma das duas.'],
-	['Turbo da volta', 'A cada volta completa, cada nave ganha um turbo para a volta seguinte (se não usar, perde na próxima volta).'],
-	['Freio aerodinâmico', 'Inclina a nave e faz a curva bem mais fechada, perdendo um pouco de velocidade — ideal para grampos.'],
-	['Drift', 'Segure o freio numa curva enquanto vira: a nave derrapa e carrega faíscas (azul, laranja, roxo). Solte para ganhar turbo.'],
-	['Energia', 'Batidas e tiros gastam energia; zerou, a nave explode e volta mais atrás. As faixas verdes no lado direito recarregam.'],
-	['Atalhos', 'Na bifurcação, a pista da esquerda tem turbo e um vão (precisa de velocidade); a da direita é segura, mas áspera. Na ponte sem grade, quem sai da pista cai.'],
-	['Modos', 'Corrida; Eliminação (a cada volta do líder, o último sai); Contra o relógio (sem adversários, checkpoints dão mais tempo, com fantasma da sua melhor volta); Batalha (3 vidas, itens em dobro, 3 minutos). Campeonato: escolha um mundo e corra as 5 pistas dele seguidas, com pontos.'],
-	['Rivais', 'O Chefe (a nave maior, de coroa) é um pouco mais rápido. Os outros têm a mesma velocidade e aceleração que você. Nenhuma nave e nenhuma cor se repetem na corrida.'],
-	['Pilotagem', 'O bico segue sempre a pista. Esquerda/direita inclinam as asas, e a nave desliza para aquele lado, como um avião. Nas curvas a nave é jogada para fora: incline para dentro. Em grampos, freie ou use o freio aerodinâmico.']]
-
-const HELPPG := ['Comandos', 'Pilotagem', 'Pista e itens', 'Modos']
-const HELPIN := {'Giro de 90°': 1, 'Freio aerodinâmico': 1, 'Drift': 1, 'Pilotagem': 1, 'Turbo da volta': 1, 'Energia': 2, 'Atalhos': 2, 'Modos': 3, 'Rivais': 3}
-static var helpPg := 0
-## quatro páginas, para caber na tela sem rolar
-static func _help() -> void:
-	var p := panel_box(900); W.helpPanel = p
-	var v := vbox(8); p.add_child(v)
-	var top := hbox(8); v.add_child(top); var tt := lbl('Como jogar', 26, INK, 700); tt.size_flags_horizontal = Control.SIZE_EXPAND_FILL; top.add_child(tt); W.helpTabs = []
-	for i in HELPPG.size():
-		var b := btn(HELPPG[i], '', 14, 38, func(): helpPg = i; _help_show()); pad_btn(b, 14, 5); top.add_child(b); W.helpTabs.append(b)
-	var g := vbox(0); W.helpRows = []
-	for row in HELP:
-		var a := lbl(row[0], 15, CY); a.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		var b := lbl(HELPWEB if row[0] == 'Celular' and Inp.WEB else row[1], 15, INK, 400, true)
-		var tr := trow([a, b], [128, -1], Vector2(8, 6)); g.add_child(tr)
-		W.helpRows.append([tr, 'cel' if row[0] == 'Celular' else ('tecla' if row[0] in ['Jogador 1', 'Jogador 2', 'Sozinho', 'Controle', 'Tela cheia', 'Menus', 'Freio aerodinâmico', 'Drift'] else ''), HELPIN.get(row[0], 0)])
-	for it in [['Míssil', '#ff4d6d', 'Persegue quem está à sua frente.'], ['Mina', '#ff9a2e', 'Fica na pista atrás de você.'], ['Laser', '#ff6bff', 'Acerta na hora quem está logo à frente.'],
-		['Escudo', '#7df9ff', 'Segura um ataque.'], ['Turbo', '#ffe14d', 'Dispara a nave. As faixas amarelas na pista também.'], ['Quedas', '#36e0c8', 'Loopings e saca-rolhas pedem velocidade: devagar demais, a nave despenca. Nas rampas, sem embalo, cai no vão. Cada queda custa tempo.']]:
-		var a := lbl(it[0], 15, Color.html(it[1])); a.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		var tr := trow([a, lbl(it[2], 15, INK, 400, true)], [128, -1], Vector2(8, 6)); g.add_child(tr); W.helpRows.append([tr, '', 2])
-	v.add_child(g)
-	var ok := btn('Entendi', 'main', 15, 44, func(): showScreen('menu')); ok.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; v.add_child(ok)
-	screen('help', p); _help_show()
-static func _help_show() -> void:
-	var ph := Inp.phone()
-	for r in W.helpRows: r[0].visible = r[2] == helpPg and ((ph and r[1] != 'tecla') or (not ph and r[1] != 'cel'))
-	for i in W.helpTabs.size(): set_sel(W.helpTabs[i], i == helpPg)
-
 # ---------- pausa ----------
 static func _pause() -> void:
 	var p := panel_box(340)
@@ -672,7 +623,6 @@ static func controls_changed() -> void:
 	if not W.has("ctlPhone"): return
 	var ph := Inp.phone()
 	W.ctlPhone.visible = ph; W.ctlJoy.visible = not ph; W.ctlDef.visible = not ph; W.ctlDzR.visible = not ph; W.ctlPanel.set_meta('maxw', 720 if ph else 1040); W.sensR.visible = Inp.tilting(); W.tiltBar.visible = Inp.tilting()
-	_help_show()
 	if cur == 'select' or cur == 'ctl': renderCfg()
 	relayout()
 static func openCtl(from: String) -> void:
@@ -942,7 +892,7 @@ static func navBack() -> void:
 	if CT.open: closeCtl()
 	elif cur == 'pause': pause(false); return
 	elif cur == 'results': W.rBack.pressed.emit()
-	elif cur == 'select' or cur == 'help' or cur == 'champ': goMenu()
+	elif cur == 'select' or cur == 'champ': goMenu()
 	navFix()
 
 # ---------- disposição responsiva (os @media do CSS) ----------

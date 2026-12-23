@@ -96,6 +96,12 @@ Constantes no topo de `game/race.gd`:
 - **Menus (23/12/2026, não regredir)**: NENHUM menu rola. Tudo cabe numa tela só; `Ui._fit` encolhe a tela inteira se a janela for pequena demais, e `Ui.autofs` encolhe texto que não cabe
   no quadro. Escolha de pista: cartões (`Ui._card`), um clique passa ao próximo valor e dá a volta. Conferir em 1280×720, 1024×576, 860×430 e 740×360.
 - **Naves e cores (23/12/2026)**: 10 modelos (`Ships.N`, `Ships.NAMES`) e 10 cores (`Race.CORES`); o jogador escolhe a dele (`cfg.ship1/2`, `cfg.col1/2`) e ninguém repete nave nem cor na corrida (`Race._livre`).
+- **Pedidos de 23/12/2026, 0h30–0h49 (não regredir)**: não há Chefe nem coroa; não há tela "Como jogar"; as ÚNICAS mensagens na corrida são as da chegada (`Hud._arrival`).
+  Nave atingida ou batida (`r.gho` > 0, piscando) é atravessada pelas outras. Turbo de pista só em cima da faixa (`BOOSTW` = borda no deck.gdshader). Agulha tem asas compridas.
+  Míssil: `r.lock` = segundos até o impacto; aviso só com desenho (`Hud._lock`) e bipe (`lock`, `lock2`); apertar o giro de 90° dentro de `EVWIN` faz o parafuso (`evade`) e o míssil perde a nave.
+  Turbo da volta: medalhão ao lado do velocímetro. Fantasma só no Contra o relógio, com o contorno da nave que gravou. Sem som de aproximação nem de ultrapassagem.
+  Piscar na tela: no máximo 3 vezes por segundo (crianças e projetor).
+- **Nave solta na mão (23/12/2026)**: `PDRAG`, `PHELP`, `PWIND`, `PSTDN` e `cenP` valem só para o jogador; a IA continua com `LDRAG` e `cenK`.
 - **"A nave dirige sozinha"**: a causa era o campo da mureta (segurava a nave na curva em velocidade máxima) e a ajuda da inclinação (.58). Hoje o campo é só da IA,
   `HELP` .46, `LAT` 125 e `CENT` 1,2. Provar com `--test=fis_solta` (só acelera, sem virar): tem de ficar uns 40% mais lento que `fis_solo`.
 - **Rivais (23h57)**: todas as naves têm a mesma velocidade (98 m/s) e aceleração de base; rival = `DIFF` × 0,965–1,015, Chefe +3,5%. O elástico de quem vem atrás caiu de até

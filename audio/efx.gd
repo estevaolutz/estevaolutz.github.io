@@ -9,11 +9,11 @@ class_name Efx
 # ganho em dB de cada one-shot, com v = 1
 const MIX := {thr=-8.0, lift=-12.0, brk=-7.0, laser=-5.0, missile=-5.0, mine=-8.0, emp=-3.0, shield=-7.0, shieldHit=-4.0, turbo=-5.0, boostPad=-7.0, knife=-10.0, passa=-12.0, tun=-10.0,
 	scrape=-10.0, field=-8.0, fall=-5.0, pickup=-9.0, itemReady=-8.0, alert=-7.0, warn=-6.0, charge=-13.0, count=-6.0, go=-4.0, lap=-7.0, finish=-4.0, boom=-4.0, boom_big=-1.0,
-	uiMove=-3.0, uiOk=-3.0, uiBack=-3.0, thunder=-17.0}
+	uiMove=-3.0, uiOk=-3.0, uiBack=-3.0, thunder=-17.0, lock=-9.0, lock2=-6.0, evade=-4.0}
 const VAR := {thr=3, lift=2, brk=2, laser=3, missile=2, shieldHit=2, turbo=2, knife=3, scrape=3, field=2, charge=3, boom=3, boom_big=3, uiMove=2, thunder=3}      # quantas gravações existem (pass_ = 3 e tun_ = 2 são escolhidos em _world)
-const PRIO := {thr=1, lift=0, brk=1, fall=3, finish=3, go=3, count=3, warn=3, alert=3, uiMove=3, uiOk=3, uiBack=3, lap=3, thunder=0, scrape=1, charge=1, tun=1}
-const TUNED := ['count', 'go', 'lap', 'finish', 'itemReady', 'warn', 'alert', 'uiOk', 'uiBack', 'pickup']      # sem variação de altura
-const GAP := {thr=.45, lift=.5, brk=.45, scrape=.22, charge=.16, boom=.05, boom_big=.08}      # intervalo mínimo entre repetições (s)
+const PRIO := {lock=3, lock2=3, evade=3, thr=1, lift=0, brk=1, fall=3, finish=3, go=3, count=3, warn=3, alert=3, uiMove=3, uiOk=3, uiBack=3, lap=3, thunder=0, scrape=1, charge=1, tun=1}
+const TUNED := ['count', 'go', 'lap', 'finish', 'itemReady', 'warn', 'alert', 'uiOk', 'uiBack', 'pickup', 'lock', 'lock2']      # sem variação de altura
+const GAP := {lock=.07, lock2=.07, thr=.45, lift=.5, brk=.45, scrape=.22, charge=.16, boom=.05, boom_big=.08}      # intervalo mínimo entre repetições (s)
 const NV := 14            # vozes centrais
 const NP := 8             # vozes com pan (rivais)
 const NR := 3             # laços de nave rival
@@ -227,8 +227,6 @@ static func _world(R: Dictionary, dt: float) -> void:
 			var d2 := _ds(o.s - hs[1].s, T.L)
 			if absf(d2) < absf(ds): h = hs[1]; ds = d2
 		var m: Dictionary = riv.get(o.id, {ds=ds, t=-9.0})
-		if signf(ds) != signf(m.ds) and absf(ds) < 14 and absf(m.ds) < 14 and absf(o.v - h.v) > 5 and now - m.t > .9 and h.fall <= 0:
-			m.t = now; shot('passa', clampf(.35 + absf(o.v - h.v) / 45, 0, 1), _side(o.s, o.d), 1, 1.0, 'pass_' + str(randi() % 3))
 		m.ds = ds; riv[o.id] = m
 		if absf(ds) < 70: near.append({o=o, h=h, ds=ds, a=absf(ds)})
 	near.sort_custom(func(a, b): return a.a < b.a); near = near.slice(0, NR)

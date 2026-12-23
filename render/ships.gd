@@ -156,18 +156,21 @@ static func agulha() -> Dictionary:
 		var a0 := q * TAU / R; var a1 := (q + 1) * TAU / R
 		var d0 := Vector3(0, sin(a0), cos(a0)); var d1 := Vector3(0, sin(a1), cos(a1)); var c := Vector3(0, y0, 0)
 		var xf := Vector3(-.95, 0, 0); var xb := Vector3(-1.85, 0, 0)
-		var o0 := d0 * 2.3; var o1 := d1 * 2.3; var i0 := d0 * 2.05; var i1 := d1 * 2.05
-		m.quad(c + xf + d0 * 2.16, c + xf + d1 * 2.16, c + xb + o1, c + xb + o0, 2.0 if q % 4 == 0 else 0.0)
-		m.quad(c + xf + d0 * 2.16, c + xf + d1 * 2.16, c + xb + i1, c + xb + i0, 0.0); m.quad(c + xb + o0, c + xb + o1, c + xb + i1, c + xb + i0, 3.0)
-		m.line(c + xf + d0 * 2.17, c + xf + d1 * 2.17); m.line(c + xb + d0 * 2.31, c + xb + d1 * 2.31)
+		var o0 := d0 * 1.5; var o1 := d1 * 1.5; var i0 := d0 * 1.3; var i1 := d1 * 1.3
+		m.quad(c + xf + d0 * 1.38, c + xf + d1 * 1.38, c + xb + o1, c + xb + o0, 2.0 if q % 4 == 0 else 0.0)
+		m.quad(c + xf + d0 * 1.38, c + xf + d1 * 1.38, c + xb + i1, c + xb + i0, 0.0); m.quad(c + xb + o0, c + xb + o1, c + xb + i1, c + xb + i0, 3.0)
+		m.line(c + xf + d0 * 1.39, c + xf + d1 * 1.39); m.line(c + xb + d0 * 1.51, c + xb + d1 * 1.51)
 	for q in 4:
 		var a := q / 4.0 * TAU + PI / 4; var d := Vector3(0, sin(a), cos(a)); var c := Vector3(0, y0, 0); var s := Vector3(0, -d.z, d.y) * .05
-		var v := [c + d * .45 + Vector3(-.3, 0, 0), c + d * 2.1 + Vector3(-1.1, 0, 0), c + d * 2.1 + Vector3(-1.7, 0, 0), c + d * .45 + Vector3(-1.9, 0, 0)]
+		var v := [c + d * .45 + Vector3(-.3, 0, 0), c + d * 1.36 + Vector3(-1.1, 0, 0), c + d * 1.36 + Vector3(-1.7, 0, 0), c + d * .45 + Vector3(-1.9, 0, 0)]
 		m.quad(v[0] + s, v[1] + s, v[2] + s, v[3] + s, 0.0); m.quad(v[0] - s, v[1] - s, v[2] - s, v[3] - s, 0.0); m.line(v[0], v[1]); m.line(v[2], v[3], 1)
-		m.nozzle(-1.95, y0 + d.y * 2.18, d.z * 2.18, .22, .3)
+		m.nozzle(-1.95, y0 + d.y * 1.42, d.z * 1.42, .17, .3)
 	m.plate([[-1.2, .56, .5], [-2.6, .5, 1.35], [-3.2, .5, 1.35], [-2.7, .56, .5]], Vector3(0, .04, 0), true, .2)
+	# asas compridas (23/12/2026): nivelada não cabe na fenda, só de lado
+	m.plate([[.5, .56, 1.3], [-.9, .5, 3.9], [-1.6, .5, 3.9], [-1.75, .56, 1.3]], Vector3(0, .055, 0), true, .16)
+	m.plate([[-.6, .22, 3.86], [-1.0, .95, 3.98], [-1.7, .95, 3.98], [-1.7, .22, 3.86]], Vector3(0, 0, .035), true)
 	m.nozzle(-3.25, .56, 0, .43)
-	m.nav = [[-1.3, .56, -2.33, 'navR'], [-1.3, .56, 2.33, 'navG']]; m.strobe = [-1.3, 2.9, 0]
+	m.nav = [[-.9, .55, -3.98, 'navR'], [-.9, .55, 3.98, 'navG']]; m.strobe = [-1.3, 2.1, 0]
 	return m.done()
 
 static func manta() -> Dictionary:

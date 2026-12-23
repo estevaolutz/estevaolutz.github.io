@@ -101,8 +101,10 @@ void fragment() {
 		// turbo: setas acesas correndo, com a ponta no sentido da corrida
 		if (COLOR.r > 0.02) {
 			float q = fract((s + ad * 0.75) / 10.0 - now * 2.6);
-			float ch = smoothstep(0.0, 0.06, q) * smoothstep(0.42, 0.34, q) * smoothstep(9.0, 7.6, ad) ;
-			c += vec3(1.0, 0.8, 0.16) * (ch * 0.75 + 0.05 * smoothstep(12.0, 0.0, ad)) * COLOR.r * (1.0 - fog * 0.6);
+			float ch = smoothstep(0.0, 0.06, q) * smoothstep(0.42, 0.34, q) * smoothstep(8.6, 8.2, ad);
+			float st = smoothstep(9.05, 8.95, ad);      // a faixa tem borda: só vale em cima dela (Race.BOOSTW)
+			float bd = st * smoothstep(8.55, 8.7, ad);
+			c += vec3(1.0, 0.8, 0.16) * (ch * 0.75 + st * 0.07 + bd * 0.8) * COLOR.r * (1.0 - fog * 0.6);
 		}
 		// faixa de recarga (direita)
 		if (COLOR.g > 0.02) {

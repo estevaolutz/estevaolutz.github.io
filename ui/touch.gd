@@ -102,6 +102,8 @@ func _draw() -> void:
 		if off: bc.a = .3
 		if on: bc = Color.html('#ff3d7f')
 		draw_arc(c, rad - .5, 0, TAU, 48, bc, 1.0, true)
+		if (b[0] == 'tK1' or b[0] == 'tK2') and me != null and me.lock >= 0 and me.lock <= Race.EVWIN[int(G.cfg.diff)] and me.shield <= 0:      # míssil chegando: os giros acendem
+			var pk := .6 + .4 * sin(G.NOW * 18); draw_circle(c, rad, Color(1, .88, .3, .35 * pk), true, -1, true); draw_arc(c, rad + 3, 0, TAU, 48, Color(1, .88, .3, pk), 5.0, true)
 		if on: draw_arc(c, rad + 2, 0, TAU, 48, Color(1, .24, .5, .35), 3.0, true)
 		if b[0] == 'tI' and me != null and me.item != null:      # o item que a nave tem aparece dentro do próprio botão
 			var it: String = Race.ITEMK[int(floor(G.race.time * 14)) % Race.ITEMK.size()] if me.roll > 0 else me.item; var old = Cv.ci

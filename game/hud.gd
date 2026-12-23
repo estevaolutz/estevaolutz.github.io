@@ -83,8 +83,13 @@ static func hud(r: Dictionary, v: Dictionary) -> void:
 	var ex := ox + RR + 18 * sc; var ey := oy + RR * .55; var ew := 150 * sc; F.call(600, 12)
 	Cv.fill_style = '#ff4d6d' if (r.en < 45 and sin(NOW * 12) > 0) else '#b9a8e6'; Cv.fill_text('ENERGIA', ex, ey - 30 * sc)
 	Cv.fill_style = 'rgba(138,92,255,.25)'; Cv.fill_rect(ex, ey - 12 * sc, ew, 9 * sc); Cv.fill_style = '#5dff9a' if r.en > 90 else ('#ffe14d' if r.en > 45 else '#ff4d6d'); Cv.fill_rect(ex, ey - 12 * sc, ew * maxf(0, r.en) / Race.EMAX, 9 * sc)
-	if r.lt and not touchy:      # no celular quem avisa é o botão TURBO aceso
-		itemIcon('turbo', ex + 12 * sc, ey + 20 * sc, 9 * sc, '#ffe14d')
+	# turbo da volta: medalhão encostado no velocímetro, aceso quando há um guardado e apagado quando já foi usado
+	var tx := ex + 20 * sc; var ty := oy - RR * .62; var tr := 19 * sc; var pl := .5 + .5 * sin(NOW * 5)
+	Cv.fill_style = Color(1, .84, .2, .22 + .14 * pl) if r.lt else Color(.35, .28, .6, .16); Cv.begin_path(); Cv.arc(tx, ty, tr, 0, 7); Cv.fill()
+	Cv.stroke_style = '#ffe14d' if r.lt else 'rgba(138,92,255,.45)'; Cv.line_width = (3.5 if r.lt else 1.5) * sc
+	if r.lt: Cv.shadow_color = '#ffe14d'; Cv.shadow_blur = 8 + 10 * pl
+	Cv.begin_path(); Cv.arc(tx, ty, tr, 0, 7); Cv.stroke(); Cv.shadow_blur = 0
+	itemIcon('turbo', tx, ty, 9 * sc, '#ffe14d' if r.lt else 'rgba(150,130,200,.45)')
 	# drift
 	if r.drift:
 		var lv := 3 if r.dc > 3.4 else (2 if r.dc > 2 else (1 if r.dc > .9 else 0))
@@ -124,7 +129,9 @@ static func hud(r: Dictionary, v: Dictionary) -> void:
 		var fp: Vector3 = o.fp if o.fall > 0 else Trk.fr(T, o.s).p
 		var x: float = mx + ((fp.x - T.box[0]) * T.msc - (T.box[1] - T.box[0]) * T.msc / 2) * ms; var y: float = my + ((fp.z - T.box[2]) * T.msc - (T.box[3] - T.box[2]) * T.msc / 2) * ms
 		Cv.fill_style = o.col; Cv.begin_path(); Cv.arc(x, y, 4.5 if o == r else 3.0, 0, 7); Cv.fill()
-	# mensagens e contagem
+	_arrival(R, r, v, F)
+	_lock(R, r, v, sc)
+	# contagem
 	Cv.text_align = 'center'; Cv.shadow_blur = 10; Cv.shadow_color = 'rgba(0,0,0,.8)'
 	if R.time < 0:
 		_intro(R, v, sc)
@@ -136,6 +143,53 @@ static func hud(r: Dictionary, v: Dictionary) -> void:
 		F.call(700, 104 + 70 * R.time); Cv.fill_style = '#d8fff6'; Cv.fill_text('VAI!', v.x + v.w / 2, v.y + v.h * .30); Cv.alpha = 1
 	Cv.shadow_color = 'rgba(0,0,0,.85)'; Cv.shadow_blur = 10
 	Cv.text_align = 'left'; Cv.shadow_blur = 0
+
+## mensagens da chegada (as únicas durante a corrida; pedido de 23/12/2026)
+static func _arrival(R: Dictionary, r: Dictionary, v: Dictionary, F: Callable) -> void:
+	var t := ''; var sub := ''; var col := '#ffffff'
+	if r.dnf: t = 'Tempo esgotado!'; col = '#ff4d6d'
+	elif r.fin:
+		if R.gm == 'tt': t = 'Chegou a tempo!'; col = '#5dff9a'
+		else:
+			var p: int = R.order.find(r) + 1; t = 'Vitória!' if p == 1 else str(p) + 'º lugar!'; col = ['#ffe14d', '#dfe6ff', '#ffb27a'][p - 1] if p <= 3 else '#ffffff'
+		sub = fmt(r.ft)
+	elif R.end and not r.out and (R.gm == 'elim' or R.gm == 'battle') and R.racers.filter(func(o): return not o.out).size() == 1: t = 'Vitória!'; col = '#ffe14d'
+	if t == '': return
+	if R.time - R.photo < 2.2: sub = 'FOTO-CHEGADA!'
+	Cv.text_align = 'center'; Cv.shadow_blur = 14; Cv.shadow_color = 'rgba(0,0,0,.85)'
+	F.call(700, 64); Cv.fill_style = col; Cv.fill_text(t, v.x + v.w / 2, v.y + v.h * .24)
+	if sub != '': F.call(600, 24); Cv.fill_style = '#ffe14d' if sub.begins_with('FOTO') else '#d6c8ff'; Cv.fill_text(sub, v.x + v.w / 2, v.y + v.h * .24 + 72 * maxf(.62, minf(1.25, minf(v.w / 900, v.h / 520))))
+	Cv.shadow_blur = 0
+
+## aviso de míssil: anel que se fecha até o impacto. Vermelho = vem vindo; amarelo com as setas = aperte o giro de 90° agora
+static func _lock(R: Dictionary, r: Dictionary, v: Dictionary, sc: float) -> void:
+	var cx: float = v.x + v.w / 2; var cy: float = v.y + v.h * (.80 if not Inp.phone() else .70)
+	var ok: float = R.time - r.evOk
+	if r.evOk > 0 and ok < .6:      # escapou: o anel se abre em verde
+		Cv.alpha = 1 - ok / .6; Cv.stroke_style = '#5dff9a'; Cv.shadow_color = '#5dff9a'; Cv.shadow_blur = 12; Cv.line_width = 4 * sc; Cv.begin_path(); Cv.arc(cx, cy, (30 + 90 * ok) * sc, 0, 7); Cv.stroke(); Cv.alpha = 1; Cv.shadow_blur = 0
+	if r.lock < 0 or r.fin or r.out or r.fall > 0: return
+	var win: bool = r.lock <= Race.EVWIN[int(G.cfg.diff)] and r.shield <= 0; var blink := .55 + .45 * sin(G.NOW * (18 if win else 11)); var col := '#ffe14d' if win else ('#7df9ff' if r.shield > 0 else '#ff3d5f')
+	# borda de baixo acesa: o perigo vem de trás
+	for k in 4:
+		Cv.alpha = (.16 - k * .035) * blink; Cv.fill_style = col; Cv.fill_rect(v.x, v.y + v.h - (k + 1) * 9 * sc, v.w, 9 * sc)
+	Cv.alpha = 1; Cv.shadow_color = col; Cv.shadow_blur = 12
+	var rad := (30 + 46 * clampf(r.lock / 3.0, 0, 1)) * sc
+	Cv.stroke_style = col; Cv.line_width = 4 * sc
+	for k in 4:
+		var a: float = k * PI / 2 + PI / 4 + r.lock * 1.2; Cv.begin_path(); Cv.arc(cx, cy, rad, a - .5, a + .5); Cv.stroke()
+	Cv.alpha = blink; itemIcon('missil', cx, cy, 17 * sc, col); Cv.alpha = 1
+	if win:
+		Cv.stroke_style = col; Cv.fill_style = col; Cv.line_width = 5 * sc
+		for q in [-1, 1]:      # setas curvas dos dois lados, com o botão que faz o giro
+			var x0: float = cx + q * 74 * sc; Cv.begin_path()
+			if q > 0: Cv.arc(x0, cy, 20 * sc, -2.4, .4)
+			else: Cv.arc(x0, cy, 20 * sc, PI - .4, PI + 2.4)
+			Cv.stroke()
+			var tx: float = x0 + q * 20 * sc * cos(.4); var ty: float = cy + 20 * sc * sin(.4)
+			Cv.begin_path(); Cv.move_to(tx - 9 * sc, ty - 3 * sc); Cv.line_to(tx + 9 * sc, ty - 3 * sc); Cv.line_to(tx, ty + 10 * sc); Cv.close_path(); Cv.fill()
+			var nm := Inp.knName(r.pi, q)
+			if nm != '': Cv.font(700, round(18 * sc)); Cv.text_align = 'center'; Cv.fill_text(nm, x0 + q * 46 * sc, cy - 9 * sc)
+	Cv.shadow_blur = 0
 
 ## letreiro de abertura (como o "ZONA 1" do Patrulha Neon): nome da pista e do lugar, com o traço que se abre
 static func _intro(R: Dictionary, v: Dictionary, sc: float) -> void:

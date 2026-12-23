@@ -219,6 +219,21 @@ def f(v):   # energia baixa: três pulsos descendentes, de cabine
     for i in range(3):
         s = .24; f0 = sweep(370, 262, s, .6); b = lp(sat(saw(f0) + .8 * saw(f0 * 1.498), 1.4), 1500, 1.2) * pts(s, [(0, 0), (.008, 1), (.15, .8), (.24, 0)]); L += [(b, .45, i * .27), (sine(f0 * .5) * pts(s, [(0, 0), (.01, 1), (.24, 0)]), .5, i * .27)]
     return verb(mix(*L), .8, .18, .012, 1500, 300, tail=.5)
+@shot('lock')
+def f(v):   # míssil travado na nave: pulso seco de radar (repete mais rápido conforme ele chega)
+    s = .1; b = lp(sat(saw(np.full(N(s), 587.)) + .6 * saw(np.full(N(s), 880.)), 1.3), 2600, 1.2) * pts(s, [(0, 0), (.004, 1), (.05, .8), (.075, 0), (s, 0)])
+    return verb(mix((b, .7), (sine(293.7, s) * env(s, .003, .03), .4)), .3, .1, .008, 2200, 400, tail=.12)
+@shot('lock2')
+def f(v):   # hora de desviar: o mesmo pulso, uma quarta acima e dobrado
+    s = .1; b = lp(sat(saw(np.full(N(s), 784.)) + .7 * saw(np.full(N(s), 1174.7)), 1.6), 3600, 1.2) * pts(s, [(0, 0), (.003, 1), (.05, .9), (.07, 0), (s, 0)])
+    return verb(mix((b, .8), (sine(392., s) * env(s, .003, .03), .45)), .3, .1, .008, 2600, 400, tail=.12)
+@shot('evade')
+def f(v):   # parafuso da evasão: o ar enrolado na asa e o míssil passando reto
+    seed('evade'); s = .9; t = T(s)
+    a = bp(noise(s), 500 + 1700 * np.sin(np.pi * np.minimum(1, t / .5)) ** 2, 1.1) * pts(s, [(0, 0), (.12, 1), (.35, .7), (.6, .1), (s, 0)]) * (1 + .5 * np.sin(2 * np.pi * 7 * t))
+    m = lp(noise(s), 900 + 2600 * np.exp(-((t - .38) / .07) ** 2)) * np.exp(-((t - .4) / .11) ** 2)
+    c = sine(sweep(220, 660, .3, .5)) * pts(.3, [(0, 0), (.03, 1), (.3, 0)])
+    return verb(mix((a, 1.2), (m, 1.1, .05), (c, .22, .12)), .7, .2, .012, 2200, 250, tail=.5)
 @shot('charge', 3, lu=-18)
 def f(v):
     seed('charge%d' % v); s = .3; k = [1, 1.122, 1.335][v]; t = T(s)

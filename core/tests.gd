@@ -47,7 +47,6 @@ static func start(n: String) -> void:
 			if n == 'select2': G.cfg.players = 2; G.cfg.ship1 = 1; G.cfg.ship2 = 4
 			G.mode = 'select'; G.selIdx = int(_arg('sel', 0)); Ui.renderSelect(); Ui.showScreen('select'); return
 		'telachamp': Ui.showScreen('champ'); return
-		'help': Ui.showScreen('help'); return
 		'ctl': Ui.openCtl('menu'); return
 	var sc: Array = SC.get(n, [0, 100]); var tr: int = sc[0]
 	G.cfg.players = 1; G.cfg.gm = 'race'; G.cfg.ai = 5; G.cfg.cock = [0, 0]; G.cfg.auto = 0

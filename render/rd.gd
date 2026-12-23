@@ -332,6 +332,7 @@ static func shipBasis(r: Dictionary, T: Trk.TrackT) -> Dictionary:
 	var yaw: float = -r.psi * .35 - r.drift * .25 + (r.spinA if r.spin > 0 else 0.0)
 	if yaw: F = Trk.vrot(F, U, yaw); R = Trk.vrot(R, U, yaw)
 	var roll: float = r.bankA + r.knA + r.wob * sin(r.wobT * 17); r.bank = roll
+	if r.evT > 0: roll -= r.evD * TAU * (1 - smoothstep(0.0, 1.0, 1 - r.evT / Race.EVDUR))      # parafuso da evasão
 	if roll: U = Trk.vrot(U, F, roll); R = Trk.vrot(R, F, roll)
 	var pit: float = r.pit
 	if pit: F = Trk.vrot(F, R, pit); U = Trk.vrot(U, R, pit)
@@ -359,7 +360,7 @@ static func drawShip(c: Cam, r: Dictionary, T: Trk.TrackT) -> void:
 	else: B = shipBasis(r, T)
 	var dist: float = (B.pos - c.pos).length()
 	if dist > c.far: return
-	if r.inv > 0 and int(floor(r.inv * 12)) % 2: return
+	if maxf(r.inv, r.gho) > 0 and r.evT <= 0 and int(floor(maxf(r.inv, r.gho) * 12)) % 2: return      # piscando = ninguém bate nela
 	var M: Dictionary = models()[r.model % Ships.N]; var sc: float = r.sc * 1.45
 	var Bp: Vector3 = B.pos; var BF: Vector3 = B.F; var BU: Vector3 = B.U; var BR: Vector3 = B.R
 	var X := Transform3D(Basis(BF * sc, BU * sc, BR * sc), Bp)
@@ -374,11 +375,6 @@ static func drawShip(c: Cam, r: Dictionary, T: Trk.TrackT) -> void:
 	mi.transform = X; mi.visible = true
 	if mi.get_meta("c", "") != r.col: mi.set_meta("c", r.col); mi.material_override.set_shader_parameter("col", rc)
 	mi.material_override.set_shader_parameter("flash", clampf(r.spin * .5, 0, .6) * (.5 + .5 * sin(NOW * 40)) if r.spin > 0 else 0.0)
-	if r.pers == 'chefe':
-		var t: Vector3 = Bp + BU * (4.9 * sc / 1.45)
-		for q in 3:
-			var x := (q - 1) * 1.2
-			wseg(c, t + BR * (x - .6), t + BR * x + BU * 1.2, r.col); wseg(c, t + BR * x + BU * 1.2, t + BR * (x + .6), r.col)
 	if r.fall > 0: return
 	# luzes de navegação e estrobo
 	if not far:

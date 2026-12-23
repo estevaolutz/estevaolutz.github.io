@@ -53,6 +53,14 @@ static func bLabel(b: String) -> String:
 	var nm: String = ['Analóg. esq. ↔', 'Analóg. esq. ↕', 'Analóg. dir. ↔', 'Analóg. dir. ↕'][n] if n < 4 else 'Eixo ' + str(n)
 	return nm + ' ' + ('(−)' if b.ends_with('-') else '(+)')
 
+## nome curto do botão do giro de 90° (aviso de míssil): o do joystick, a tecla, ou nada no celular (lá o próprio botão acende)
+static func knName(pi: int, q: int) -> String:
+	if phone() and pi == 0: return ''
+	if padFor(pi) >= 0:
+		for b in padCfg.p[pi].map['knL' if q < 0 else 'knR']:
+			if b != '': return bLabel(b).get_slice(' · ', 0)
+	return ('Z' if q < 0 else 'C') if pi == 0 else ('[' if q < 0 else ']')
+
 static func bVal(gp: int, b: String, dz: float) -> float:
 	if gp < 0 or b == '': return 0.0
 	var n := int(b.substr(1).replace("+", "").replace("-", ""))

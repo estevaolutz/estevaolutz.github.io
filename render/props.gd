@@ -125,7 +125,7 @@ static func build(T: Trk.TrackT, gy: float, mats: Dictionary) -> Array:
 				'shard': h = (44 + rng.randf() * rng.randf() * 170) * t.get('big', 1.0)
 				'coral': h = 42 + rng.randf() * 90
 				_: h = 90 + rng.randf() * 130
-			if A.any(func(q): return Vector2(q[0].x - p.x, q[0].z - p.z).length() < q[1] + h * .28) or not _free(T, p, h * .3, true, gy + h): continue
+			if A.any(func(q): return Vector2(q[0].x - p.x, q[0].z - p.z).length() < q[1] + h * .28) or not _free(T, p, h * .4 + 4, true, gy + h * 1.2): continue      # conferir com --test=invade
 			var b := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-.16, .16) if obj == 'shard' else 0.0)
 			L.append([Transform3D(b.scaled(Vector3(h, h, h) if obj != 'shard' else Vector3(h * .9, h, h * .9)), p), Color(rng.randf(), 0, 0.0 if obj == 'shard' else (.02 if obj == 'coral' else .1), 0)])
 		_emit(out, obj, L, mats.prop)
@@ -183,7 +183,7 @@ static func _emit(out: Array, kind: String, L: Array, mat: Material) -> void:
 		if S.is_empty(): continue
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = ms[v]; mm.instance_count = S.size()
 		for i in S.size(): mm.set_instance_transform(i, S[i][0]); mm.set_instance_color(i, Color.WHITE); mm.set_instance_custom_data(i, S[i][1])
-		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; mi.custom_aabb = Rd.BIG; out.append(mi)
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; mi.custom_aabb = Rd.BIG; mi.set_meta('obj', kind); mi.set_meta('xs', S.map(func(q): return q[0])); out.append(mi)
 static var _j: ArrayMesh = null
 static func _jm() -> ArrayMesh:
 	if _j == null: _j = jelly_mesh()

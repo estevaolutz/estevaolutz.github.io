@@ -361,7 +361,7 @@ static func emite(I: Array, mat: Material) -> Array:
 	for nome in G2:
 		var S: Array = G2[nome]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = get_c(nome).m; mm.instance_count = S.size()
 		for i in S.size(): mm.set_instance_transform(i, S[i][1]); mm.set_instance_color(i, Color.WHITE); mm.set_instance_custom_data(i, Color(S[i][2], S[i][3], 0, 0))
-		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; mi.custom_aabb = Rd.BIG; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; out.append(mi)
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; mi.custom_aabb = Rd.BIG; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.set_meta('obj', nome); mi.set_meta('xs', S.map(func(q): return q[1])); out.append(mi)
 	return out
 
 ## arestas de neon e luzes de sinalização de uma construção parada

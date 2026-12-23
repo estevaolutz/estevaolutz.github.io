@@ -157,7 +157,7 @@ static func _menu() -> void:
 	var pc := CenterContainer.new(); pc.add_child(pm); box.add_child(pc)
 	var all := vbox(12); all.custom_minimum_size.x = 320; W.menuAll = all
 	var col := GridContainer.new(); W.menuCol = col
-	var bs := [btn('Correr', 'main', 18, 52, func(): G.mode = 'select'; renderSelect(); showScreen('select')),
+	var bs := [btn('Correr', 'main', 18, 52, func(): champW = -1; G.mode = 'select'; renderSelect(); showScreen('select')),
 		btn('Campeonato', '', 18, 52, func(): showScreen('champ')),
 		btn('Controles', '', 18, 52, func(): openCtl('menu'))]
 	all.add_child(bs[0]); all.add_child(col)
@@ -284,10 +284,12 @@ static func _champ() -> void:
 	for w in Tema.MUNDOS.size():
 		var ts := Race.champTracks(w)
 		if ts.is_empty(): continue
-		var b := btn(Tema.MUNDOS[w], '', 18, 50, func(): Race.startChamp(w)); b.add_theme_color_override("font_color", Color.html(Tema.MUNDO_COR[w])); v.add_child(b); W.champBtns = W.get('champBtns', []) + [b]
+		var b := btn(Tema.MUNDOS[w], '', 18, 50, func(): champW = w; G.mode = 'select'; renderCfg(); showScreen('select')); b.add_theme_color_override("font_color", Color.html(Tema.MUNDO_COR[w])); v.add_child(b); W.champBtns = W.get('champBtns', []) + [b]
 	v.add_child(btn('Voltar', 'ghost', 15, 42, func(): goMenu()))
 	screen('champ', p)
 
+## mundo do campeonato que vai começar: a tela de escolha mostra só a nave e as opções (23/12/2026). -1 = corrida avulsa
+static var champW := -1
 static func _select() -> void:
 	var p := panel_box(1280, 14); W.selPanel = p
 	var grid := GridContainer.new(); grid.columns = 3; grid.add_theme_constant_override("h_separation", 18); grid.add_theme_constant_override("v_separation", 10); p.add_child(grid); W.selGrid = grid
@@ -309,10 +311,12 @@ static func _select() -> void:
 	W.h2cf = lbl('Corrida', 20, INK, 700); cf.add_child(W.h2cf)
 	var cg := _card_grid(); cf.add_child(cg)
 	for q in [['Voltas', 'laps'], ['Adversários', 'ai'], ['Modo', 'gm'], ['Dificuldade', 'diff'], ['Jogadores', 'players'], ['Acelerar sozinho', 'auto'], ['Acelerar sozinho', 'tauto']]: cg.add_child(_card(q[0], q[1]))
-	W.goRace = btn('Largar!', 'main', 18, 44, func(): var t: Dictionary = G.allTracks()[G.selIdx]; G.raceDef = {name=t.name, pieces=t.pieces}; Race.startRace(G.raceDef, {from='select'}))
+	W.goRace = btn('Largar!', 'main', 18, 44, func():
+		if champW >= 0: Race.startChamp(champW); return
+		var t: Dictionary = G.allTracks()[G.selIdx]; G.raceDef = {name=t.name, pieces=t.pieces}; Race.startRace(G.raceDef, {from='select'}))
 	W.goRace.size_flags_horizontal = Control.SIZE_EXPAND_FILL; cf.add_child(W.goRace)
 	var row := hbox(8)
-	var back := btn('Voltar', 'ghost', 15, 40, func(): goMenu())
+	var back := btn('Voltar', 'ghost', 15, 40, func(): navBack())
 	for b in [back]:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; pad_btn(b, 12, 8); row.add_child(b)
 	cf.add_child(row)
@@ -407,6 +411,7 @@ static func renderCfg() -> void:
 		c.add_theme_color_override("font_color", Color.html(Race.CORES[int(G.cfg[k]) % Race.CORES.size()][1]) if k.begins_with('col') else INK)
 	W.cards.players[0].visible = not ph; W.cards.auto[0].visible = not ph; W.cards.tauto[0].visible = ph
 	for k in ['ship2', 'col2']: W.cards[k][0].visible = int(G.cfg.players) > 1
+	W.selTr.visible = champW < 0; W.cards.gm[0].visible = champW < 0; W.h2cf.text = 'Corrida' if champW < 0 else 'Campeonato: ' + Tema.MUNDOS[champW]
 	_sel_info()
 	for s in W.segs:
 		var k: String = s.get_meta("k")
@@ -763,7 +768,7 @@ static func goMenu() -> void:
 
 static func leaveRace() -> void:
 	Snd.engineOff()
-	G.mode = 'select'; renderSelect(); showScreen('select'); Race.startRace(Trk.PRESETS[G.demoI], {demo=1}); G.mode = 'select'
+	champW = -1; G.mode = 'select'; renderSelect(); showScreen('select'); Race.startRace(Trk.PRESETS[G.demoI], {demo=1}); G.mode = 'select'
 	setTouch()
 
 static func pause(on: bool) -> void:
@@ -892,6 +897,7 @@ static func navBack() -> void:
 	if CT.open: closeCtl()
 	elif cur == 'pause': pause(false); return
 	elif cur == 'results': W.rBack.pressed.emit()
+	elif cur == 'select' and champW >= 0: champW = -1; showScreen('champ')
 	elif cur == 'select' or cur == 'champ': goMenu()
 	navFix()
 
@@ -922,10 +928,10 @@ static func relayout() -> void:
 	if W.has("selGrid"):
 		var g: GridContainer = W.selGrid; var p: PanelContainer = W.selPanel
 		var narrow := w <= 700; var short := (h <= 640 or w <= 1050) and not narrow
-		var avail := minf(1280, w - 20) - 28
+		var ch := champW >= 0; var avail := minf(820 if ch else 1280, w - 20) - 28
 		if narrow:
 			g.columns = 1
-		else: g.columns = 3
+		else: g.columns = 2 if ch else 3
 		for n in [W.h2sh, W.h2cf]: n.visible = not narrow
 		W.h2tr.add_theme_font_size_override("font_size", 17 if narrow else (16 if short else 20))
 		var r1 := 1.3; var r2 := .85; var r3 := 1.0
@@ -935,12 +941,13 @@ static func relayout() -> void:
 		if g.columns == 3:
 			cw1 = (avail - 36) * r1 / tot; cw2 = (avail - 36) * r2 / tot; cw3 = (avail - 36) * r3 / tot
 		g.move_child(W.selTr, 0); g.move_child(W.selSh, 1); g.move_child(W.selCf, 2)
+		if ch and not narrow: cw2 = (avail - 18) * .46; cw3 = (avail - 18) * .54
 		W.selTr.custom_minimum_size.x = cw1; W.selSh.custom_minimum_size.x = cw2; W.selCf.custom_minimum_size.x = cw3
 		var tl: GridContainer = W.tl
 		tl.columns = 3
 		W.selCf.add_theme_constant_override("separation", 4 if short else 7)
 		W.shipPrev.custom_minimum_size.y = 72 if narrow else (90 if short else 140)
-		p.custom_minimum_size.x = minf(1280, w - 20)
+		p.custom_minimum_size.x = minf(820 if ch else 1280, w - 20)
 	if touch: touch.relayout()
 	_place_fixed(); _fit()
 

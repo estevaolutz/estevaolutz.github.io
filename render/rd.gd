@@ -416,10 +416,9 @@ static func drawShip(c: Cam, r: Dictionary, T: Trk.TrackT) -> void:
 		Fx.part(p, BF * (r.v * .5) + Vector3((randf() - .5) * 4, 5 + randf() * 4, (randf() - .5) * 4), .9, Color(.55, .5, .66), 1, 1.0, 0.0, 2.6)
 		if randf() < .4: Fx.add({p=p, v=BF * (r.v * .7) + Vector3((randf() - .5) * 14, 6, (randf() - .5) * 14), l=.35, c='spark'})
 	# escudo: bolha com três anéis girando
-	if r.shield > 0:
-		var rad := 4.7 * sc / 1.45; glow(Bp, Bp, rad * 1.45, 2, sty('shield')[0], .28 + .06 * sin(NOW * 9), 0.0)
-		for k in 3:
-			var ax := Trk.vrot(BU, BF, k * 1.05 + r.bob * .7); var bx := Trk.vnorm(ax.cross(BF)); ring(Bp, BF, bx * .7, rad, 28, 'shield')
+	if r.shield > 0:      # espectro translúcido que cobre a nave inteira; pisca devagar quando está acabando
+		var q := 1.0 if r.shield > 2.5 else .55 + .45 * cos(r.shield * TAU * 1.5)
+		VIEW.bolha(Transform3D(Basis(BF * (5.6 * sc), BU * (2.0 * sc), BR * (M.span * 1.28 * sc)), Bp + BU * (.35 * sc) + BF * (.6 * sc)), false, q * (.45 if VIEW.cam != null and VIEW.cam.cock else 1.0))
 	if r.human and G.race.humans > 1:
 		var t: Vector3 = Bp + BU * 4.4
 		wseg(c, t + BR * -.8, t + BU * -1, r.col); wseg(c, t + BR * .8, t + BU * -1, r.col)

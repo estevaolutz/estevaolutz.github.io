@@ -104,8 +104,9 @@ Constantes no topo de `game/race.gd`:
 - **Itens (23/12/2026, 0h57 e 1h03)**: míssil teleguiado (de perto não passa reto; contra jogador, 0,9 s de aviso no mínimo), minas com `MINER` = 6 m de cada lado, fileiras de CINCO caixas.
 - **Barreiras laterais (`piston`, 23/12/2026)**: avançam 60% da largura; vizinhas ficam em lados e tempos opostos, para sempre haver passagem.
 - **Impactos (23/12/2026, 1h28)**: `r.hk` diz o que atingiu: míssil = parafuso com meia-volta, fogo; mina = cambalhota para trás; laser = curto-circuito com raios (som `zap`); '' = obstáculo (gira no lugar).
-  Mina = malha sólida `Ships.mina()` (esfera com espinhos), nunca mais o losango das caixas. Powerup **Fase** (`r.fase`, 3 s): atravessa paredes, obstáculos, naves, minas e tiros, e não recarrega energia.
+  Mina e escudo = `View.bolha` (shaders/bolha.gdshader): mina = esfera de energia laranja (a de metal com espinhos ficou exagerada; losango nunca mais); escudo = espectro translúcido que cobre a nave. Powerup **Fase** (`r.fase`, 3 s): atravessa paredes, obstáculos, naves, minas e tiros, e não recarrega energia.
 - **Nada do cenário entra na pista**: rodar `godot --headless --audio-driver Dummy --path . -- --test=invade` (tools/invade.gd) sempre que mexer em objetos, construções ou pistas; tem de dar total 0.
+- **Aviso de míssil**: amarelo = vem vindo, vermelho = girar agora. **Campeonato**: depois do mundo abre a escolha de nave (`Ui.champW`).
 - **Nave solta na mão (23/12/2026)**: `PDRAG`, `PHELP`, `PWIND`, `PSTDN` e `cenP` valem só para o jogador; a IA continua com `LDRAG` e `cenK`.
 - **"A nave dirige sozinha"**: a causa era o campo da mureta (segurava a nave na curva em velocidade máxima) e a ajuda da inclinação (.58). Hoje o campo é só da IA,
   `HELP` .46, `LAT` 125 e `CENT` 1,2. Provar com `--test=fis_solta` (só acelera, sem virar): tem de ficar uns 40% mais lento que `fis_solo`.

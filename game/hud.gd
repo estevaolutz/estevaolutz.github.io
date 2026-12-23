@@ -163,14 +163,14 @@ static func _arrival(R: Dictionary, r: Dictionary, v: Dictionary, F: Callable) -
 	if sub != '': F.call(600, 24); Cv.fill_style = '#ffe14d' if sub.begins_with('FOTO') else '#d6c8ff'; Cv.fill_text(sub, v.x + v.w / 2, v.y + v.h * .24 + 72 * maxf(.62, minf(1.25, minf(v.w / 900, v.h / 520))))
 	Cv.shadow_blur = 0
 
-## aviso de míssil: anel que se fecha até o impacto. Vermelho = vem vindo; amarelo com as setas = aperte o giro de 90° agora
+## aviso de míssil: anel que se fecha até o impacto. Amarelo = vem vindo; vermelho com as setas = aperte o giro de 90° agora
 static func _lock(R: Dictionary, r: Dictionary, v: Dictionary, sc: float) -> void:
 	var cx: float = v.x + v.w / 2; var cy: float = v.y + v.h * (.80 if not Inp.phone() else .70)
 	var ok: float = R.time - r.evOk
 	if r.evOk > 0 and ok < .6:      # escapou: o anel se abre em verde
 		Cv.alpha = 1 - ok / .6; Cv.stroke_style = '#5dff9a'; Cv.shadow_color = '#5dff9a'; Cv.shadow_blur = 12; Cv.line_width = 4 * sc; Cv.begin_path(); Cv.arc(cx, cy, (30 + 90 * ok) * sc, 0, 7); Cv.stroke(); Cv.alpha = 1; Cv.shadow_blur = 0
 	if r.lock < 0 or r.fin or r.out or r.fall > 0: return
-	var win: bool = r.lock <= Race.EVWIN[int(G.cfg.diff)] and r.shield <= 0; var blink := .55 + .45 * sin(G.NOW * (18 if win else 11)); var col := '#ffe14d' if win else ('#7df9ff' if r.shield > 0 else '#ff3d5f')
+	var win: bool = r.lock <= Race.EVWIN[int(G.cfg.diff)] and r.shield <= 0; var blink := .55 + .45 * sin(G.NOW * (18 if win else 11)); var col := '#ff3d5f' if win else ('#7df9ff' if r.shield > 0 else '#ffe14d')
 	# borda de baixo acesa: o perigo vem de trás
 	for k in 4:
 		Cv.alpha = (.16 - k * .035) * blink; Cv.fill_style = col; Cv.fill_rect(v.x, v.y + v.h - (k + 1) * 9 * sc, v.w, 9 * sc)

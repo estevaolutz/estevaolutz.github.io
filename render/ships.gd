@@ -266,35 +266,6 @@ static func delta() -> Dictionary:       # triângulo em dois andares, com quatr
 	m.nav = [[-2.2, .4, -3.5, 'navR'], [-2.2, .4, 3.5, 'navG']]; m.strobe = [-2.8, 1.65, 2.6]
 	return m.done()
 
-## mina: esfera de metal escuro com cinta, espinhos de ponta acesa e um olho que pisca (23/12/2026: era um losango igual ao das caixas)
-static var _MINA: Dictionary = {}
-static func mina() -> Dictionary:
-	if not _MINA.is_empty(): return _MINA
-	var m := M3.new(); var LA := 10; var LO := 18; var R := 2.7
-	var pt := func(i: int, j: int, r: float) -> Vector3:
-		var a := PI * i / LA - PI / 2; var b := TAU * j / LO; return Vector3(cos(a) * cos(b), sin(a), cos(a) * sin(b)) * r
-	for i in LA:
-		for j in LO:
-			var a: Vector3 = pt.call(i, j, R); var b: Vector3 = pt.call(i + 1, j, R); var c: Vector3 = pt.call(i + 1, j + 1, R); var d: Vector3 = pt.call(i, j + 1, R)
-			m.tri(a, b, c, 0.0, a.normalized(), b.normalized(), c.normalized()); m.tri(a, c, d, 0.0, a.normalized(), c.normalized(), d.normalized())
-	for j in 24:      # cinta parafusada no equador e as duas costuras do casco
-		var a0 := TAU * j / 24; var a1 := TAU * (j + 1) / 24; var d0 := Vector3(cos(a0), 0, sin(a0)); var d1 := Vector3(cos(a1), 0, sin(a1)); var h := Vector3(0, .34, 0)
-		m.quad(d0 * 2.95 - h, d1 * 2.95 - h, d1 * 2.95 + h, d0 * 2.95 + h, 3.0); m.quad(d0 * 2.95 + h, d1 * 2.95 + h, d1 * 2.5 + h, d0 * 2.5 + h, 3.0); m.quad(d0 * 2.95 - h, d1 * 2.95 - h, d1 * 2.5 - h, d0 * 2.5 - h, 3.0)
-		m.line(d0 * 2.97 + h, d1 * 2.97 + h); m.line(d0 * 2.97 - h, d1 * 2.97 - h)
-	# espinhos: base larga de metal, haste e ponta na cor de perigo
-	var dirs := [Vector3.UP, Vector3.DOWN]
-	for j in 6: dirs.append(Vector3(cos(j * TAU / 6), 0, sin(j * TAU / 6)))
-	for j in 5:
-		for s in [1.0, -1.0]: dirs.append(Vector3(cos(j * TAU / 5 + .3), s * .95, sin(j * TAU / 5 + .3)).normalized())
-	for d in dirs:
-		var u: Vector3 = d.cross(Vector3(.3, .5, .81)).normalized(); var v: Vector3 = d.cross(u)
-		for q in 6:
-			var e0 := u * cos(q * TAU / 6) + v * sin(q * TAU / 6); var e1 := u * cos((q + 1) * TAU / 6) + v * sin((q + 1) * TAU / 6)
-			m.quad(d * 2.55 + e0 * .62, d * 2.55 + e1 * .62, d * 2.95 + e1 * .5, d * 2.95 + e0 * .5, 3.0)
-			m.quad(d * 2.95 + e0 * .3, d * 2.95 + e1 * .3, d * 3.55 + e1 * .24, d * 3.55 + e0 * .24, 0.0)
-			m.tri(d * 3.55 + e0 * .4, d * 3.55 + e1 * .4, d * 4.35, 2.0); m.tri(d * 3.55 + e0 * .4, d * 3.55 + e1 * .4, d * 3.45, 2.0)
-	_MINA = m.done(); _MINA.dirs = dirs; return _MINA
-
 const N := 10
 const NAMES := ['Flecha', 'Catamarã', 'Agulha', 'Manta', 'Martelo', 'Falcão', 'Vespa', 'Tridente', 'Lua', 'Delta']
 static var LIST: Array = []

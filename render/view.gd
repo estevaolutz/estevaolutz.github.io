@@ -97,10 +97,13 @@ func begin() -> void:
 	for s in mines: s.visible = false
 	nmine = 0
 
-func mine(X: Transform3D, hot: float) -> void:
+## bolha de energia (escudo ou mina); as malhas são criadas conforme fazem falta
+func bolha(X: Transform3D, mina: bool, amt := 1.0) -> void:
 	if nmine >= mines.size():
-		var s := MeshInstance3D.new(); s.layers = _bit(); s.mesh = Ships.mina().mesh; s.material_override = Solid._mat("ship"); s.material_override.set_shader_parameter("col", Color(.8, .2, .08)); Scene.world.add_child(s); mines.append(s)
-	var s: MeshInstance3D = mines[nmine]; nmine += 1; s.transform = X; s.visible = true; s.material_override.set_shader_parameter("flash", hot * .05)
+		var s := MeshInstance3D.new(); s.layers = _bit(); var sm := SphereMesh.new(); sm.radius = 1.0; sm.height = 2.0; sm.radial_segments = 40; sm.rings = 20; s.mesh = sm; s.material_override = Solid._mat("bolha"); Scene.world.add_child(s); mines.append(s)
+	var s: MeshInstance3D = mines[nmine]; nmine += 1; s.transform = X; s.visible = true; var m: ShaderMaterial = s.material_override
+	m.set_shader_parameter("modo", 1.0 if mina else 0.0); m.set_shader_parameter("now", G.NOW); m.set_shader_parameter("amt", amt)
+	m.set_shader_parameter("col", Color('#ff9a2e') if mina else Color('#7df9ff')); m.set_shader_parameter("col2", Color('#ff4a1c') if mina else Color('#9a8cff'))
 
 static func _up(mm: MultiMesh, b: Rd.Buf) -> void:
 	if mm.instance_count < b.n or mm.instance_count == 0: mm.instance_count = maxi(1024, b.n * 2)

@@ -64,7 +64,7 @@ const EMAX := 150.0
 const PTS := [10, 8, 6, 5, 4, 3, 2, 1]
 static var PROF := {ship=0, boxes=0, obs=0, submit=0}
 
-const MINER := 6.0        # meia-largura da mina: braços de luz e colisão (23/12/2026: eram 2,7)
+const MINER := 4.5        # meia-largura de colisão da mina, uma esfera de energia (23/12/2026: era 2,7; a mina de metal com espinhos ficou exagerada)
 const BOOSTW := 9.0      # meia-largura da faixa de turbo (a mesma do deck.gdshader)
 static func _rnd(a: float, b: float) -> float: return a + randf() * (b - a)
 
@@ -1039,14 +1039,11 @@ static func drawRace() -> void:
 			if dz < 260:
 				Rd.drawOct(c, bp, f.F, f.U, f.R, -b.a * 1.7, 'core', .95); Rd.ring(f.p + f.R * b.d + f.U * .2, f.F, f.R, 3.4, 20, 'item', 1)
 		for m in R.mines:
-			var f := Trk.fr(T, m.s); var p = f.p + f.R * m.d + f.U * (4.5 + sin(m.a * .7) * .35)
+			var f := Trk.fr(T, m.s); var p = f.p + f.R * m.d + f.U * (2.6 + sin(m.a * .7) * .25)
 			if (p - c.pos).length() > c.far * .8: continue
-			var on: bool = m.arm <= 0 and fmod(m.a * .5, 1.0) < .35; var B := Basis(f.F, f.U, f.R).rotated(f.U, m.a * .22)
-			view.mine(Transform3D(B, p), 1.0 if on else 0.0)
-			if on:
-				for d in Ships.mina().dirs: Rd.glow(p + B * (d * 4.2), p + B * (d * 4.2), 1.1, 2, Color(1, .2, .1), .9, .8)
-			Rd.glow(p, p, 8.0 if on else 5.5, 2, Color(1, .24, .1), .4 if on else .18, .1)
-			Rd.ring(f.p + f.R * m.d + f.U * .2, f.F, f.R, MINER, 28, 'obs', 0 if on else 2)
+			var pl := .5 + .5 * sin(m.a * 2.2); var on: bool = m.arm <= 0
+			view.bolha(Transform3D(Basis(f.F, f.U, f.R).rotated(f.U, m.a * .3).scaled_local(Vector3.ONE * (2.1 + .15 * pl)), p), true, 1.0 if on else .45)
+			Rd.glow(p, p, 2.2, 3, Color(1, .8, .45), .8 if on else .3, 1); Rd.glow(p, p, 4.6 + 1.2 * pl, 2, Rd.sty('mine')[0], .5 if on else .2, .2)
 		for m in R.missiles:
 			var f := Trk.fr(T, m.s); var p = f.p + f.R * m.d + f.U * 1.4
 			Rd.wseg(c, p - f.F * 1.8, p + f.F * 1.8, 'missile'); Rd.glow(p - f.F * 1.6, p - f.F * 9, .9, 0, Rd.sty('flame')[0], 1.0, .9); Rd.glow(p, p, 3.2, 3, Rd.sty('missile')[0], .8, .7)

@@ -25,3 +25,12 @@ Neon.jogo({ id, titulo, frase, cor, cor2, jogadores:[1,2], modos:['A','B'], nive
 
 ## Teste
 `python3 testa.py <id> --js 'Neon.comeca();Neon.passo(120);return Neon.estado' --foto /tmp/a.png`
+
+## Publicação
+Publicado em https://estevaolutz.github.io/fliperama-neon/ (aba Jogos) em 23/12/2026; o protótipo é o artefato https://claude.ai/artifact/HBFv1dbkEPXMmrCPj7Uzx3. Os jogos abrem num iframe do salão; "Outros jogos" manda `{fliperama:'sair'}` por postMessage. O link Voltar do salão fica no cabeçalho e só aparece no site.
+
+## Jogos (id: nome)
+pinball: Buraco Negro · vidraca: Vidraça · cinturao: Cinturão · rastro: Rastro · vortice: Vórtice · ceu-do-rio: Céu do Rio · pulso: Pulso · disco: Disco · alunar: Alunar.
+
+## A confirmar jogando (só houve teste simulado)
+Joystick, iPad, projetor e som de ouvido; Difícil de Rastro, Vórtice, Céu do Rio e chefes de Vidraça talvez duro demais; rodadas curtas no Rastro em Curva livre.

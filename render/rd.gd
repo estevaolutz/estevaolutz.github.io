@@ -319,16 +319,25 @@ static func hoverOf(r: Dictionary) -> float: return HOVER + minf(1.4, r.v / 70)
 ## base da nave: posição e eixos (F frente, U cima, R direita), já com derrapagem, inclinação, giro de 90° e nariz
 static func shipBasis(r: Dictionary, T: Trk.TrackT) -> Dictionary:
 	var fm := Trk.fr(T, r.s); var F := fm.F; var U := fm.U; var R := fm.R
-	var yaw: float = -r.psi * .35 - r.drift * .25 + (r.spinA if r.spin > 0 else 0.0)
+	var yaw: float = -r.psi * .35 - r.drift * .25 + (r.spinA if (r.spin > 0 and r.hk == '') else 0.0)
+	# cada arma derruba de um jeito: míssil = parafuso com meia-volta; mina = cambalhota para trás; laser = curto-circuito, tremendo
+	var hu := 0.0; var hy := 0.0; var hpit := 0.0; var hrol := 0.0
+	if r.spin > 0 and r.hk != '':
+		hu = clampf(1 - r.spin / r.hT, 0, 1); var ez := smoothstep(0.0, 1.0, hu)
+		if r.hk == 'missil': hrol = TAU * 2 * ez * r.hs; yaw += TAU * ez * r.hs; hy = sin(PI * hu) * 5.0
+		elif r.hk == 'mina': hpit = TAU * ez; hy = sin(PI * hu) * 9.0
+		else:
+			var q := 1 - hu; yaw += sin(NOW * 61) * .16 * q; hrol = sin(NOW * 47 + 1) * .3 * q; hpit = sin(NOW * 53 + 2) * .1 * q - .12 * sin(PI * hu); hy = -.8 * sin(PI * hu)
 	if yaw: F = Trk.vrot(F, U, yaw); R = Trk.vrot(R, U, yaw)
 	var roll: float = r.bankA + r.knA + r.wob * sin(r.wobT * 17); r.bank = roll
 	if r.evT > 0: roll -= r.evD * TAU * (1 - smoothstep(0.0, 1.0, 1 - r.evT / Race.EVDUR))      # parafuso da evasão
+	roll += hrol
 	if roll: U = Trk.vrot(U, F, roll); R = Trk.vrot(R, F, roll)
-	var pit: float = r.pit
+	var pit: float = r.pit + hpit
 	if pit: F = Trk.vrot(F, R, pit); U = Trk.vrot(U, R, pit)
 	# inclinada (curva ou giro de 90°) a nave sobe o bastante para a ponta da asa passar acima do piso
 	var M: Dictionary = Ships.models()[r.model % Ships.N]; var sc: float = r.sc * 1.45
-	var y: float = hoverOf(r) + r.h + r.hb + sin(r.bob * .6) * .38 + sin(r.bob * 1.7) * .12
+	var y: float = hoverOf(r) + r.h + r.hb + hy + sin(r.bob * .6) * .38 + sin(r.bob * 1.7) * .12
 	y = maxf(y, (M.span * absf(sin(roll)) + M.keel * absf(cos(roll))) * sc + .7)
 	var pos = fm.p + fm.R * r.d + fm.U * y
 	return {pos=pos, F=F, U=U, R=R, fm=fm}
@@ -350,7 +359,7 @@ static func drawShip(c: Cam, r: Dictionary, T: Trk.TrackT) -> void:
 	else: B = shipBasis(r, T)
 	var dist: float = (B.pos - c.pos).length()
 	if dist > c.far: return
-	if maxf(r.inv, r.gho) > 0 and r.evT <= 0 and int(floor(maxf(r.inv, r.gho) * 12)) % 2: return      # piscando = ninguém bate nela
+	if maxf(r.inv, r.gho) > 0 and r.evT <= 0 and r.spin <= 0 and r.fase <= 0 and int(floor(maxf(r.inv, r.gho) * 12)) % 2: return      # piscando = ninguém bate nela
 	var M: Dictionary = models()[r.model % Ships.N]; var sc: float = r.sc * 1.45
 	var Bp: Vector3 = B.pos; var BF: Vector3 = B.F; var BU: Vector3 = B.U; var BR: Vector3 = B.R
 	var X := Transform3D(Basis(BF * sc, BU * sc, BR * sc), Bp)
@@ -364,7 +373,15 @@ static func drawShip(c: Cam, r: Dictionary, T: Trk.TrackT) -> void:
 	if mi.mesh != M.mesh: mi.mesh = M.mesh
 	mi.transform = X; mi.visible = true
 	if mi.get_meta("c", "") != r.col: mi.set_meta("c", r.col); mi.material_override.set_shader_parameter("col", rc)
-	mi.material_override.set_shader_parameter("flash", clampf(r.spin * .5, 0, .6) * (.5 + .5 * sin(NOW * 40)) if r.spin > 0 else 0.0)
+	mi.material_override.set_shader_parameter("flash", clampf(r.spin * .5, 0, .6) * (.5 + .5 * sin(NOW * 40)) if (r.spin > 0 and r.hk != 'laser') else 0.0)
+	mi.material_override.set_shader_parameter("ghost", clampf(r.fase * 3, 0, 1) * (1.0 if r.fase > .8 or int(r.fase * 10) % 2 else .4))
+	if r.fase > 0: glow(Bp, Bp, 7.0, 2, Color(.6, .85, 1), .22, 0)
+	if r.spin > 0 and r.hk == 'laser' and not far:      # raios correndo pelo casco
+		for q in 5:
+			var e: Array = M.L[randi() % M.L.size()]; var a: Vector3 = Wf.call(e[0] + Vector3(0, .45, 0)); var b := a
+			for z in 4:
+				var n: Vector3 = b + BF * randf_range(-2.4, 2.4) + BU * randf_range(-.9, 1.6) + BR * randf_range(-2.4, 2.4); wseg(c, b, n, 'laser', 0); b = n
+			glow(a, a, 2.2, 3, sty('laser')[0], .7, 1)
 	if r.fall > 0: return
 	# luzes de navegação e estrobo
 	if not far:

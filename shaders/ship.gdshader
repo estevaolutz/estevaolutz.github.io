@@ -36,5 +36,9 @@ void fragment() {
 		if (kind > 1.5 && kind < 2.5) c += C * 0.28;
 	}
 	c = mix(c, vec3(1.0, 0.85, 0.8), flash);
+	if (ghost > 0.0) {      // powerup Fase: a nave vira espectro (pontilhado que deixa ver através dela)
+		c = mix(c, vec3(0.75, 0.9, 1.0) * (0.25 + fr * 1.6), ghost * 0.8);
+		if (fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))) < ghost * (0.72 - 0.6 * fr)) discard;
+	}
 	ALBEDO = (min(c, vec3(1.0)));
 }

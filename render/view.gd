@@ -12,6 +12,8 @@ var glo := Rd.Buf.new()              # luzes com corpo
 var pan: Array = []                  # películas dos obstáculos
 var data := {}                       # o "v" do JS: {r, x, y, w, h, i}
 var ships: Array = []                # MeshInstance3D por vaga
+var mines: Array = []                # idem, criadas conforme aparecem
+var nmine := 0
 
 var sv: SubViewport
 var tex: TextureRect
@@ -92,6 +94,13 @@ func begin() -> void:
 	buf.n = 0; glo.n = 0; pan.clear()
 	Rd.D = buf; Rd.GL = glo; Rd.PAN = pan; Rd.VIEW = self
 	for s in ships: s.visible = false
+	for s in mines: s.visible = false
+	nmine = 0
+
+func mine(X: Transform3D, hot: float) -> void:
+	if nmine >= mines.size():
+		var s := MeshInstance3D.new(); s.layers = _bit(); s.mesh = Ships.mina().mesh; s.material_override = Solid._mat("ship"); s.material_override.set_shader_parameter("col", Color(.8, .2, .08)); Scene.world.add_child(s); mines.append(s)
+	var s: MeshInstance3D = mines[nmine]; nmine += 1; s.transform = X; s.visible = true; s.material_override.set_shader_parameter("flash", hot * .05)
 
 static func _up(mm: MultiMesh, b: Rd.Buf) -> void:
 	if mm.instance_count < b.n or mm.instance_count == 0: mm.instance_count = maxi(1024, b.n * 2)

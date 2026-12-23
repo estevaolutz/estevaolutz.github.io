@@ -16,8 +16,8 @@ static func _livre(pref: int, used: Array, n: int) -> int:
 ## cores das naves: o jogador escolhe a dele; ninguém repete cor nem modelo na mesma corrida (23/12/2026)
 const CORES := [['Verde', '#9dff3b'], ['Ciano', '#3de0ff'], ['Vermelho', '#ff4040'], ['Laranja', '#ff8a2a'], ['Dourado', '#ffd700'], ['Rosa', '#ff6cc4'], ['Roxo', '#a85cff'], ['Branco', '#f4f4f4'], ['Azul', '#4a7dff'], ['Menta', '#1fd9a0']]
 static func hcol(p: int) -> String: return CORES[int(G.cfg.get('col' + str(p + 1), p)) % CORES.size()][1]
-const ITEMS := {missil=['Míssil', '#ff4d6d'], mina=['Mina', '#ff9a2e'], escudo=['Escudo', '#7df9ff'], turbo=['Turbo', '#ffe14d'], laser=['Laser', '#ff6bff']}
-const ITEMK := ['missil', 'mina', 'escudo', 'turbo', 'laser']
+const ITEMS := {missil=['Míssil', '#ff4d6d'], mina=['Mina', '#ff9a2e'], escudo=['Escudo', '#7df9ff'], turbo=['Turbo', '#ffe14d'], laser=['Laser', '#ff6bff'], fase=['Fase', '#cfe4ff']}
+const ITEMK := ['missil', 'mina', 'escudo', 'turbo', 'laser', 'fase']
 # 22/12/2026: o Estevão achou o Normal muito fácil; o Normal passou a ser um pouco mais duro que o Difícil antigo, e o Difícil subiu junto
 const DIFF := [0.92, 0.95, 0.985]      # 1 = a mesma velocidade de base do jogador (todas as naves têm a mesma aceleração)
 const AICURVE := [0.78, 0.92, 0.94]     # quanto da aderência a IA usa nas curvas
@@ -98,7 +98,7 @@ static func startRace(def: Dictionary, opt := {}) -> void:
 			skill=(.97 if opt.get("demo") else DIFF[int(G.cfg.diff)]) * (.965 + randf() * .05), off=(randf() * 2 - 1) * 15, useT=0.0, fin=0, ft=0.0, lapT=0.0, best=0.0, rank=k + 1, prevFire=0,
 			sc=1.0, hb=0.0, hbv=0.0, pit=0.0, wob=0.0, wobT=0.0, bnc=0, field=0.0, gapK=0, thrL=0.0, knA=0.0, knW=0, lane=0, slotOk=0, wallF=0.0, wh=0, falls=0, fl=[], expl=0,
 			cmW=0, prevTb=0, bst=0, lowW=0, prank=0, ghd=null, fp=Vector3.ZERO, fF=Vector3(1, 0, 0), fU=Vector3(0, 1, 0), fv=Vector3.ZERO, outT=0.0, dnf=0, bank=0.0,
-			bankW=0.0, stS=0.0, slS=0.0, drT=0.0, dlv=0, calm=0.0, goT=9.0, acP=0, goD=randf() * .45, offT=0.0, hw=2.0, bmpT=0.0, rumT=0.0, cvT=0.0, gv=0.0, mxl=-1, wT=0.0, brL=0.0, gho=0.0, evT=0.0, evD=0, evOk=0.0, prevKn=0, lock=-1.0, lockB=0.0}
+			bankW=0.0, stS=0.0, slS=0.0, drT=0.0, dlv=0, calm=0.0, goT=9.0, acP=0, goD=randf() * .45, offT=0.0, hw=2.0, bmpT=0.0, rumT=0.0, cvT=0.0, gv=0.0, mxl=-1, wT=0.0, brL=0.0, gho=0.0, fase=0.0, hk='', hT=1.0, hs=1, evT=0.0, evD=0, evOk=0.0, prevKn=0, lock=-1.0, lockB=0.0}
 		r.hw = Ships.models()[r.model % Ships.N].span * 1.45 * r.sc
 		R.racers.append(r)
 	if gm != 'tt':
@@ -201,14 +201,18 @@ static func nearS(s: float) -> float:
 	return maxf(0, 1 - d / 240)
 static func nearR(r: Dictionary) -> float: return 1.0 if r.human else nearS(r.s)
 
-static func hit(r: Dictionary, big: int, by = null, dmg := 0.0) -> void:
+static func hit(r: Dictionary, big: int, by = null, dmg := 0.0, kind := 'missil') -> void:
 	var R: Dictionary = G.race
-	if r.fall > 0 or r.inv > 0 or r.out: return
+	if r.fall > 0 or r.inv > 0 or r.out or r.fase > 0: return
 	if r.shield > 0:
 		r.shield = 0.0; boom(Rd.shipBasis(r, R.T).pos, 'shield', 14)
 		if nearR(r) > 0: Snd.sfx('shieldHit')
 		return
-	r.spin = 1.4 if big else 1.0; r.v *= .3; var hp: Vector3 = Rd.shipBasis(r, R.T).pos; boom(hp, 'spark', 26); R.blasts.append({p=hp, t=0.0, c='missile' if big else 'mine'}); Snd.boom(nearR(r), big)
+	r.hk = kind; r.hs = 1 if randf() < .5 else -1; r.spin = {missil=1.4, mina=1.25, laser=1.0}[kind]; r.hT = r.spin; r.v *= .3; var hp: Vector3 = Rd.shipBasis(r, R.T).pos; boom(hp, 'spark', 26); R.blasts.append({p=hp, t=0.0, c={missil='missile', mina='mine', laser='laser'}[kind]})
+	if kind == 'laser': Snd.sfx('zap', nearR(r))
+	else: Snd.boom(nearR(r), big)
+	if kind == 'mina':
+		var fg := Trk.fr(R.T, r.s); R.lands.append({p=fg.p + fg.R * r.d + fg.U * .3, F=fg.F, R=fg.R, t=0.0, col='mine', k=1.4})
 	if r.human: r.shake = .5; r.flash = .5
 	r.gho = r.spin + 1.0
 	r.inv = r.spin + 1.0   # fôlego: não leva dois tiros seguidos
@@ -220,6 +224,13 @@ static func hit(r: Dictionary, big: int, by = null, dmg := 0.0) -> void:
 	damage(r, dmg if dmg else (30.0 if big else 22.0))
 
 ## vibração do joystick: só para quem está jogando com ele (Inp.rumble ignora quem usa teclado ou toque)
+## rastro de cada tipo de estrago: fogo e fumaça, estilhaços da mina ou faíscas elétricas
+static func _hurt(r: Dictionary) -> void:
+	var p: Vector3 = Rd.shipBasis(r, G.race.T).pos; var j := Vector3(randf() - .5, randf() - .3, randf() - .5)
+	if r.hk == 'missil': Fx.part(p + j * 3, j * 10, .9, Color(1, .5, .18), 1, 1.4, 0.0, 2.6); Fx.part(p + j * 2, j * 26, .5, Color(1, .75, .35), 0, 2.0, .05, 1.3)
+	elif r.hk == 'mina': Fx.part(p - Vector3(0, 2, 0) + j * 3, Vector3(j.x * 40, 10 + randf() * 26, j.z * 40), .8, Color(1, .42, .12), 2, .8, randf_range(.8, 2.0), 1.0)
+	else: Fx.part(p + j * 4, j * 34, .3, Color(1, .45, 1), 0, 3.0, .04, .9)
+
 static func rumble(r: Dictionary, weak: float, strong: float, dur: float) -> void:
 	if r.human and not r.fin and not G.race.demo: Inp.rumble(r.pi, weak, strong, dur)
 
@@ -258,8 +269,8 @@ static func landHit(r: Dictionary, imp: float, fm: Trk.Fm) -> void:
 
 ## obstáculo (pêndulo, portão, pistão, parede da fenda). Castigo maior desde 22/12/2026: quase para, roda e perde um quinto da energia
 static func crashObs(r: Dictionary) -> void:
-	if r.inv > 0 or r.out or r.fall > 0: return
-	rumble(r, .6, 1.0, .45); r.v *= .3; r.spin = .8; r.inv = 1.6; r.gho = 1.8; r.boost = 0.0; r.drift = 0; r.dc = 0.0; var B := Rd.shipBasis(r, G.race.T); boom(B.pos, 'spark', 22); G.race.blasts.append({p=B.pos, t=0.0, c='warn'}); Snd.boom(nearR(r) * .8)
+	if r.inv > 0 or r.out or r.fall > 0 or r.fase > 0: return
+	rumble(r, .6, 1.0, .45); r.v *= .3; r.hk = ''; r.spin = .8; r.inv = 1.6; r.gho = 1.8; r.boost = 0.0; r.drift = 0; r.dc = 0.0; var B := Rd.shipBasis(r, G.race.T); boom(B.pos, 'spark', 22); G.race.blasts.append({p=B.pos, t=0.0, c='warn'}); Snd.boom(nearR(r) * .8)
 	if r.human: r.shake = .6; r.flash = .45
 	damage(r, 30)
 
@@ -275,7 +286,7 @@ static func pickItem(r: Dictionary) -> String:
 	if G.race.time < CALM and G.race.gm != 'battle': return 'turbo' if randf() < .5 else 'escudo'   # largada sem tiroteio
 	var n: int = G.race.racers.size(); var q: float = float(r.rank - 1) / (n - 1) if n > 1 else .5
 	var ag := 2.0 if (r.pers == 'agressivo' or G.race.gm == 'battle') else 1.0
-	var w := {missil=(2 + 2 * q) * ag, mina=3 - 2 * q, escudo=2.0, turbo=(.5 if G.race.gm == 'battle' else 1 + 3 * q), laser=(1 + 1.5 * q) * ag}
+	var w := {missil=(2 + 2 * q) * ag, mina=3 - 2 * q, escudo=2.0, turbo=(.5 if G.race.gm == 'battle' else 1 + 3 * q), laser=(1 + 1.5 * q) * ag, fase=1.7}
 	var t := 0.0
 	for k in w: t += w[k]
 	var x := randf() * t
@@ -309,10 +320,14 @@ static func useItem(r: Dictionary) -> void:
 	elif it == 'turbo':
 		r.boost = 2.6; r.v += 20; rumble(r, .5, .3, .4)
 		if nearR(r) > 0: Snd.sfx('turbo', nearR(r))
+	elif it == 'fase':      # 3 s de espectro: atravessa paredes, obstáculos, naves e tiros; não recarrega energia
+		r.fase = 3.0; r.inv = 0.0; r.spin = 0.0; Snd.sfx('fase', nearR(r)); rumble(r, .3, .1, .3)
+		for m in R.missiles:
+			if m.t == r: m.t = null; m.miss = r; m.life = minf(m.life, 1.2)
 	elif it == 'laser':
 		var t = ahead(r, 160); var a: Vector3 = Rd.shipBasis(r, T).pos; Snd.sfx('laser', nearR(r))
 		if t != null:
-			R.beams.append({a=a, b=Rd.shipBasis(t, T).pos, t=.25}); hit(t, 0, r, 20)
+			R.beams.append({a=a, b=Rd.shipBasis(t, T).pos, t=.25}); hit(t, 0, r, 20, 'laser')
 		else: R.beams.append({a=a, b=a + Trk.fr(T, r.s).F * 120, t=.25})
 
 ## manobra de evasão (pedido de 23/12/2026): o giro de 90° apertado com um míssil chegando vira um parafuso para o lado e o míssil perde a nave
@@ -497,6 +512,13 @@ static func aiInput(r: Dictionary) -> Dictionary:
 			for o in R.racers:
 				if o != r and not o.out and prog(r) - prog(o) > 0 and prog(r) - prog(o) < (90 if r.pers == 'agressivo' else 50): any = true; break
 			fi = 1 if any else (1 if randf() < .24 * stepT else 0)
+		elif it == 'fase':
+			if r.lock > 0 and r.lock < .8: fi = 1 if randf() < 3 * stepT else 0
+			else:
+				for ob in T.obs:
+					var dd := fposmod(ob.s - r.s, T.L)
+					if dd > 8 and dd < 45: fi = 1; break
+				if not fi: fi = 1 if randf() < .06 * stepT else 0
 		elif it == 'turbo': fi = 1 if (absf(ah.k) < .006 and not ah.gap) else 0
 		if fi: r.useT = .2 if r.pers == 'agressivo' else .5 + randf() * 1.5
 	return {st=st, ac=ac, br=br, fi=fi, kn=kn, ab=0.0, tb=0, cm=0}
@@ -563,6 +585,9 @@ static func updRace(dt: float) -> void:
 			r.gho -= dt
 			if r.gho <= 0 and _inside(r): r.gho = .1
 		if r.evT > 0: r.evT -= dt
+		if r.fase > 0:
+			r.fase -= dt; r.gho = maxf(r.gho, .15)      # ao voltar, espera não haver ninguém em cima
+		if r.spin > 0 and r.hk != '' and randf() < 40 * dt: _hurt(r)
 		if r.shield > 0: r.shield -= dt
 		if r.boost > 0: r.boost -= dt
 		if r.roll > 0:
@@ -623,7 +648,7 @@ static func updRace(dt: float) -> void:
 			r.v -= r.v * .5 * dt
 			if randf() < .3: Fx.add({p=Rd.shipBasis(r, T).pos, v=Vector3((randf() - .5) * 10, randf() * 8, (randf() - .5) * 10), l=.25, c='warn'})
 		# recarga de energia
-		if (fm.fl & 16) and r.d > fm.w / 2 - 17 and not r.air:
+		if (fm.fl & 16) and r.d > fm.w / 2 - 17 and not r.air and r.fase <= 0:
 			if r.en < EMAX:
 				r.en = minf(EMAX, r.en + 90 * dt)
 				if r.en >= 45: r.lowW = 0
@@ -888,8 +913,8 @@ static func updRace(dt: float) -> void:
 		for o in rs:
 			if o.fall > 0 or o.air or o.out: continue
 			var dd: float = absf(o.s - m.s); dd = minf(dd, T.L - dd)
-			if dd < 3.2 and absf(o.d - m.d) < MINER + 1.5 - 2.5 * absf(sin(o.knA)):
-				hit(o, 0, m.own); m.life = 0.0; var f := Trk.fr(T, m.s); boom(f.p + f.R * m.d, 'mine', 20); break
+			if o.fase <= 0 and dd < 3.2 and absf(o.d - m.d) < MINER + 1.5 - 2.5 * absf(sin(o.knA)):
+				hit(o, 0, m.own, 0.0, 'mina'); m.life = 0.0; var f := Trk.fr(T, m.s); boom(f.p + f.R * m.d, 'mine', 20); break
 	R.mines = R.mines.filter(func(m): return m.life > 0)
 	for b in R.boxes:
 		b.a += dt * 2
@@ -1014,8 +1039,14 @@ static func drawRace() -> void:
 			if dz < 260:
 				Rd.drawOct(c, bp, f.F, f.U, f.R, -b.a * 1.7, 'core', .95); Rd.ring(f.p + f.R * b.d + f.U * .2, f.F, f.R, 3.4, 20, 'item', 1)
 		for m in R.mines:
-			var f := Trk.fr(T, m.s); var p = f.p + f.R * m.d + f.U * 2.4; Rd.drawOct(c, p, f.F, f.U, f.R, m.a, 'mine', 2.3); Rd.ring(f.p + f.R * m.d + f.U * .2, f.F * .5, f.R, MINER, 28, 'mine', 0); Rd.wseg(c, f.p + f.R * (m.d - MINER) + f.U * .5, f.p + f.R * (m.d + MINER) + f.U * .5, 'mine', 1)
-			Rd.glow(p, p, 5.5 if m.arm > 0 or sin(m.a * 4) <= 0 else 8.0, 2, Rd.sty('mine')[0], .8, .5)
+			var f := Trk.fr(T, m.s); var p = f.p + f.R * m.d + f.U * (4.5 + sin(m.a * .7) * .35)
+			if (p - c.pos).length() > c.far * .8: continue
+			var on: bool = m.arm <= 0 and fmod(m.a * .5, 1.0) < .35; var B := Basis(f.F, f.U, f.R).rotated(f.U, m.a * .22)
+			view.mine(Transform3D(B, p), 1.0 if on else 0.0)
+			if on:
+				for d in Ships.mina().dirs: Rd.glow(p + B * (d * 4.2), p + B * (d * 4.2), 1.1, 2, Color(1, .2, .1), .9, .8)
+			Rd.glow(p, p, 8.0 if on else 5.5, 2, Color(1, .24, .1), .4 if on else .18, .1)
+			Rd.ring(f.p + f.R * m.d + f.U * .2, f.F, f.R, MINER, 28, 'obs', 0 if on else 2)
 		for m in R.missiles:
 			var f := Trk.fr(T, m.s); var p = f.p + f.R * m.d + f.U * 1.4
 			Rd.wseg(c, p - f.F * 1.8, p + f.F * 1.8, 'missile'); Rd.glow(p - f.F * 1.6, p - f.F * 9, .9, 0, Rd.sty('flame')[0], 1.0, .9); Rd.glow(p, p, 3.2, 3, Rd.sty('missile')[0], .8, .7)

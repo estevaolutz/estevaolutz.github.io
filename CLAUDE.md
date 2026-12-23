@@ -103,6 +103,8 @@ Constantes no topo de `game/race.gd`:
   Piscar na tela: no máximo 3 vezes por segundo (crianças e projetor).
 - **Itens (23/12/2026, 0h57 e 1h03)**: míssil teleguiado (de perto não passa reto; contra jogador, 0,9 s de aviso no mínimo), minas com `MINER` = 6 m de cada lado, fileiras de CINCO caixas.
 - **Barreiras laterais (`piston`, 23/12/2026)**: avançam 60% da largura; vizinhas ficam em lados e tempos opostos, para sempre haver passagem.
+- **Impactos (23/12/2026, 1h28)**: `r.hk` diz o que atingiu: míssil = parafuso com meia-volta, fogo; mina = cambalhota para trás; laser = curto-circuito com raios (som `zap`); '' = obstáculo (gira no lugar).
+  Mina = malha sólida `Ships.mina()` (esfera com espinhos), nunca mais o losango das caixas. Powerup **Fase** (`r.fase`, 3 s): atravessa paredes, obstáculos, naves, minas e tiros, e não recarrega energia.
 - **Nave solta na mão (23/12/2026)**: `PDRAG`, `PHELP`, `PWIND`, `PSTDN` e `cenP` valem só para o jogador; a IA continua com `LDRAG` e `cenK`.
 - **"A nave dirige sozinha"**: a causa era o campo da mureta (segurava a nave na curva em velocidade máxima) e a ajuda da inclinação (.58). Hoje o campo é só da IA,
   `HELP` .46, `LAT` 125 e `CENT` 1,2. Provar com `--test=fis_solta` (só acelera, sem virar): tem de ficar uns 40% mais lento que `fis_solo`.

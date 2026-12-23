@@ -112,6 +112,8 @@ static func hud(r: Dictionary, v: Dictionary) -> void:
 	if r.item != null and not touchy:
 		var k: String = Race.ITEMK[int(floor(R.time * 14)) % Race.ITEMK.size()] if r.roll > 0 else r.item; var it: Array = Race.ITEMS[k]
 		itemIcon(k, ix + s / 2, iy + s / 2, s * .34, it[1]); F.call(600, 14); Cv.fill_style = it[1]; Cv.text_align = 'center'; Cv.fill_text(it[0], ix + s / 2, iy + s + 4 * sc); Cv.text_align = 'left'
+	if r.fase > 0:
+		F.call(600, 14); Cv.fill_style = '#cfe4ff'; Cv.text_align = 'right'; Cv.fill_text('fase ' + str(int(ceil(r.fase))) + 's', ix + s, iy + (s - 40 * sc if touchy else -38 * sc)); Cv.text_align = 'left'
 	if r.shield > 0:
 		F.call(600, 14); Cv.fill_style = '#7df9ff'; Cv.text_align = 'right'; Cv.fill_text('escudo ' + str(int(ceil(r.shield))) + 's', ix + s, iy + (s - 20 * sc if touchy else -20 * sc)); Cv.text_align = 'left'
 	# minimapa
@@ -216,6 +218,10 @@ static func itemIcon(k: String, x: float, y: float, s: float, c: String) -> void
 	elif k == 'turbo':
 		for i in 3:
 			var o := (i - 1) * s * .6; Cv.move_to(x - s * .5 + o, y - s * .7); Cv.line_to(x + o + s * .1, y); Cv.line_to(x - s * .5 + o, y + s * .7)
+	elif k == 'fase':      # fantasminha
+		Cv.move_to(x - s * .7, y + s); Cv.line_to(x - s * .7, y - s * .1); Cv.quadratic_curve_to(x - s * .7, y - s, x, y - s); Cv.quadratic_curve_to(x + s * .7, y - s, x + s * .7, y - s * .1); Cv.line_to(x + s * .7, y + s)
+		Cv.line_to(x + s * .35, y + s * .65); Cv.line_to(x, y + s); Cv.line_to(x - s * .35, y + s * .65); Cv.close_path()
+		Cv.move_to(x - s * .28, y - s * .25); Cv.line_to(x - s * .28, y + s * .05); Cv.move_to(x + s * .28, y - s * .25); Cv.line_to(x + s * .28, y + s * .05)
 	elif k == 'laser':
 		Cv.move_to(x - s, y + s * .6); Cv.line_to(x + s, y - s * .6); Cv.move_to(x - s, y - s * .1); Cv.line_to(x - s * .4, y + s * .9); Cv.move_to(x + s, y - s * .6); Cv.line_to(x + s * .4, y - s)
 	Cv.stroke(); Cv.restore()

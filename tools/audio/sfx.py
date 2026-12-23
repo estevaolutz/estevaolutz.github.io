@@ -227,6 +227,19 @@ def f(v):   # míssil travado na nave: pulso seco de radar (repete mais rápido 
 def f(v):   # hora de desviar: o mesmo pulso, uma quarta acima e dobrado
     s = .1; b = lp(sat(saw(np.full(N(s), 784.)) + .7 * saw(np.full(N(s), 1174.7)), 1.6), 3600, 1.2) * pts(s, [(0, 0), (.003, 1), (.05, .9), (.07, 0), (s, 0)])
     return verb(mix((b, .8), (sine(392., s) * env(s, .003, .03), .45)), .3, .1, .008, 2600, 400, tail=.12)
+@shot('fase')
+def f(v):   # virar espectro: o som é sugado para dentro e sobra um coro de vidro
+    seed('fase'); s = 1.7; t = T(s)
+    r = lp(noise(s), 300 + 5200 * np.exp(-((t - .28) / .1) ** 2)) * np.where(t < .3, (t / .3) ** 2.2, np.exp(-(t - .3) / .07))
+    c = sum(sine(f0 * (1 + .003 * np.sin(2 * np.pi * (4.1 + i) * t + i))) * a for i, (f0, a) in enumerate([(293.7, .5), (440., .4), (587.3, .3), (659.3, .26), (987.8, .12)])) * pts(s, [(0, 0), (.24, 0), (.36, 1), (.8, .5), (s, 0)])
+    b = sine(sweep(130, 52, .5, .7)) * pts(.5, [(0, 0), (.02, 1), (.5, 0)])
+    return verb(mix((r, .9), (c, .45), (b, .7, .26)), 1.4, .4, .02, 3200, 220, tail=1.0)
+@shot('zap')
+def f(v):   # atingido por laser: descarga elétrica no casco e o motor apagando
+    seed('zap'); s = 1.0; t = T(s)
+    z = crackle(s, 900 * np.exp(-t / .22) + 40, 900, 6500, .0015); h = sat(saw(np.full(N(s), 98.)) * (np.sin(2 * np.pi * 33 * t) > .1), 2.4)
+    h = bp(h, 1500 - 900 * t, 1.0) * np.exp(-t / .26); d = saw(sweep(330, 41, s, .5)) * np.exp(-t / .3)
+    return verb(mix((z, 1.1), (h, .8), (lp(d, 900, 1.1), .6), (sine(sweep(92, 38, .4)) * env(.4, .002, .12), .8)), .8, .2, .012, 2600, 250, tail=.6)
 @shot('evade')
 def f(v):   # parafuso da evasão: o ar enrolado na asa e o míssil passando reto
     seed('evade'); s = .9; t = T(s)

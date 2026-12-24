@@ -128,7 +128,7 @@ function som(){if(A){if(A.state!='running')A.resume();return A}try{A=new(window.
   mst=A.createDynamicsCompressor();mst.threshold.value=-14;mst.ratio.value=5;mst.connect(A.destination);
   mB=A.createGain();fB=A.createGain();mB.gain.value=cfg.mus*.5;fB.gain.value=cfg.fx*.6;mB.connect(mst);fB.connect(mst);
   dl=A.createDelay(1);dl.delayTime.value=.31;const r=A.createGain(),lp=A.createBiquadFilter();r.gain.value=.38;lp.type='lowpass';lp.frequency.value=2600;dl.connect(lp);lp.connect(r);r.connect(dl);bus=A.createGain();bus.gain.value=.5;lp.connect(bus);bus.connect(mst);
-  const b=A.createBuffer(1,A.sampleRate,A.sampleRate),c=b.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=Math.random()*2-1;N._ru=b;N.audio=A;N.busMusica=mB;N.busFx=fB;N.busEco=dl;return A}
+  const b=A.createBuffer(1,A.sampleRate,A.sampleRate),c=b.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=Math.random()*2-1;N._ru=b;N.audio=A;N.mestre=mst;N.busMusica=mB;N.busFx=fB;N.busEco=dl;return A}
 N.ligaSom=som;
 const hz=m=>440*Math.pow(2,(m-69)/12);N.hz=hz;
 /* um timbre: {f,f2,t,tipo,vol,ataque,filtro,filtro2,q,ruido,pan,eco,det,quando,bus} — f em Hz; ruido=true usa ruído filtrado */

@@ -1,5 +1,8 @@
-/* Libera vários núcleos para o solver: o GitHub Pages não manda estes cabeçalhos. */
-self.addEventListener('install',()=>self.skipWaiting());
-self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
-self.addEventListener('fetch',e=>{const r=e.request;if(new URL(r.url).origin!==location.origin||(r.cache==='only-if-cached'&&r.mode!=='same-origin'))return;
- e.respondWith(fetch(r).then(x=>{if(!x.status||x.type==='opaqueredirect')return x;const h=new Headers(x.headers);h.set('Cross-Origin-Opener-Policy','same-origin');h.set('Cross-Origin-Embedder-Policy','require-corp');h.set('Cross-Origin-Resource-Policy','same-origin');return new Response([204,304].includes(x.status)?null:x.body,{status:x.status,statusText:x.statusText,headers:h})}))});
+/* Libera vários núcleos para o solver (o GitHub Pages não manda estes cabeçalhos) e guarda o app para usar sem internet.
+   Sempre tenta a rede primeiro; a cópia guardada só entra quando a rede falha. */
+const C='treinador-poker-1',L=['celular/','celular/celular.css','celular/celular.js','celular/manifest.webmanifest','celular/icone-192.png','app.css','engine.js','analysis.js','course.js','tournaments.js','reality.js','app.js','som.js','analise.js','mesa.js','treinos.js','solver.js','solver/trabalho.js','solver/st/solver_poker.js','solver/st/solver_poker_bg.wasm','solver/mt/solver_poker.js','solver/mt/solver_poker_bg.wasm','/lib/voltar.js'];
+self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>Promise.allSettled(L.map(u=>c.add(u)))))});
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('treinador-poker-')&&x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
+const com=x=>{const h=new Headers(x.headers);h.set('Cross-Origin-Opener-Policy','same-origin');h.set('Cross-Origin-Embedder-Policy','require-corp');h.set('Cross-Origin-Resource-Policy','same-origin');return new Response([204,304].includes(x.status)?null:x.body,{status:x.status,statusText:x.statusText,headers:h})};
+self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET'||new URL(r.url).origin!==location.origin||(r.cache==='only-if-cached'&&r.mode!=='same-origin'))return;
+ e.respondWith(fetch(r).then(x=>{if(!x.status||x.type==='opaqueredirect')return x;if(x.status===200){const y=x.clone();e.waitUntil(caches.open(C).then(c=>c.put(r,y)).catch(()=>{}))}return com(x)}).catch(async z=>{const x=await caches.match(r,{ignoreSearch:true});if(x)return com(x);throw z}))});

@@ -11,3 +11,6 @@ App estático, sem dependências. Fichas fictícias; análise só de sessões en
 - Solver só do flop em diante e com dois jogadores. Limite de apostas por rua em `trabalho.js` (memória e tempo).
 - Cartas no texto (A♠) viram imagem em `pintar()`, no `app.js`.
 - `som.js` sons sintetizados (Web Audio): `App.som(nome,{pan,em,g})`, volume em `mem.som`; M liga e desliga.
+- `celular/` versão para telefone: usa os mesmos arquivos (`<base href="../">`, `body.cel`) mais `celular.css` e `celular.js`. Mudança na mesa vale para as duas; testar as duas. A página principal manda telefones para lá (`?computador` impede).
+- `sw.js` também guarda o app para uso sem internet (rede primeiro). Arquivo novo entra na lista L.
+- No telefone o solver usa menos memória (`leve`, em `trabalho.js`).

@@ -23,7 +23,7 @@ const secoes={};let atual='';
 const registrar=(id,nome,f)=>secoes[id]={nome,f};
 function abrir(id,arg){if(!secoes[id])id='mesa';if(atual&&secoes[atual].sair)secoes[atual].sair();atual=id;
  document.querySelectorAll('#nav button').forEach(b=>b.dataset.s===id?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
- try{history.replaceState(null,'','#'+id)}catch(e){}
+ try{history.replaceState(null,'',location.pathname+location.search+'#'+id)}catch(e){}
  document.body.dataset.s=id;document.body.dataset.feltro=(mem.mesa||{}).feltro||'verde';tela().innerHTML='';secoes[id].f(tela(),arg);scrollTo(0,0)}
 function iniciar(){const ordem=['mesa','treinos','curso','analise','torneios','banca','plano'];
  const nav=document.getElementById('nav');nav.innerHTML=ordem.filter(i=>secoes[i]).map(i=>`<button data-s="${i}">${secoes[i].nome}</button>`).join('');

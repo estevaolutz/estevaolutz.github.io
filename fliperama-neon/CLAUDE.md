@@ -40,3 +40,10 @@ Joystick, iPad, projetor e som de ouvido; Difícil de Rastro, Vórtice, Céu do 
 
 ## Arte (23/12/2026)
 Refeita inteira, um agente por jogo; a direção de cada um está em comentário no alto do próprio arquivo. Cartazes do salão: `python3 cartazes.py [id]` depois de mudar um menu. Os jogos usam `data-voltar="nao"`: o botão de voltar do menu leva ao salão.
+
+## Buraco Negro: três mesas (24/12/2026)
+Pedido do Estevão: física das batidas melhor, sons mais interessantes, mesa maior; depois "faça as 3 opções de mesa" (Mesa de luxo, Em órbita, Fortaleza).
+- `MESAS[]` guarda medidas, paleta, missões, tom e andamento; `trocaMesa(i)` aplica. Traçado em `montaLuxo/montaOrbita/montaForte`; `casca()` é o contorno comum das mesas de arco. Desenho: `desMesa` (luxo e forte) e `desOrbita`.
+- Som em `SOM`: amostras por síntese modal, contínuos (rolamento, trilho, atração do buraco) e sala; `FX` liga os eventos. `N.mestre` (neon.js) serve para abaixar a música nos golpes.
+- Teste: robô `Neon.def.teste.robo(erro)`; medir bola presa/fora em `Neon.def.teste.conta`. Mesa pelo `Neon.op.modo`.
+- Ainda não provado em aparelho real nem de ouvido.

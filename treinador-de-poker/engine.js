@@ -1004,11 +1004,18 @@ function handToText(log, heroSeat) {
   return o.join('\n');
 }
 
+/* Ranges publicos (sem olhar cartas fechadas) no comeco de uma rua, para o solver: lista de combos em texto. */
+function streetRanges(view, seat, street) {
+  var ord = { preflop: 0, flop: 1, turn: 2, river: 3 }, v = Object.assign({}, view, { hole: [], actions: view.actions.filter(function (a) { return ord[a.street] < ord[street]; }) });
+  var bd = view.boardIds.slice(0, NB[street]), e = estimateRange(v, seat);
+  return { desc: e.desc, line: e.line, combos: Array.from(e.combos).filter(function (p) { return bd.indexOf(p >> 6) < 0 && bd.indexOf(p & 63) < 0; }).map(function (p) { return [toStr(p >> 6), toStr(p & 63)]; }) };
+}
+
 var PokerEngine = {
   version: '1.0.0', evaluate: evaluate, equity: equity, parseRange: parseRange, createTable: createTable, advise: advise, adviseView: adviseView, gradeDecision: gradeDecision, preflopChart: preflopChart, chartPercent: chartPct,
   BOT_PROFILES: BOT_PROFILES, CONCEPTS: CONCEPTS, HANDS: HANDS.slice(), DISCLAIMER: DISCLAIMER,
   POSITIONS: ['UTG', 'UTG1', 'MP', 'LJ', 'HJ', 'CO', 'BTN', 'SB', 'BB', 'BTN_HU', 'BB_HU'], SITUATIONS: ['rfi', 'push', 'callPush', 'vsRaise', 'vs3bet', 'vs4bet', 'vsLimp'],
-  handClass: handClass, handPercentile: function (h) { return PCT[HIDX[h]]; }, boardTexture: boardTexture, readHand: readHand, decideBot: decideBot, handToText: handToText, seededRng: seededRng,
+  handClass: handClass, handPercentile: function (h) { return PCT[HIDX[h]]; }, boardTexture: boardTexture, readHand: readHand, decideBot: decideBot, handToText: handToText, streetRanges: streetRanges, seededRng: seededRng,
   _internal: { CLASS: CLASS, evalIds: evalIds, evalMasks: evalMasks }
 };
 root.PokerEngine = PokerEngine;

@@ -7,7 +7,7 @@ const salvar=()=>{if(mem.decisoes.length>3000)mem.decisoes=mem.decisoes.slice(-3
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const url=u=>/^https?:\/\//i.test(u||'')?u:'';
 const lk=(u,t)=>url(u)?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`:esc(t);
-const num=(n,d=0)=>n==null||!isFinite(n)?'–':Number(n).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const num=(n,d=0)=>n==null||!isFinite(n)?'–':Number(Math.abs(n)<.5*10**-d?0:n).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
 const NS={s:'espadas',h:'copas',d:'ouros',c:'paus'};
 const PIP={h:'M0 9C-13 0-11-9-5.5-9C-2.5-9 0-7 0-4.500C0-7 2.500-9 5.500-9C11-9 13 0 0 9Z',d:'M0-10.500L8 0L0 10.500L-8 0Z',s:'M0-10C12-1 10.500 6 5.500 6C3.500 6 1.800 5 1.200 3.500L3.500 10H-3.500L-1.200 3.500C-1.800 5-3.500 6-5.500 6C-10.500 6-12-1 0-10Z',c:'M0-10A4.700 4.700 0 0 1 4.200-3.200A4.700 4.700 0 1 1 1.200 3.500L3.500 10H-3.500L-1.200 3.500A4.700 4.700 0 1 1-4.200-3.200A4.700 4.700 0 0 1 0-10Z'};
 const NR={A:'Ás',K:'Rei',Q:'Dama',J:'Valete',T:'10'};

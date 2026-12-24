@@ -1,5 +1,6 @@
 'use strict';
 (()=>{const {esc,num,carta,registrar}=App,A=window.PokerAnalysis,K='treinador-poker-maos';let txt='';try{txt=localStorage.getItem(K)||''}catch(e){}
+const NP={s:'♠',h:'♥',d:'♦',c:'♣'},cartas=t=>esc(t).replace(/^(Flop|Turn|River) ((?:[2-9TJQKA][shdc] ?)+)/,(m,r,b)=>r+' '+b.replace(/([2-9TJQKA])([shdc])/g,(x,a,n)=>a+NP[n]));
 const ACT={fold:'desiste',check:'passa',call:'paga',bet:'aposta',raise:'aumenta'},NR={preflop:'Pré-flop',flop:'Flop',turn:'Turn',river:'River'};
 const M=[['vpip','Entrou no pote por vontade própria (VPIP)'],['pfr','Aumentou antes do flop (PFR)'],['threeBet','Reaumentou (3-bet)'],['foldTo3Bet','Desistiu diante de 3-bet'],['foldBBvsSteal','Desistiu no big blind contra roubo'],['cbetFlop','Aposta de continuação no flop'],['cbetTurn','Aposta de continuação no turn'],['foldToCbet','Desistiu diante de aposta de continuação'],['wtsd','Foi até o showdown (WTSD)'],['wsd','Ganhou no showdown (W$SD)']];
 registrar('analise','Analisar mãos',el=>{
@@ -17,7 +18,7 @@ registrar('analise','Analisar mãos',el=>{
   ${p.errors.length?`<details style="margin-top:1rem"><summary>Mãos que não consegui ler</summary><ul>${p.errors.slice(0,100).map(e=>`<li>Linha ${esc(e.line)}: ${esc(e.reason)}</li>`).join('')}</ul></details>`:''}`;
   const f=R.querySelector('#fm');if(f)f.onchange=()=>{fmt=f.value;render()}};render();
   R.onclick=e=>{const b=e.target.closest('[data-h]');if(!b)return;const h=p.hands[+b.dataset.h],r=A.reviewHand(h),v=R.querySelector('#rv');
-   v.innerHTML=`<section class="licao"><h2>${esc(r.title)}</h2><p class="sub">${esc(r.disclaimer)}</p>${r.streets.map(s=>`<h3>${esc(s.name)} ${(s.board||[]).map(c=>carta(c,1)).join(' ')}</h3><p class="peq sub">${(h.actions[s.street]||[]).map(a=>`${esc(a.player)} ${ACT[a.type]}${a.to||a.amount?' '+num(a.to||a.amount,2):''}`).join('; ')}</p>${s.comments.map(c=>`<p class="${c.verdict==='bom'?'bom':c.verdict==='atencao'?'mau':''}">${esc(c.text)}</p>`).join('')}`).join('')}</section>`;v.scrollIntoView({block:'start'})}}
+   v.innerHTML=`<section class="licao"><h2>${esc(r.title)}</h2><p class="sub">${esc(r.disclaimer)}</p>${r.streets.map(s=>`<h3>${esc(s.name)} ${(s.board||[]).map(c=>carta(c,1)).join(' ')}</h3><p class="peq sub">${(h.actions[s.street]||[]).map(a=>`${esc(a.player)} ${ACT[a.type]}${a.to||a.amount?' '+num(a.to||a.amount,2):''}`).join('; ')}</p>${s.comments.map(c=>`<p class="${c.verdict==='bom'?'bom':c.verdict==='atencao'?'mau':''}">${cartas(c.text)}</p>`).join('')}`).join('')}</section>`;v.scrollIntoView({block:'start'})}}
  q('#af').onchange=async e=>{const fs=[...e.target.files];const ts=await Promise.all(fs.map(f=>f.text()));txt=(txt?txt+'\n\n\n':'')+ts.join('\n\n\n');mostrar(txt);guardar()};
  q('#ac').onclick=()=>{q('#ap').hidden=!q('#ap').hidden};q('#ag').onclick=()=>{const v=q('#ap textarea').value.trim();if(v){txt=(txt?txt+'\n\n\n':'')+v;mostrar(txt);guardar();q('#ap').hidden=true}};
  q('#ax').onclick=()=>mostrar(A.sampleHistory,true);q('#al').onclick=()=>{txt='';guardar();mostrar('')};mostrar(txt)})})();

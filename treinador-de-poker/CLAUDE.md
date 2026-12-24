@@ -7,3 +7,6 @@ App estático, sem dependências. Fichas fictícias; análise só de sessões en
 - Dados do usuário no localStorage: `treinador-poker-v1` e `treinador-poker-maos`.
 - F é tela cheia (`/lib/voltar.js`).
 - Pendente: conferir a MP 1.394/2026 (prazo 4/mar/2027), salas que aceitam o Brasil, imposto, BSOP Millions 2025/2026 e KSOP.
+- `solver.js` (telas), `solver/trabalho.js` (worker), `solver/mt` e `solver/st` (WebAssembly com vários núcleos / um só), `sw.js` (cabeçalhos que liberam os núcleos no GitHub Pages). Código-fonte e build em `solver/fonte` (AGPL: manter público).
+- Solver só do flop em diante e com dois jogadores. Limite de apostas por rua em `trabalho.js` (memória e tempo).
+- Cartas no texto (A♠) viram imagem em `pintar()`, no `app.js`.

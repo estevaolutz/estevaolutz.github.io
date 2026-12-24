@@ -1,0 +1,5 @@
+use solver_poker::Jogo; use postflop_solver::Range; use std::time::Instant;
+fn main(){let o:Range="JJ-22,AJs-A2s,K7s+,Q8s+,J8s+,T7s+,97s+,86s+,75s+,65s,54s,AJo-A8o,KTo+,QTo+,JTo".parse().unwrap();let i:Range="22+,A2s+,K5s+,Q8s+,J8s+,T8s+,97s+,87s,76s,65s,54s,A5o+,KTo+,QTo+,JTo".parse().unwrap();
+ for (n,b,f,t,r,m) in [("A7c 1/1/1",vec![50u8,21,4],"50%","66%","66%",[1,1,1]),("2/1/1",vec![50,21,4],"50%","66%","66%",[2,1,1]),("2 tam 2/2/1",vec![50,21,4],"33%,75%","66%","66%",[2,2,1]),("2 tons 2 tam 2/1/1",vec![50,22,4],"33%,75%","66%","66%",[2,1,1])]{
+ let z=Instant::now();let mut j=Jogo::new(o.raw_data(),i.raw_data(),&b,55,975,f,t,r,"3x",m[0],m[1],m[2],"").unwrap();println!("{n}: {:.0} MB / {:.0} MB; montar {:.1}s",j.memoria(false)/1e6,j.memoria(true)/1e6,z.elapsed().as_secs_f32());
+ let z=Instant::now();j.alocar(j.memoria(false)>3.5e9);let mut k=0;loop{j.passo();k+=1;if k%10==0{let e=j.explorabilidade()/55.0*100.0;let s=z.elapsed().as_secs_f32();if k%40==0||e<1.0{println!("  {k}: {s:.1}s {e:.2}%")}if e<1.0||s>50.0{break}}}}}

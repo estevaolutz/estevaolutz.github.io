@@ -10,7 +10,7 @@ App.Solver=Solver;
 const NOME={fold:'Desistir',check:'Passar',call:'Pagar',bet:'Apostar',raise:'Aumentar para',allin:'All-in,'};
 let emB=false; /* no treino os valores aparecem em bb; na mesa, em fichas */
 const rot=a=>{const[t,v]=a.split(':');return NOME[t]+(+v?' '+(emB?num(v/10,1)+' bb':num(+v)):'')};App.rotulo=rot;
-const cores=ac=>{let k=0;const q=['#e58a96','#c4243a','#8d1428','#5c0a18'];return ac.map(a=>a.startsWith('fold')?'#a9b4c6':/^(check|call)/.test(a)?'#197a4c':a.startsWith('allin')?'#3a0610':q[Math.min(k++,3)])};
+const cores=ac=>{let k=0;const q=['#e58a96','#c4243a','#8d1428','#6a1020'];return ac.map(a=>a.startsWith('fold')?'#5b6577':/^(check|call)/.test(a)?'#1c8a52':a.startsWith('allin')?'#7b4bd1':q[Math.min(k++,3)])};
 const acha=(no,m)=>no.maos.findIndex(x=>(x[0]===m[0]&&x[1]===m[1])||(x[0]===m[1]&&x[1]===m[0]));
 const indice=(ac,x)=>{const[t,v]=x.split(':'),i=ac.indexOf(x);if(i>=0)return i;if(['check','call','fold'].includes(t))return ac.findIndex(y=>y.startsWith(t));let m=-1,d=1e9;ac.forEach((y,k)=>{const z=+y.split(':')[1];if(z&&Math.abs(z-v)<d){d=Math.abs(z-v);m=k}});return m};
 /* lê a resposta do solver para a mão do jogador */

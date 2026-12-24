@@ -1,0 +1,9 @@
+# Treinador de Poker
+App estático, sem dependências. Fichas fictícias; análise só de sessões encerradas (nunca ajuda durante mão real).
+- `engine.js` regras, robôs, conselheiro (`node teste-motor.js`); robôs e conselho só usam o que o lugar vê.
+- `analysis.js` importa históricos PokerStars (inglês) e GGPoker (`node teste-analise.js`). Formatos ainda não confirmados com arquivo real.
+- `course.js`, `tournaments.js`, `reality.js` conteúdo. Torneio novo só com `sourceUrl`; campo sem fonte fica `null`.
+- `app.js` navegação, curso, torneios, banca, plano; `mesa.js`, `treinos.js`, `analise.js` telas.
+- Dados do usuário no localStorage: `treinador-poker-v1` e `treinador-poker-maos`.
+- F é tela cheia (`/lib/voltar.js`).
+- Pendente: conferir a MP 1.394/2026 (prazo 4/mar/2027), salas que aceitam o Brasil, imposto, BSOP Millions 2025/2026 e KSOP.

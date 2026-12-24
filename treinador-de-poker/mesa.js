@@ -1,0 +1,50 @@
+'use strict';
+(()=>{const {esc,num,carta,registrar,mem,salvar}=App,E=window.PokerEngine;
+const RUA={preflop:'Pré-flop',flop:'Flop',turn:'Turn',river:'River'},AC={fold:'Desistir',check:'Passar',call:'Pagar',bet:'Apostar',raise:'Aumentar',allin:'All-in'},FEZ={fold:'desistiu',check:'passou',call:'pagou',bet:'apostou',raise:'aumentou para',allin:'foi all-in com'};
+const cfg=Object.assign({modo:'cash',lugares:6,stack:100,dica:'depois',vel:700},mem.mesa||{});
+let t=null,tm=0,el=null,adv=null,fala='',maos=0,parcial=[],inv=0,fim='',vivo=false,recompra=0;
+const niveis=[[5,10],[10,20],[15,30],[25,50],[50,100],[75,150],[100,200],[150,300],[200,400],[300,600],[500,1000]];
+const q=s=>el.querySelector(s);
+const nomeAc=(a,v)=>AC[a]+(v&&a!=='fold'&&a!=='check'?' '+num(v):'');
+function sentar(){const ids=Object.keys(E.BOT_PROFILES).sort(()=>Math.random()-.5);t=E.createTable({seats:cfg.lugares,stack:cfg.stack*10,sb:5,bb:10,ante:0,bots:Array.from({length:cfg.lugares},(_,i)=>i?ids[(i-1)%ids.length]:null)});maos=0;inv=cfg.stack*10;parcial=[];fim='';nova()}
+function nova(){clearTimeout(tm);if(!t)return;fim='';fala='';parcial=[];
+ if(cfg.modo==='cash')t.state.players.forEach(p=>{if(p.stack<=0){t.rebuy(p.seat,cfg.stack*10);if(!p.seat)inv+=cfg.stack*10}});
+ else{const n=niveis[Math.min(niveis.length-1,Math.floor(maos/8))];if(n[1]!==t.state.bb)t.setBlinds({sb:n[0],bb:n[1]});if(t.state.players[0].stack<=0)return;}
+ if(t.startHand()===null){desenhar();return}maos++;passo()}
+function passo(){clearTimeout(tm);adv=null;const s=t.state;
+ if(s.handOver){acabou();desenhar();return}
+ if(s.toAct===0){adv=E.advise(t,0);desenhar();return}
+ desenhar();tm=setTimeout(()=>{if(!vivo||!t)return;t.botAct();passo()},s.players[0].folded?Math.min(140,cfg.vel):cfg.vel)}
+function agir(type,amount){if(!adv||t.state.toAct!==0)return;const st=t.state.street,g=E.gradeDecision(adv,{type,amount});
+ try{t.act({type,amount})}catch(e){fala=`<p class="mau">${esc(e.message)}</p>`;desenhar();return}
+ parcial.push({st,g,adv,type,amount});mem.decisoes.push({d:Date.now(),s:g.score,c:g.concepts||[],st,p:adv.context.position});salvar();
+ if(cfg.dica!=='fim')fala=nota(parcial.at(-1));passo()}
+const nota=x=>`<p><b class="${x.g.score>=85?'bom':x.g.score<=30?'mau':''}">${esc(RUA[x.st])}: ${esc(x.g.label)}</b><br>Você: ${esc(nomeAc(x.type,x.amount))}. Sugestão: ${esc(nomeAc(x.adv.action,x.adv.amount))}.</p><p>${esc(x.g.explanation)}</p>`;
+function acabou(){const w=t.state.winners;fim=w.map(x=>`${esc(x.name)} ganhou ${num(x.amount)}${x.hand?' com '+esc(x.hand.toLowerCase()):''}`).join('. ')+'.'}
+function lugar(i,n){const m=innerWidth<=900,a=Math.PI/2+i/n*2*Math.PI;return[50+(m?39:43)*Math.cos(a),50+(m?43:44)*Math.sin(a)]}
+function conselho(){if(!adv)return'';return`<p><b>${esc(nomeAc(adv.action,adv.amount))}</b> <span class="sub">confiança de ${num(adv.confidence*100)}%</span></p><p class="peq">Sua chance estimada no pote: ${num(adv.equity*100)}%.${adv.context.toCall?` Preço para pagar: ${num(adv.potOdds*100)}%.`:''}</p><ul>${adv.reasons.map(r=>`<li>${esc(r)}</li>`).join('')}</ul><p class="sub peq">${esc(E.DISCLAIMER)}</p>`}
+function perfil(){const d=mem.decisoes;if(d.length<20)return`<p class="sub">Jogue ${20-d.length} decisões para ver seus pontos fracos.</p>`;const c={};d.slice(-500).forEach(x=>x.c.forEach(k=>{(c[k]=c[k]||[0,0])[0]+=x.s;c[k][1]++}));const r=Object.entries(c).filter(x=>x[1][1]>=8).map(([k,v])=>[k,v[0]/v[1],v[1]]).sort((a,b)=>a[1]-b[1]).slice(0,3);
+ return`<p>Média de ${num(d.slice(-500).reduce((s,x)=>s+x.s,0)/Math.min(500,d.length))} pontos nas últimas ${num(Math.min(500,d.length))} decisões.</p>${r.length?'<p>Estude primeiro:</p><ul>'+r.map(x=>`<li>${esc((E.CONCEPTS[x[0]]||{}).title||x[0])}: ${num(x[1])} pontos em ${x[2]} decisões</li>`).join('')+'</ul>':''}`}
+function desenhar(){if(!vivo)return;const s=t.state,n=s.players.length,h=t.viewFor(0).hole||[],eu=s.players[0],L=s.toAct===0&&!s.handOver?t.legalActions():null;
+ const pl=s.players.map((p,i)=>{const[x,y]=lugar(i,n),cs=p.out?'':i===0?h.map(c=>carta(c)).join(''):p.shown?p.shown.map(c=>carta(c,1)).join(''):p.folded?'':carta('',1)+carta('',1);const la=p.lastAction;
+  return`<div class="lug ${s.toAct===i&&!s.handOver?'vez':''} ${p.folded||p.out?'fora':''}" style="left:${x}%;top:${y}%"><div class="cs">${cs}</div><div class="placa" title="${p.profileId?esc(E.BOT_PROFILES[p.profileId].name+': '+E.BOT_PROFILES[p.profileId].description):''}"><b>${esc(p.name)}</b>${p.out?'eliminado':num(p.stack)}${s.button===i?'<span class="dl" title="Botão">D</span>':''}</div><div class="apo">${p.bet?num(p.bet):la&&la.type==='check'&&!s.handOver?'passou':p.folded&&!p.out?'desistiu':''}</div></div>`}).join('');
+ let ac='';
+ if(L){const ps=L.canRaise?[...new Set([L.minTo,...[.33,.66,1].map(f=>Math.round(L.currentBet+(L.pot+L.toCall)*f)),L.maxTo].map(v=>Math.max(L.minTo,Math.min(L.maxTo,v))))]:[];const ini=adv&&['bet','raise'].includes(adv.action)&&cfg.dica==='antes'?adv.amount:ps[0];const tp=L.currentBet?'raise':'bet';
+  ac=`<div class="lin">${L.canCheck?'<button class="bt p" data-a="check">Passar</button>':`<button class="bt" data-a="fold">Desistir</button><button class="bt p" data-a="call">Pagar ${num(L.toCall)}</button>`}${L.canRaise?`<button class="bt p" data-a="${tp}">${AC[tp]} <span id="vl">${num(ini)}</span></button>`:''}</div>${L.canRaise?`<div class="lin"><input type="range" id="val" aria-label="Valor da aposta" min="${L.minTo}" max="${L.maxTo}" step="1" value="${ini}">${ps.map((v,i)=>`<button class="bt" style="flex:0 1 auto" data-v="${v}">${v===L.maxTo?'All-in':i===0?'Mínimo':num(v)}</button>`).join('')}</div>`:''}`}
+ else if(s.handOver){const perdeu=cfg.modo==='torneio'&&eu.stack<=0,vivos=s.players.filter(p=>p.stack>0).length,ganhou=cfg.modo==='torneio'&&vivos===1&&!perdeu;ac=`<p aria-live="polite"><b>${fim}</b>${perdeu?` Você terminou em ${vivos+1}º lugar.`:ganhou?' Você venceu o torneio.':''}</p><div class="lin"><button class="bt p" data-n="${perdeu||ganhou?'mesa':'mao'}">${perdeu||ganhou?'Jogar outro torneio':'Próxima mão'}</button></div>`}
+ else ac=`<p class="sub">Vez de ${esc(s.players[s.toAct]?.name||'')}.</p>`;
+ const res=eu.stack+(s.handOver?0:eu.total)-inv;
+ const fimNotas=s.handOver&&parcial.length?`<section><h2>Sua mão, decisão por decisão</h2>${parcial.map(nota).join('')}</section>`:'';
+ q('#jg').innerHTML=`<div><div class="feltro"><div class="meio"><div class="bordo">${s.board.map(c=>carta(c)).join('')}</div><div class="pote">Pote ${num(s.handOver?s.winners.reduce((a,w)=>a+w.amount,0):s.pot)}</div><div class="peq">${esc(RUA[s.street])}, blinds ${num(s.sb)}/${num(s.bb)}</div></div>${pl}</div><div class="acoes">${ac}</div></div>
+ <div class="lado">${L&&cfg.dica==='antes'?`<section><h2>Conselho</h2>${conselho()}</section>`:L?`<section><button class="bt" id="ped">Pedir conselho</button><div id="cn"></div></section>`:''}${fimNotas||(fala?`<section><h2>Última decisão</h2>${fala}</section>`:'')}<section><h2>Seu jogo</h2>${cfg.modo==='cash'?`<p>${num(maos)} ${maos===1?'mão':'mãos'}, <b class="${res>=0?'bom':'mau'}">${num(res/s.bb,1)} bb</b> nesta mesa.</p>`:`<p>Mão ${num(maos)}. Os blinds sobem a cada 8 mãos.</p>`}${perfil()}</section><section><h2>Adversários</h2><div class="diario">${s.players.slice(1).filter(p=>!p.out).map(p=>{const b=E.BOT_PROFILES[p.profileId];return`<p><b>${esc(p.name)}</b>, ${esc(b.name)}<br>${esc(b.counter)}</p>`}).join('')}</div></section>${t.log?`<section><h2>Histórico da mão</h2><div class="diario">${t.log.actions.map(a=>`${esc(a.name)} ${FEZ[a.type]}${a.to&&['bet','raise','call'].includes(a.type)?' '+num(a.type==='call'?a.added:a.to):''}`).join('<br>')||'Ninguém agiu ainda.'}</div></section>`:''}</div>`}
+registrar('mesa','Mesa',e=>{el=e;vivo=true;
+ el.innerHTML=`<div class="lin" id="cf" style="margin-bottom:1rem"><label class="campo">Jogo<select name="modo"><option value="cash">Cash</option><option value="torneio">Torneio de uma mesa</option></select></label><label class="campo">Lugares<select name="lugares">${[2,3,4,5,6,7,8,9].map(n=>`<option>${n}</option>`).join('')}</select></label><label class="campo">Fichas<select name="stack">${[20,40,100,200].map(n=>`<option value="${n}">${n} bb</option>`).join('')}</select></label><label class="campo">Conselho<select name="dica"><option value="antes">Antes de cada decisão</option><option value="depois">Depois de cada decisão</option><option value="fim">Só no fim da mão</option></select></label><label class="campo">Ritmo<select name="vel"><option value="1100">Calmo</option><option value="700">Normal</option><option value="150">Rápido</option></select></label><button class="bt" id="nm" style="align-self:end">Nova mesa</button></div><div class="jogo" id="jg"></div><p class="sub peq" style="margin-top:1rem">Fichas fictícias. Teclas: D desiste, P passa ou paga, A aposta ou aumenta, espaço joga a próxima mão.</p>`;
+ el.querySelectorAll('#cf select').forEach(s=>{s.value=cfg[s.name];s.onchange=()=>{cfg[s.name]=['modo','dica'].includes(s.name)?s.value:+s.value;mem.mesa=cfg;salvar();if(['modo','lugares','stack'].includes(s.name))sentar();else desenhar()}});
+ q('#nm').onclick=sentar;
+ q('#jg').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;if(b.dataset.a){const a=b.dataset.a;agir(a,a==='bet'||a==='raise'?+q('#val').value:undefined)}else if(b.dataset.v){q('#val').value=b.dataset.v;q('#vl').textContent=num(+b.dataset.v)}else if(b.dataset.n)b.dataset.n==='mesa'?sentar():nova();else if(b.id==='ped')q('#cn').innerHTML=conselho()};
+ q('#jg').oninput=ev=>{if(ev.target.id==='val')q('#vl').textContent=num(+ev.target.value)};
+ if(t){passo()}else sentar()});
+App.secoes.mesa.sair=()=>{vivo=false;clearTimeout(tm)};
+addEventListener('resize',()=>{if(vivo&&t&&t.state.toAct!==0)desenhar()});
+addEventListener('keydown',ev=>{if(!vivo||!t||ev.ctrlKey||ev.metaKey||ev.altKey||ev.repeat||/INPUT|SELECT|TEXTAREA/.test(ev.target.tagName))return;const k=ev.key.toLowerCase();const b=k==='d'?q('[data-a=fold]'):k==='p'?q('[data-a=check],[data-a=call]'):k==='a'?q('[data-a=bet],[data-a=raise]'):k===' '&&ev.target.tagName!=='BUTTON'?q('[data-n]'):null;if(b){ev.preventDefault();b.click()}});
+})();

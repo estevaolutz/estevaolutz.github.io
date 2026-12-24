@@ -8,9 +8,16 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const url=u=>/^https?:\/\//i.test(u||'')?u:'';
 const lk=(u,t)=>url(u)?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`:esc(t);
 const num=(n,d=0)=>n==null||!isFinite(n)?'–':Number(n).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
-const S={s:'♠',h:'♥',d:'♦',c:'♣'},NS={s:'espadas',h:'copas',d:'ouros',c:'paus'};
-const carta=(c,m)=>c?`<span class="carta ${c[1]} ${m?'m':''}" role="img" aria-label="${c[0]} de ${NS[c[1]]}">${c[0]==='T'?'10':c[0]}<small>${S[c[1]]}</small></span>`:`<span class="carta v ${m?'m':''}" role="img" aria-label="carta fechada"></span>`;
+const NS={s:'espadas',h:'copas',d:'ouros',c:'paus'};
+const PIP={h:'M0 9C-13 0-11-9-5.5-9C-2.5-9 0-7 0-4.500C0-7 2.500-9 5.500-9C11-9 13 0 0 9Z',d:'M0-10.500L8 0L0 10.500L-8 0Z',s:'M0-10C12-1 10.500 6 5.500 6C3.500 6 1.800 5 1.200 3.500L3.500 10H-3.500L-1.200 3.500C-1.800 5-3.500 6-5.500 6C-10.500 6-12-1 0-10Z',c:'M0-10A4.700 4.700 0 0 1 4.200-3.200A4.700 4.700 0 1 1 1.200 3.500L3.500 10H-3.500L-1.200 3.500A4.700 4.700 0 1 1-4.200-3.200A4.700 4.700 0 0 1 0-10Z'};
+const NR={A:'Ás',K:'Rei',Q:'Dama',J:'Valete',T:'10'};
+/* m: 1 = pequena, 't' = no meio do texto */
+const carta=(c,m)=>{const k=m==='t'?'t':m?'m':'';return c?`<span class="carta ${c[1]} ${k}" role="img" aria-label="${NR[c[0]]||c[0]} de ${NS[c[1]]}"><svg viewBox="0 0 60 84" aria-hidden="true"><rect x="1.500" y="1.500" width="57" height="81" rx="7"/><text x="${c[0]==='T'?25:22}" y="37" text-anchor="middle" ${c[0]==='T'?'textLength="38" lengthAdjust="spacingAndGlyphs"':''}>${c[0]==='T'?'10':c[0]}</text><path transform="translate(38 61) scale(1.600)" d="${PIP[c[1]]}"/></svg></span>`:`<span class="carta v ${k}" role="img" aria-label="carta fechada"></span>`};
 const paras=t=>Array.isArray(t)?t.map(paras).join(''):String(t||'').split(/\n\s*\n/).map(p=>`<p>${esc(p).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>')}</p>`).join('');
+/* no texto, "A♠" vira a imagem da carta; um naipe sozinho ganha a cor dele */
+const NC={'♠':'s','♥':'h','♦':'d','♣':'c'};
+function pintar(raiz){const w=document.createTreeWalker(raiz,NodeFilter.SHOW_TEXT,{acceptNode:n=>/[♠♥♦♣]/.test(n.data)&&!n.parentElement.closest('.np,textarea,option,script')?1:2}),ns=[];while(w.nextNode())ns.push(w.currentNode);
+ ns.forEach(n=>{const f=document.createElement('template');f.innerHTML=esc(n.data).replace(/(10|[2-9TJQKA])?([♠♥♦♣])[\uFE0E\uFE0F]?/g,(m,r,s)=>r?carta((r==='10'?'T':r)+NC[s],'t'):`<span class="np ${NC[s]}">${s}\uFE0E</span>`);n.replaceWith(f.content)})}
 const tela=()=>document.getElementById('tela');
 const secoes={};let atual='';
 const registrar=(id,nome,f)=>secoes[id]={nome,f};
@@ -20,7 +27,7 @@ function abrir(id,arg){if(!secoes[id])id='mesa';if(atual&&secoes[atual].sair)sec
  tela().innerHTML='';secoes[id].f(tela(),arg);scrollTo(0,0)}
 function iniciar(){const ordem=['mesa','treinos','curso','analise','torneios','banca','plano'];
  const nav=document.getElementById('nav');nav.innerHTML=ordem.filter(i=>secoes[i]).map(i=>`<button data-s="${i}">${secoes[i].nome}</button>`).join('');
- nav.onclick=e=>{const b=e.target.closest('button');if(b)abrir(b.dataset.s)};abrir(location.hash.slice(1)||'mesa')}
+ nav.onclick=e=>{const b=e.target.closest('button');if(b)abrir(b.dataset.s)};new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1)pintar(n);else if(n.nodeType===3&&n.parentElement)pintar(n.parentElement)}).observe(tela(),{childList:true,subtree:true});abrir(location.hash.slice(1)||'mesa')}
 
 /* Curso */
 registrar('curso','Curso',(el,ini)=>{const C=window.POKER_COURSE;const ls=C.modules.flatMap(m=>m.lessons);

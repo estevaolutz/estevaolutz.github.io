@@ -10,3 +10,4 @@ App estático, sem dependências. Fichas fictícias; análise só de sessões en
 - `solver.js` (telas), `solver/trabalho.js` (worker), `solver/mt` e `solver/st` (WebAssembly com vários núcleos / um só), `sw.js` (cabeçalhos que liberam os núcleos no GitHub Pages). Código-fonte e build em `solver/fonte` (AGPL: manter público).
 - Solver só do flop em diante e com dois jogadores. Limite de apostas por rua em `trabalho.js` (memória e tempo).
 - Cartas no texto (A♠) viram imagem em `pintar()`, no `app.js`.
+- `som.js` sons sintetizados (Web Audio): `App.som(nome,{pan,em,g})`, volume em `mem.som`; M liga e desliga.

@@ -27,12 +27,12 @@ function abrir(id,arg){if(!secoes[id])id='mesa';if(atual&&secoes[atual].sair)sec
  document.body.dataset.s=id;document.body.dataset.feltro=(mem.mesa||{}).feltro||'verde';tela().innerHTML='';secoes[id].f(tela(),arg);scrollTo(0,0)}
 function iniciar(){const ordem=['mesa','sessao','treinos','curso','analise','torneios','banca','plano','conta'];
  const nav=document.getElementById('nav');nav.innerHTML=ordem.filter(i=>secoes[i]).map(i=>`<button data-s="${i}">${secoes[i].nome}</button>`).join('');
- nav.onclick=e=>{const b=e.target.closest('button');if(b)abrir(b.dataset.s)};new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1)pintar(n);else if(n.nodeType===3&&n.parentElement)pintar(n.parentElement)}).observe(tela(),{childList:true,subtree:true});abrir(location.hash.slice(1)||'mesa')}
+ nav.onclick=e=>{const b=e.target.closest('button');if(b)abrir(b.dataset.s)};new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes){const x=n.nodeType===1?n:n.nodeType===3?n.parentElement:null;if(x){pintar(x);App.siglas&&App.siglas(x)}}}).observe(tela(),{childList:true,subtree:true});abrir(location.hash.slice(1)||'mesa')}
 
 /* Curso */
 registrar('curso','Curso',(el,ini)=>{const C=window.POKER_COURSE;const ls=C.modules.flatMap(m=>m.lessons);
  el.innerHTML=`<div class="curso"><aside class="indice"></aside><article class="licao"></article></div>`;const ind=el.querySelector('.indice'),art=el.querySelector('.licao');let at=ini||ls.find(l=>!mem.feitas[l.id])?.id||ls[0].id;
- const extras={_livros:'Livros',_jogadores:'Jogadores e professores',_glossario:'Glossário'};
+ const extras={_livros:'Livros',_jogadores:'Jogadores e professores',_glossario:'Glossário',_guia:'Posições e equidade'};
  function indice(){ind.innerHTML=C.modules.map(m=>`<h3 style="margin:.9rem .5rem .2rem">${esc(m.title)}</h3>`+m.lessons.map(l=>`<button data-l="${esc(l.id)}" class="${l.id===at?'at':''} ${mem.feitas[l.id]?'ok':''}">${esc(l.title)}</button>`).join('')).join('')+'<h3 style="margin:.9rem .5rem .2rem">Consulta</h3>'+Object.entries(extras).map(([k,v])=>`<button data-l="${k}" class="${k===at?'at':''}">${v}</button>`).join('')}
  function licao(){indice();
   if(at==='_livros'){art.innerHTML='<h1>Livros</h1><p class="sub">O treinador ensina as ideias pelas quais cada livro é conhecido, com outras palavras. Não substitui a leitura.</p>'+C.books.map(b=>`<h3>${lk(b.url,b.title)}</h3><p><span class="sub">${esc(b.author)}${b.year?', '+esc(b.year):''}</span><br>${esc(b.whatItTeaches)}<br>${esc(b.whenToRead)}</p>`).join('');return}
@@ -43,7 +43,7 @@ registrar('curso','Curso',(el,ini)=>{const C=window.POKER_COURSE;const ls=C.modu
   const qz=art.querySelector('.qz');(l.quiz||[]).forEach(q=>{const d=document.createElement('div');d.innerHTML=`<p><b>${esc(q.q)}</b></p>${q.options.map((o,i)=>`<button class="bt op" data-i="${i}">${esc(o)}</button>`).join('')}<p class="pq" hidden></p>`;const ok=typeof q.answer==='number'?q.answer:q.options.indexOf(q.answer);
    d.onclick=e=>{const b=e.target.closest('.op');if(!b||b.disabled)return;d.querySelectorAll('.op').forEach((x,i)=>{x.disabled=true;if(i===ok)x.classList.add('certo')});if(+b.dataset.i!==ok)b.classList.add('errado');const w=d.querySelector('.pq');w.hidden=false;w.textContent=q.why};qz.append(d)});
   art.querySelector('[data-prox]').onclick=()=>{mem.feitas[l.id]=1;salvar();const n=ls[ls.indexOf(l)+1];if(n)at=n.id;licao();scrollTo(0,0)}}
- ind.onclick=e=>{const b=e.target.closest('button');if(b){at=b.dataset.l;licao();scrollTo(0,0)}};licao()});
+ ind.onclick=e=>{const b=e.target.closest('button');if(b?.dataset.l==='_guia')return abrir('guia',{de:'curso'});if(b){at=b.dataset.l;licao();scrollTo(0,0)}};licao()});
 
 /* Torneios */
 registrar('torneios','Torneios',el=>{const T=window.POKER_TOURNAMENTS,ev=T.events;const op=k=>[...new Set(ev.map(e=>e[k]).filter(x=>x!=null))].sort((a,b)=>k==='year'?b-a:String(a).localeCompare(b));

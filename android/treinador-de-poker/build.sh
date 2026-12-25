@@ -2,7 +2,7 @@
 # Monta o APK com as ferramentas do Android SDK, sem Gradle.
 # Uso: build.sh <pasta do site> <pasta da chave> <apk de saída>
 set -euo pipefail
-SITE=$(cd "$1" && pwd); mkdir -p "$2"; CH=$(cd "$2" && pwd); OUT=$3
+SITE=$(cd "$1" && pwd); mkdir -p "$2"; CH=$(cd "$2" && pwd); OUT="$(cd "$(dirname "$3")" && pwd)/$(basename "$3")"
 cd "$(dirname "$0")"
 VC=$(cat versao.txt)
 SDK=${ANDROID_HOME:-${ANDROID_SDK_ROOT:?defina ANDROID_HOME}}

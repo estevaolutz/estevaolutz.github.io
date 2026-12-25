@@ -3,7 +3,7 @@ const App=(()=>{
 const CH='treinador-poker-v1';
 let mem={feitas:{},quiz:{},decisoes:[],treinos:{},banca:[],reserva:0};
 try{mem=Object.assign(mem,JSON.parse(localStorage.getItem(CH)||'{}'))}catch(e){}
-const salvar=()=>{if(mem.decisoes.length>3000)mem.decisoes=mem.decisoes.slice(-3000);try{localStorage.setItem(CH,JSON.stringify(mem))}catch(e){}};
+const salvar=()=>{if(mem.decisoes.length>3000)mem.decisoes=mem.decisoes.slice(-3000);try{localStorage.setItem(CH,JSON.stringify(mem))}catch(e){}window.App&&App.aoSalvar&&App.aoSalvar()};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const url=u=>/^https?:\/\//i.test(u||'')?u:'';
 const lk=(u,t)=>url(u)?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`:esc(t);
@@ -25,7 +25,7 @@ function abrir(id,arg){if(!secoes[id])id='mesa';if(atual&&secoes[atual].sair)sec
  document.querySelectorAll('#nav button').forEach(b=>b.dataset.s===id?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
  try{history.replaceState(null,'',location.pathname+location.search+'#'+id)}catch(e){}
  document.body.dataset.s=id;document.body.dataset.feltro=(mem.mesa||{}).feltro||'verde';tela().innerHTML='';secoes[id].f(tela(),arg);scrollTo(0,0)}
-function iniciar(){const ordem=['mesa','treinos','curso','analise','torneios','banca','plano'];
+function iniciar(){const ordem=['mesa','sessao','treinos','curso','analise','torneios','banca','plano'];
  const nav=document.getElementById('nav');nav.innerHTML=ordem.filter(i=>secoes[i]).map(i=>`<button data-s="${i}">${secoes[i].nome}</button>`).join('');
  nav.onclick=e=>{const b=e.target.closest('button');if(b)abrir(b.dataset.s)};new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1)pintar(n);else if(n.nodeType===3&&n.parentElement)pintar(n.parentElement)}).observe(tela(),{childList:true,subtree:true});abrir(location.hash.slice(1)||'mesa')}
 

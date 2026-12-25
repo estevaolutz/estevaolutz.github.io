@@ -29,14 +29,14 @@ function explicar(no,r){const c=cores(no.acoes),k=no.maos.length,W=no.w.reduce((
 App.explicarSolver=explicar;App.lerSolver=ler;
 const barra=(d,txt)=>{d.innerHTML=`<p>${txt}</p><progress max="100" value="0" style="width:100%"></progress><p class="sub peq" data-e>Preparando o solver.</p>`;return p=>{const x=d.querySelector('progress');if(!x)return;x.value=Math.min(97,p.it/50*100);d.querySelector('[data-e]').textContent=`${num(p.it)} rodadas em ${num(p.s)} s. ${p.e<100?`Margem de erro: ${num(p.e,1)}% do pote.`:''}`}};App.barraSolver=barra;
 const comMao=(l,m)=>l.some(x=>x.includes(m[0])&&x.includes(m[1]))?l:[...l,[m[0],m[1],.05]];
+/* resolve uma decisão e devolve quanto ela custou */
+App.solverDecisao=async(f,x,av)=>{emB=false;const c={oop:f.oop.combos,ip:f.ip.combos,mesa:f.mesa,pote:f.pote,stack:f.stack,linha:f.linha,alvo:1},lado=f.eu?'ip':'oop';c[lado]=comMao(c[lado],f.mao);
+ const feita=x?(x.type==='check'||x.type==='call'||x.type==='fold'?x.type+':0':(x.amount>=f.stack||x.type==='allin'?'allin:'+f.stack:x.type+':'+x.amount)):null;if(feita&&/^(bet|raise)/.test(feita))c.linha=[...f.linha,feita];
+ const r=await Solver.resolver(c,av),no=await Solver.no(f.linha),l=ler(no,f.mao,feita,f.bb);return{r,l,perda:l.perda,html:explicar(no,l)}};
 /* consulta na mesa: resolve a rua atual com os ranges estimados pelas ações */
 App.consultar=async(d,f,x)=>{if(typeof f==='string'){d.innerHTML=`<p>${esc(f)}</p>`;return}
  emB=false;Solver.parar();const av=barra(d,f.mesa.length===3?'Calculando o flop inteiro, até o river.':'Calculando.');
- try{const c={oop:f.oop.combos,ip:f.ip.combos,mesa:f.mesa,pote:f.pote,stack:f.stack,linha:f.linha,alvo:1};const lado=f.eu?'ip':'oop';c[lado]=comMao(c[lado],f.mao);
-  const feita=x?(x.type==='check'||x.type==='call'||x.type==='fold'?x.type+':0':(x.amount>=f.stack||x.type==='allin'?'allin:'+f.stack:x.type+':'+x.amount)):null;
-  if(feita&&/^(bet|raise)/.test(feita))c.linha=[...f.linha,feita];
-  const r=await Solver.resolver(c,av),no=await Solver.no(f.linha);
-  const l=ler(no,f.mao,feita,f.bb);d.innerHTML=explicar(no,l)+`<p class="sub peq">Margem de erro de ${num(r.e,1)}% do pote, em ${num(r.s,1)} s. As mãos de cada um são estimadas pelas ações: ${esc(f.oop.desc)} contra ${esc(f.ip.desc)}.${r.simples?' Usei menos tamanhos de aposta para caber na memória.':''}${r.nucleos===1?' Usando um núcleo só. No Chrome do computador, fica bem mais rápido.':''}</p>`;
+ try{const {r,l,html}=await App.solverDecisao(f,x,av);d.innerHTML=html+`<p class="sub peq">Margem de erro de ${num(r.e,1)}% do pote, em ${num(r.s,1)} s. As mãos de cada um são estimadas pelas ações: ${esc(f.oop.desc)} contra ${esc(f.ip.desc)}.${r.simples?' Usei menos tamanhos de aposta para caber na memória.':''}${r.nucleos===1?' Usando um núcleo só. No Chrome do computador, fica bem mais rápido.':''}</p>`;
   if(x){(mem.solver=mem.solver||[]).push({d:Date.now(),st:x.st,p:l.perda});salvar()}
  }catch(e){if(e.message!=='parado'&&d.isConnected)d.innerHTML=`<p class="mau">O solver não conseguiu calcular: ${esc(e.message)}</p>`}};
 

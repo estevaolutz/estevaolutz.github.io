@@ -14,3 +14,6 @@ App estático, sem dependências. Fichas fictícias; análise só de sessões en
 - `celular/` versão para telefone: usa os mesmos arquivos (`<base href="../">`, `body.cel`) mais `celular.css` e `celular.js`. Mudança na mesa vale para as duas; testar as duas. A página principal manda telefones para lá (`?computador` impede).
 - `sw.js` também guarda o app para uso sem internet (rede primeiro). Arquivo novo entra na lista L.
 - No telefone o solver usa menos memória (`leve`, em `trabalho.js`).
+- `sessao.js` análise da partida e treino que nasce dela (`mem.sessoes`, `mem.refazer`, `mem.emCurso`); `App.avaliarMao` refaz uma mão real no motor para dar nota.
+- `analise.js` também lê a pasta do PokerStars (File System Access, só arquivos parados há 15 min); textos no IndexedDB `treinador-poker`.
+- `rivais.js` banco de adversários, só com mãos jogadas pelo usuário no PokerStars (GGPoker fora). `voz.js` comandos de voz (V liga); `App.entenderVoz(texto)` para testar.

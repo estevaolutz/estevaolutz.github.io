@@ -20,16 +20,16 @@ const diz=(t,k='')=>{const v=$('#vozt');if(v){v.textContent=t;v.className=k;v.hi
 const bot=s=>[...document.querySelectorAll(s)].find(b=>!b.disabled&&b.offsetParent!==null),rotulos=()=>[...document.querySelectorAll('#tela [data-j],#tela .op')].filter(b=>!b.disabled&&b.offsetParent!==null);
 const agora=()=>document.body.dataset.s==='mesa'?bot('[data-a],[data-n]'):['treinos','sessao'].includes(document.body.dataset.s)?rotulos()[0]||bot('#tp,#pc,#pm,#rp'):null;
 function fazer(c){const mesa=document.body.dataset.s==='mesa';if(c.c==='nao'){conf=0;diz('Cancelado.');return true}
- if(c.c==='sim'){if(!conf)return false;conf=0;const x=bot('[data-v]')&&[...document.querySelectorAll('[data-v]')].find(b=>b.textContent==='All-in');if(x)x.click();bot('[data-a=bet],[data-a=raise],[data-a=call]')?.click();return true}
+ if(c.c==='sim'){if(!conf)return false;conf=0;App.tamanhoAposta('max');bot('[data-a=bet],[data-a=raise],[data-a=call]')?.click();return true}
  if(c.c==='seguir'){const b=bot('[data-n],#tp,#pc,#pm,#rp');if(b){b.click();return true}diz('A mão ainda não terminou.');return true}
  if(c.c==='dica'){const b=bot('#ped');if(b){if(App.abrirPainel)App.abrirPainel();b.click()}else diz('Não há conselho para pedir agora.');return true}
  if(mesa){const a=s=>bot(`[data-a=${s}]`);
-  if(c.c==='fold'){if(a('fold'))a('fold').click();else diz('Você pode passar de graça. Diga passar.');return true}
+  if(c.c==='fold'){if(a('fold')&&!a('check'))a('fold').click();else diz('Você pode passar de graça. Diga passar.');return true}
   if(c.c==='check'){if(a('check'))a('check').click();else diz('Há uma aposta. Diga pagar ou desistir.');return true}
   if(c.c==='call'){if(a('call'))a('call').click();else diz('Não há aposta para pagar. Diga passar.');return true}
   const b=a('raise')||a('bet');if(c.c==='allin'){if(!b&&!a('call'))return false;conf=1;diz('All-in. Diga confirmar ou cancelar.','at');return true}
   if(!b){diz('Agora não dá para aumentar. Diga pagar ou desistir.');return true}
-  if(c.f){const p=[...document.querySelectorAll('[data-v]')].find(x=>x.textContent===c.f);if(!p){diz('Esse tamanho só vale depois do flop. Diga um valor.');return true}p.click()}
+  if(c.f){if(!App.tamanhoAposta({'1/3':1/3,'1/2':.5,'2/3':2/3,Pote:1}[c.f])){diz('Esse tamanho só vale depois do flop. Diga um valor.');return true}}
   else if(c.v!=null){const i=App.mesaInfo(),x=$('#vn'),v=Math.round(c.v*(c.bb||i.unid==='bb'?i.bb:1));if(v>+x.max){conf=1;diz('Isso é all-in. Diga confirmar ou cancelar.','at');return true}if(v<+x.min){diz(`O mínimo é ${x.min} fichas.`);return true}x.value=v;x.dispatchEvent(new Event('input',{bubbles:true}))}
   b.click();return true}
  const R=rotulos(),ini={fold:/^Desistir/,check:/^Passar/,call:/^Pagar/,allin:/^All-in/,aposta:/^(Apostar|Aumentar)/}[c.c];let l=R.filter(b=>ini.test(b.textContent.trim()));if(!l.length){diz('Essa opção não existe aqui.');return true}

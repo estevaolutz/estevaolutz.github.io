@@ -25,7 +25,7 @@ const EQ=['Equidade','<p>É a parte do pote que é sua, em média, se a mão fos
 /* cartão que abre ao tocar numa sigla */
 const K=document.createElement('div');K.id='sgc';K.hidden=true;K.setAttribute('role','dialog');document.body.append(K);let dono=null;
 const some=()=>{if(K.hidden)return false;K.hidden=true;dono=null;return true};App.fecharSigla=some;
-function abre(el){let g=el.dataset.g;if(dono===el)return some();dono=el;const eq=g==='eq',d=g==='D';if(d)g='BTN';const n=eq?0:+el.dataset.n||(['UTG+1'].includes(g)?9:g==='MP'?8:g==='UTG'?7:g==='BTN/SB'?2:6);
+function abre(el){let g=el.dataset.g;if(dono===el)return some();dono=el;const eq=g==='eq',d=g==='D';if(d)g='BTN';const n=eq?0:+el.dataset.lug||(['UTG+1'].includes(g)?9:g==='MP'?8:g==='UTG'?7:g==='BTN/SB'?2:6);
  K.innerHTML=eq?`<h3>${EQ[0]}</h3>${EQ[1]}<button class="bt p" data-ir="eq">Ver com exemplos</button> <button class="bt" data-x>Fechar</button>`:`<h3>${d?'D, a ficha do botão':`${g}, ${esc(P[g][0])}`}</h3>${d?'<p>Marca quem é o botão nesta mão. Ela anda um lugar a cada mão, no sentido do relógio.</p>':''}${sobre(g)}${mesa(n,g,false,true)}<button class="bt p" data-ir="${g}">Ver todas as posições</button> <button class="bt" data-x>Fechar</button>`;
  K.setAttribute('aria-label',eq?'Equidade':g);K.hidden=false;const r=el.getBoundingClientRect(),w=K.offsetWidth,h=K.offsetHeight;K.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2))+'px';K.style.top=(r.bottom+h+10<innerHeight?r.bottom+8:Math.max(8,r.top-h-8))+'px'}
 K.onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=b.dataset.ir;some();if(i){const de=document.body.dataset.s;App.abrir('guia',{p:i,de})}};

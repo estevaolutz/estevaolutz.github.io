@@ -17,3 +17,5 @@ App estático, sem dependências. Fichas fictícias; análise só de sessões en
 - `sessao.js` análise da partida e treino que nasce dela (`mem.sessoes`, `mem.refazer`, `mem.emCurso`); `App.avaliarMao` refaz uma mão real no motor para dar nota.
 - `analise.js` também lê a pasta do PokerStars (File System Access, só arquivos parados há 15 min); textos no IndexedDB `treinador-poker`.
 - `rivais.js` banco de adversários, só com mãos jogadas pelo usuário no PokerStars (GGPoker fora). `voz.js` comandos de voz (V liga); `App.entenderVoz(texto)` para testar.
+- `conta.js` conta e sincronização (Firebase por REST). Fica invisível enquanto `conta-config.js` tiver `null`; regras do Firestore em `fonte-conta/firestore.rules`. A união é por id/data (`App.unirProgresso`), aplicada no lugar.
+- Aplicativo Android: `android/treinador-de-poker/` (WebView com as páginas dentro). O APK é montado no MacBook, em `~/Projetos/Treinador de Poker/montar-apk.command`; a chave de assinatura fica só lá (`chave/`) e nunca vai para o repositório. Subir `versao.txt` a cada versão.

@@ -16,11 +16,14 @@ const REG=[['foldToCbet',55,40,'Desiste muito diante da aposta de continuação.
 ['cbetFlop',75,40,'Aposta quase sempre no flop. Pague mais e tome o pote quando ele parar no turn.','Só aposta no flop quando tem algo. Desista mais das mãos fracas.'],
 ['wtsd',34,20,'Vai muito ao showdown. Aposte por valor três ruas e não blefe.','Larga antes do showdown. Blefe mais no turn e no river.']];
 function conselhos(s){const o=[];for(const[k,hi,lo,a,b]of REG){const f=faixa(s[k]);if(!f||s[k].den<8)continue;if(f[0]>hi)o.push(a);else if(f[1]<lo)o.push(b)}return o}
+const L=[['vpip','Entra no pote'],['pfr','Aumenta antes do flop'],['threeBet','Reaumenta (3-bet)'],['foldTo3Bet','Desiste de 3-bet'],['foldBBvsSteal','Desiste do big blind contra roubo'],['cbetFlop','Aposta de continuação no flop'],['foldToCbet','Desiste da aposta de continuação'],['wtsd','Vai ao showdown'],['wsd','Ganha no showdown']];
 async function montar(){const t=await App.textoMaos(),c=t.length+':'+t.slice(-40);if(cache&&c===chave)return cache;const hs=A.parse(t).hands.filter(h=>h.hero&&h.site==='PokerStars'),m=new Map();
  hs.forEach(h=>h.seats.forEach(s=>{if(s.inHand&&s.name!==h.hero){const l=m.get(s.name)||m.set(s.name,[]).get(s.name);l.push(h)}}));
  cache=[...m].sort((a,b)=>b[1].length-a[1].length).slice(0,100).map(([n,l])=>{const s=A.stats(l.map(h=>visto(h,n)));let eu=0;l.forEach(h=>{const r=h.results[n]?.net||0;if(r*h.heroNet<0&&h.showdownPlayers?.length!==undefined)eu+=Math.sign(h.heroNet)*Math.min(Math.abs(r),Math.abs(h.heroNet))/h.blinds.bb});
-  return{n,q:l.length,s,t:tipo(s),c:conselhos(s),eu,ult:l.reduce((a,h)=>h.date>a?h.date:a,''),sh:l.filter(h=>h.shown[n]).map(h=>({c:h.shown[n],b:h.board})).slice(-12)}});chave=c;return cache}
-const L=[['vpip','Entra no pote'],['pfr','Aumenta antes do flop'],['threeBet','Reaumenta (3-bet)'],['foldTo3Bet','Desiste de 3-bet'],['foldBBvsSteal','Desiste do big blind contra roubo'],['cbetFlop','Aposta de continuação no flop'],['foldToCbet','Desiste da aposta de continuação'],['wtsd','Vai ao showdown'],['wsd','Ganha no showdown']];
+  return{n,q:l.length,s,t:tipo(s),c:conselhos(s),eu,ult:l.reduce((a,h)=>h.date>a?h.date:a,''),sh:l.filter(h=>h.shown[n]).map(h=>({c:h.shown[n]})).slice(-12)}});chave=c;
+ if(!cache.length)return cache=mem.fichas?.l||[];
+ /* resumo pequeno das fichas, para o outro aparelho também poder mostrar */
+ const nf=cache.slice(0,60).map(r=>({...r,s:{sampleSize:r.s.sampleSize,...Object.fromEntries(L.map(([k])=>[k,{num:r.s[k].num,den:r.s[k].den}]))}})),q=hs.length;if(mem.fichas?.q!==q){mem.fichas={d:Date.now(),q,l:nf};salvar()}return cache}
 registrar('rivais','Adversários',async(el,arg)=>{el.innerHTML='<h1>Adversários mais frequentes</h1><p class="nota">Estude com a sala fechada. Consultar estas fichas durante uma partida real pode violar as regras da sala.</p><div id="rl"><p class="sub">Lendo suas mãos.</p></div>';
  const R=await montar(),d=el.querySelector('#rl');if(!d.isConnected)return;mem.notas=mem.notas||{};
  if(!R.length){d.innerHTML='<p>Este banco usa as mãos do PokerStars que você jogou. Conecte a pasta ou abra um arquivo para começar.</p><button class="bt p" data-an>Conectar o PokerStars</button>';d.onclick=()=>App.abrir('analise');return}
@@ -31,8 +34,8 @@ registrar('rivais','Adversários',async(el,arg)=>{el.innerHTML='<h1>Adversários
   ${b||r.c.length?`<h3>Como jogar contra</h3><ul>${b?`<li>${esc(b.counter)}</li>`:''}${r.c.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
   <h3>Comportamento</h3><div class="tab"><table>${L.map(([k,n])=>{const x=r.s[k],z=faixa(x);return`<tr><td>${n}</td><td class="n"><b>${x.den?num(pct(x))+'%':'–'}</b></td><td class="n sub">${num(x.num)} de ${num(x.den)}</td><td class="sub">${z?`provável entre ${num(z[0])}% e ${num(z[1])}%`:''}</td></tr>`}).join('')}</table></div>
   ${r.sh.length?`<h3 style="margin-top:1rem">Cartas que ele mostrou</h3><p>${r.sh.map(x=>`<span class="mos">${x.c.map(c=>carta(c,1)).join('')}</span>`).join(' ')}</p>`:''}
-  <label class="campo" style="margin-top:1rem">Suas anotações<textarea id="rn" style="min-height:80px">${esc(mem.notas[r.n]||'')}</textarea></label>${b?'<button class="bt p" data-tb style="margin-top:.8rem">Treinar contra este estilo</button>':''}</section>`;
-  f.querySelector('#rn').onchange=e=>{const v=e.target.value.trim();if(v)mem.notas[r.n]=v;else delete mem.notas[r.n];salvar()};const t=f.querySelector('[data-tb]');if(t)t.onclick=()=>App.novaPartida(r.t.k);f.scrollIntoView({block:'start'})}
+  <label class="campo" style="margin-top:1rem">Suas anotações<textarea id="rn" style="min-height:80px">${esc(mem.notas[r.n]?.t||'')}</textarea></label>${b?'<button class="bt p" data-tb style="margin-top:.8rem">Treinar contra este estilo</button>':''}</section>`;
+  f.querySelector('#rn').onchange=e=>{const v=e.target.value.trim();mem.notas[r.n]={t:v,d:Date.now()};salvar()};const t=f.querySelector('[data-tb]');if(t)t.onclick=()=>App.novaPartida(r.t.k);f.scrollIntoView({block:'start'})}
  d.querySelector('#rb').oninput=e=>{busca=e.target.value.toLowerCase();lista()};d.querySelector('#rt').onclick=e=>{const b=e.target.closest('[data-r]');if(b)ficha(R[+b.dataset.r])};lista();if(sel){const r=R.find(x=>x.n===sel);if(r)ficha(r)}});
 App.montarRivais=montar;App.perfilRival={tipo,conselhos,faixa};
 })();

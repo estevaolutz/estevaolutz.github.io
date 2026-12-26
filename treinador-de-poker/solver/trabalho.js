@@ -9,10 +9,10 @@ function achar(a,x){let i=a.indexOf(x);if(i>=0)return i;const[t,v]=x.split(':');
 function ir(h){const p=[];for(const x of h){jogo.historico(new Uint32Array(p));if(x.startsWith('carta:')){p.push(id(x.slice(6)));continue}const i=achar(jogo.acoes().split('/'),x);if(i<0)throw Error('jogada fora da árvore: '+x);p.push(i)}jogo.historico(new Uint32Array(p))}
 async function resolver(c,av){await ligar(c.leve);const lim=c.leve?6e8:1.8e9,teto=c.leve?1.1e9:3e9;if(jogo){jogo.free();jogo=null}
  const ini=c.mesa.length-3,b=['33%,75%','66%','66%'],k=[2,1,1];if(ini===1){b[1]='33%,75%';b[2]='66%';k[1]=2;k[2]=2}if(ini===2){b[2]='33%,75%,a';k[2]=3}
- const nova=()=>{if(jogo)jogo.free();jogo=null;jogo=new S.Jogo(bruto(c.oop),bruto(c.ip),new Uint8Array(c.mesa.map(id)),c.pote,c.stack,b[0],b[1],b[2],'3x',k[0],k[1],k[2],(c.linha||[]).join('/'))};
+ const nova=()=>{if(jogo)jogo.free();jogo=null;jogo=new S.Jogo(bruto(c.oop),bruto(c.ip),new Uint8Array(c.mesa.map(id)),c.pote,c.stack,b[0],b[1],b[2],'3x',k[0],k[1],k[2],(c.linha||[]).join('/'),c.taxa||0,c.teto||0)};
  nova();let simples=false;if(jogo.memoria(false)>lim){simples=true;b[0]=ini===0?'50%':b[0];b[1]='66%';k[1]=1;k[2]=1;nova()}
  const cheia=jogo.memoria(false),comp=jogo.memoria(true);if(comp>teto)throw Error('Esta situação precisa de mais memória do que este aparelho permite. Tente com menos fichas ou no computador.');
- jogo.alocar(cheia>lim);const t0=performance.now(),alvo=ini?Math.min(.3,c.alvo||1):Math.max(c.leve?2:0,c.alvo||1),min=[20,60,150][ini];let i=0,e=100;
+ jogo.alocar(cheia>lim);const t0=performance.now(),alvo=ini?(c.livre?c.alvo:Math.min(.3,c.alvo||1)):Math.max(c.leve?2:0,c.alvo||1),min=[20,60,150][ini];let i=0,e=100;
  while(i<400){jogo.passo();i++;const ver=i>=min&&i%10===0;if(ver)e=jogo.explorabilidade()/c.pote*100;if(ini<2||ver)av({it:i,e,s:(performance.now()-t0)/1000});if(e<=alvo)break}
  jogo.finalizar();return{it:i,e,s:(performance.now()-t0)/1000,nucleos,simples,mb:Math.min(cheia>lim?comp:cheia)/1e6,ok:e<=alvo}}
 function no(h){ir(h);const v=jogo.vez(),r={vez:v};if(v<0)return r;r.acoes=jogo.acoes().split('/');const m=jogo.maos(v),l=[];for(const x of m)l.push([tx(x>>8),tx(x&255)]);

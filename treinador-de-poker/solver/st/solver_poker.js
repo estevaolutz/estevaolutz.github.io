@@ -111,13 +111,17 @@ export class Jogo {
      * @param {number} max_t
      * @param {number} max_r
      * @param {string} linha
+     * @param {number} taxa
+     * @param {number} teto
      */
-    constructor(oop, ip, board, pote, stack, flop_b, turn_b, river_b, raise, max_f, max_t, max_r, linha) {
+    constructor(oop, ip, board, pote, stack, flop_b, turn_b, river_b, raise, max_f, max_t, max_r, linha, taxa, teto) {
         const val9 = +pote;
         const val10 = +stack;
         const val11 = +max_f;
         const val12 = +max_t;
         const val13 = +max_r;
+        const val14 = +taxa;
+        const val15 = +teto;
         let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6, ptr7, len7;
         try {
             ptr0 = passArrayF32ToWasm0(oop, wasm.__wbindgen_malloc);
@@ -147,7 +151,7 @@ export class Jogo {
             if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 4, 4); }
             throw e;
         }
-        const ret = wasm.jogo_new(ptr0, len0, ptr1, len1, ptr2, len2, val9, val10, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6, val11, val12, val13, ptr7, len7);
+        const ret = wasm.jogo_new(ptr0, len0, ptr1, len1, ptr2, len2, val9, val10, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6, val11, val12, val13, ptr7, len7, val14, val15);
         if (ret[2]) {
             throw takeFromExternrefTable0(ret[1]);
         }

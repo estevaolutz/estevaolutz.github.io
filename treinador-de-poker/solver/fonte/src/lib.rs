@@ -18,12 +18,12 @@ pub struct Jogo { g: PostFlopGame, it: u32 }
 impl Jogo {
     /// ranges: 1326 pesos por jogador; board: 3 a 5 cartas (posto*4+naipe, naipes c d h s)
     #[wasm_bindgen(constructor)]
-    pub fn new(oop: &[f32], ip: &[f32], board: &[u8], pote: i32, stack: i32, flop_b: &str, turn_b: &str, river_b: &str, raise: &str, max_f: u8, max_t: u8, max_r: u8, linha: &str) -> Result<Jogo, String> {
+    pub fn new(oop: &[f32], ip: &[f32], board: &[u8], pote: i32, stack: i32, flop_b: &str, turn_b: &str, river_b: &str, raise: &str, max_f: u8, max_t: u8, max_r: u8, linha: &str, taxa: f64, teto: f64) -> Result<Jogo, String> {
         let (turn, river, st) = match board.len() { 3 => (NOT_DEALT, NOT_DEALT, BoardState::Flop), 4 => (board[3], NOT_DEALT, BoardState::Turn), 5 => (board[3], board[4], BoardState::River), _ => return Err("mesa inválida".into()) };
         let cards = CardConfig { range: [Range::from_raw_data(oop)?, Range::from_raw_data(ip)?], flop: [board[0], board[1], board[2]], turn, river };
         let b = |s: &str| BetSizeOptions::try_from((s, raise));
         let (f, t, r) = (b(flop_b)?, b(turn_b)?, b(river_b)?);
-        let tree = TreeConfig { initial_state: st, starting_pot: pote, effective_stack: stack, rake_rate: 0.0, rake_cap: 0.0,
+        let tree = TreeConfig { initial_state: st, starting_pot: pote, effective_stack: stack, rake_rate: taxa, rake_cap: teto,
             flop_bet_sizes: [f.clone(), f], turn_bet_sizes: [t.clone(), t], river_bet_sizes: [r.clone(), r],
             turn_donk_sizes: None, river_donk_sizes: None, add_allin_threshold: 1.5, force_allin_threshold: 0.15, merging_threshold: 0.1 };
         let mut tree = ActionTree::new(tree)?;

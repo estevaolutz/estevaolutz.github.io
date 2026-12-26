@@ -1,0 +1,3 @@
+/* mostra as tabelas em texto: node grade.js fffrf ffffr */
+const E=require('../engine/engine.js');require('../content/preflop6.js');const R='AKQJT98765432',n=(i,j)=>i===j?R[i]+R[i]:i<j?R[i]+R[j]+'s':R[j]+R[i]+'o',S={raise:'R',allin:'R',call:'c',fold:'.'};
+for(const k of process.argv.slice(2)){const t=E.solved(k);console.log(k||'(início)',t.pos,t.actions.map(a=>a.action+' '+E.solvedPct(k,a.action).toFixed(1)).join(' '));for(let i=0;i<13;i++)console.log([...R].map((_,j)=>{const h=n(i,j),o=E.solvedHand(k,h);return t.reach[E.HANDS.indexOf(h)]<.01?'  ':o[0].freq<.8?S[o[0].action].toLowerCase()+S[o[1].action].toLowerCase():S[o[0].action]+' '}).join(' '))}

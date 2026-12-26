@@ -4,7 +4,7 @@
 mem.sessoes=mem.sessoes||[];mem.refazer=mem.refazer||[];
 const RUA={preflop:'Pré-flop',flop:'Flop',turn:'Turn',river:'River'},AC={fold:'Desistir',check:'Passar',call:'Pagar',bet:'Apostar',raise:'Aumentar para',allin:'All-in'};
 const LI={posicao:'posicao',range_abertura:'ranges-abertura',push_fold:'push-fold',pot_odds:'pot-odds',equidade:'equity',spr:'spr',textura:'textura',valor:'valor',semi_blefe:'blefe',cbet:'cbet',tres_bet:'3bet',defesa_bb:'defesa-bb',implied_odds:'implied',controle_pote:'pensar-em-ranges',fold:'ev',isolamento:'call-squeeze',multiway:'multiway',bluff_catch:'mdf'};
-const TR={range_abertura:'pre',posicao:'pre',push_fold:'pre',tres_bet:'pre',defesa_bb:'pre',isolamento:'pre',pot_odds:'odds',implied_odds:'odds',fold:'odds',equidade:'eq'},NT={pre:'Antes do flop',odds:'Preço do pote',eq:'Chance de ganhar',pos:'Depois do flop, com solver'};
+const TR={range_abertura:'pre',posicao:'pre',push_fold:'push',tres_bet:'pre',defesa_bb:'pre',isolamento:'pre',pot_odds:'odds',implied_odds:'odds',fold:'odds',equidade:'eq'},NT={pre:'Antes do flop',push:'Stack curto',odds:'Preço do pote',eq:'Chance de ganhar',pos:'Depois do flop, com solver'};
 const licao=id=>C.modules.flatMap(m=>m.lessons).find(l=>l.id===id),bb=(v,b)=>num(v/b,v%b?1:0)+' bb',ac=(t,v,b)=>AC[t]+(v&&!['fold','check','call'].includes(t)?' '+bb(v,b):'');
 App.nomeAcao=ac;
 

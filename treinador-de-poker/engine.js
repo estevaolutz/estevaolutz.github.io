@@ -1,7 +1,7 @@
 /*
  * PokerEngine - motor de No-Limit Texas Hold'em com fichas ficticias (treinador).
  * Script unico, sem dependencias. Navegador: window.PokerEngine. Node: module.exports.
- * Os conselhos sao HEURISTICOS (tabelas aproximadas + simulacao), nao um solver GTO.
+ * Antes do flop, mesa de 6 e 100 bb: solucao calculada (preflop6.js). No resto, os conselhos sao HEURISTICOS.
  */
 (function (root) {
 'use strict';
@@ -329,6 +329,80 @@ function chartPct(chart) { var n = 0; HANDS.forEach(function (h, k) { if (chart[
 var RFIPCT = {};
 Object.keys(RFI).forEach(function (p) { RFIPCT[p] = parseHands(RFI[p]).reduce(function (s, k) { return s + CLASS[k].length; }, 0) / 13.26; });
 
+/* ================= 6b. SOLUCAO CALCULADA (6 lugares, 100 bb, taxa de 5%) =================
+ * content/preflop6.js: n[historia] = [posicao, acoes, valores, frequencias, perdas, chegada, frequencia da situacao].
+ * historia = acoes em ordem desde o LJ: f desiste, c paga, r aumenta. */
+function S6() { return root.PREFLOP6 || null; }
+var POS6 = ['LJ', 'HJ', 'CO', 'BTN', 'SB', 'BB'], s6Cache = {};
+function solved(key) {
+  var D = S6(), t = D && D.n[key]; if (!t) return null;
+  if (s6Cache[key]) return s6Cache[key];
+  var n = t[1].length, o = { key: key, pos: t[0], actions: [], reach: new Float32Array(169) }, a, h;
+  for (a = 0; a < n; a++) {
+    var x = { k: t[1][a], action: t[1][a] === 'r' ? t[2][a] >= 100 ? 'allin' : 'raise' : t[1][a] === 'c' ? 'call' : 'fold', bb: t[2][a], freq: new Float32Array(169), loss: new Float32Array(169) };
+    for (h = 0; h < 169; h++) {
+      if (a < n - 1) x.freq[h] = parseInt(t[3][a * 169 + h], 36) / 35;
+      else { var f = 1; for (var b = 0; b < n - 1; b++) f -= o.actions[b].freq[h]; x.freq[h] = f < 0.01 ? 0 : f; }
+      x.loss[h] = parseInt(t[4].substr((a * 169 + h) * 2, 2), 36) / 100;
+    }
+    o.actions.push(x);
+  }
+  for (h = 0; h < 169; h++) o.reach[h] = parseInt(t[5][h], 36) / 35;
+  return s6Cache[key] = o;
+}
+function solvedHand(key, hand) { // [{action,bb,freq,loss}] da mais usada para a menos usada
+  var o = solved(key), k = HIDX[hand]; if (!o || k == null) return null;
+  return o.actions.map(function (x) { return { action: x.action, bb: x.bb, freq: x.freq[k], loss: x.loss[k] }; }).sort(function (x, y) { return y.freq - x.freq || x.loss - y.loss; });
+}
+function solvedPct(key, action) { // % das maos que chegam aqui e fazem a acao (sem action: tudo menos fold)
+  var o = solved(key), n = 0, d = 0; if (!o) return null;
+  o.actions.forEach(function (x) { for (var h = 0; h < 169; h++) { var w = o.reach[h] * CLASS[h].length; if (x.k === 'f') d += w; if (action ? x.action === action : x.k !== 'f') n += w * x.freq[h]; } });
+  return d ? 100 * n / d : null;
+}
+function rfiPct(p) { var i = POS6.indexOf(p), v = i >= 0 && i < 5 && S6() ? solvedPct('fffff'.slice(0, i)) : null; return v || RFIPCT[p] || 22; }
+function solvedRange(key, pos) { // [carta, carta, peso] de quem esta em pos depois da historia
+  var w = new Float32Array(169).fill(1), r = [], i, h;
+  for (i = 0; i < key.length; i++) { var t = solved(key.slice(0, i)); if (!t) return null; if (t.pos === pos) { var x = t.actions.filter(function (y) { return y.k === key[i]; })[0]; for (h = 0; h < 169; h++) w[h] *= x.freq[h]; } }
+  for (h = 0; h < 169; h++) if (w[h] > 0.02) CLASS[h].forEach(function (p) { r.push([toStr(p >> 6), toStr(p & 63), Math.round(w[h] * 100) / 100]); });
+  return r;
+}
+/* Acompanha as acoes de antes do flop na arvore calculada. seat: guarda a chegada de cada classe desse jogador.
+ * Volta null quando a situacao foge do calculo (limp, outro tamanho, outro stack, ante, dois jogadores). */
+function solvedPath(view, seat, full) {
+  if (!S6() || view.numPlayers < 3 || view.ante || !(view.bb > 0)) return null;
+  var N = view.players.length, ord = [], i, s = view.button, P = view.players;
+  for (i = 0; i < N; i++) { s = (s + 1) % N; if (!P[s].out) ord.push(s); }
+  if (ord.length < 3) return null;
+  var ps = ord.length > 6 ? ord.slice(2, ord.length - 4) : [], key = '', cb = 1, tcb = 1, dev = 1, w = seat == null ? null : new Float32Array(169).fill(1);
+  var early = {}; ps.forEach(function (x) { early[x] = 1; });
+  for (i = ord.length; i < 6; i++) key += 'f';
+  var sbP = ord[0], start = function (p) { return (p.stack + p.total) / view.bb; };
+  if (view.sb != null && Math.abs(view.sb / view.bb - 0.5) > 0.11) return null;
+  for (i = 0; i < view.actions.length; i++) {
+    var a = view.actions[i]; if (a.street !== 'preflop') break;
+    var t = solved(key), c = a.type === 'fold' ? 'f' : a.type === 'call' ? 'c' : a.type === 'raise' || a.type === 'bet' || a.type === 'allin' ? 'r' : null;
+    if (early[a.seat]) { if (c !== 'f') return null; continue; }
+    if (!t || !c) return null;
+    var x = t.actions.filter(function (y) { return y.k === c; })[0]; if (!x) return null;
+    if (c === 'r') {
+      var to = a.to / view.bb, q = to / cb / (x.bb / tcb);
+      if (x.bb >= 100 ? !(a.allIn || to > 60) : q < 0.72 || q > 1.42 || to > 45) return null;
+      if (x.bb < 100) dev = Math.max(dev, q, 1 / q); cb = to; tcb = x.bb;
+    }
+    if (w && a.seat === seat) for (var h = 0; h < 169; h++) w[h] *= x.freq[h];
+    key += c;
+  }
+  var me = P[seat == null ? view.seat : seat], mx = 0;
+  P.forEach(function (p) { if (p !== me && !p.out && (!p.folded || p.total > 0)) mx = Math.max(mx, start(p)); });
+  var ef = Math.min(start(me), mx);
+  if (ef < 70 || ef > 160) return null;
+  return { key: key, dev: dev, cb: cb, tcb: tcb, eff: ef, weights: w };
+}
+function solvedCombos(w, min) { // combos inteiros: classes misturadas entram em parte
+  var r = []; for (var h = 0; h < 169; h++) { var c = CLASS[h], n = Math.round(w[h] * c.length); if (w[h] >= (min || 0.03) && !n) n = 1; for (var i = 0; i < n; i++) r.push(c[i]); }
+  return r;
+}
+
 /* ================= 7. LEITURA DE MAO E BOARD ================= */
 function boardTexture(board) {
   var b = board.map(toId), s = [0, 0, 0, 0], m = 0, i;
@@ -414,7 +488,7 @@ function estimateRange(view, seat) {
       var bbs = (a.stackBefore + a.to - a.added) / view.bb;
       if (agg) {
         var base;
-        if (raises === 0) { base = a.allIn && bbs <= 20 ? chartPct(preflopChart(P.chartPos === 'BB' || P.chartPos === 'BB_HU' ? 'SB' : P.chartPos, 'push', bbs)) : RFIPCT[P.chartPos] || 22; desc = a.allIn ? 'all-in direto' : 'abriu com aumento'; }
+        if (raises === 0) { base = a.allIn && bbs <= 20 ? chartPct(preflopChart(P.chartPos === 'BB' || P.chartPos === 'BB_HU' ? 'SB' : P.chartPos, 'push', bbs)) : rfiPct(P.chartPos); desc = a.allIn ? 'all-in direto' : 'abriu com aumento'; }
         else if (raises === 1) { base = a.allIn && bbs <= 25 ? 14 : hu ? 14 : 8; desc = '3-bet'; }
         else { base = raises === 2 ? 4.5 : 3; desc = '4-bet ou mais'; }
         lo = 0; hiP = Math.min(hiP, clamp(base * fr, 2, 100));
@@ -427,7 +501,9 @@ function estimateRange(view, seat) {
     }
     if (agg) raises++;
   }
-  var r = pctWindow(lo, hiP), ps = s && s.aggr + s.passive >= 15 ? clamp(s.aggr / (s.aggr + s.passive) / 0.35, 0.5, 2) : 1, line = [];
+  var sp = (!s || (fv > 0.72 && fv < 1.4 && fr > 0.7 && fr < 1.45)) ? solvedPath(view, seat) : null, sc = sp && solvedCombos(sp.weights), W = null;
+  if (sc && sc.length >= 6) { W = sp.weights; hiP = sc.length / 13.26; lo = 0; }
+  var r = W ? sc : pctWindow(lo, hiP), ps = s && s.aggr + s.passive >= 15 ? clamp(s.aggr / (s.aggr + s.passive) / 0.35, 0.5, 2) : 1, line = [];
   for (i = 0; i < acts.length; i++) {
     a = acts[i]; if (a.seat !== seat || a.street === 'preflop') continue;
     var bd = view.boardIds.slice(0, NB[a.street]), big = a.added >= 0.85 * a.potBefore;
@@ -436,7 +512,7 @@ function estimateRange(view, seat) {
     else if (a.type === 'check') r = thinTop(r, bd);
     else if (a.type === 'call') { r = narrow(r, bd, big ? 0.42 : 0.6, 0.08); line.push('pagou no ' + a.street); }
   }
-  return { combos: r, pct: Math.round(hiP - lo), desc: desc, line: line };
+  return { combos: r, pct: Math.round(hiP - lo), desc: desc, line: line, weights: W };
 }
 
 /* ================= 9. CONCEITOS ================= */
@@ -461,6 +537,7 @@ var CONCEPTS = {
   bluff_catch: ['Pagar blefes', 'Mão que só vence blefes: o call depende do preço e da frequência de blefe.']
 };
 Object.keys(CONCEPTS).forEach(function (k) { CONCEPTS[k] = { id: k, title: CONCEPTS[k][0], text: CONCEPTS[k][1] }; });
+var DISC6 = 'Solução calculada para mesa de 6, 100 bb e taxa de 5%, com um tamanho de aumento por situação. Contra quem erra muito, desviar dela pode render mais.';
 var DISCLAIMER = 'Conselho heurístico: usa tabelas aproximadas, ranges estimados e simulação. Não é uma solução GTO.';
 
 /* ================= 10. CONSELHEIRO ================= */
@@ -526,7 +603,22 @@ function adviseView(view, opt) {
     var rest = opp.every(function (p) { return p.allIn; }) || L.callIsAllIn, commit = toCall >= 0.4 * (me.stack);
     reasons.push('Você tem ' + hc + ' na posição ' + me.positionLabel + ', com stack efetivo de ' + bbTxt(eff, bb) + '.');
     add('posicao');
-    if (I.raises >= 1 && toCall && (rest || commit)) {
+    var SP = solvedPath(view, null), SN = SP && solved(SP.key), SH = SN && SN.pos === pos ? solvedHand(SP.key, hc) : null;
+    if (SH) {
+      var mix = SH.filter(function (x) { return x.freq >= 0.04; }), top = mix[0], NOME = { fold: 'desistir', call: 'pagar', raise: 'aumentar', allin: 'ir all-in' };
+      var toOf = function (x) { return x.action === 'allin' ? L.maxTo : x.bb / SP.tcb * SP.cb * bb; };
+      sit = 'solucao'; R.sol = SH.map(function (x) { return { action: x.action, amount: x.action === 'raise' ? sizeTo(view, toOf(x)) : x.action === 'allin' ? L.maxTo : 0, freq: x.freq, loss: x.loss }; });
+      R.solInfo = { key: SP.key, dev: SP.dev, eff: SP.eff };
+      reasons.push(I.raises === 0 ? 'Todos antes desistiram. A solução calculada entra com ' + pc(solvedPct(SP.key) / 100) + ' das mãos daqui.' : I.raises === 1 ? view.players[I.opener].positionLabel + ' aumentou para ' + bbTxt(view.currentBet, bb) + '. A solução calculada continua com ' + pc(solvedPct(SP.key) / 100) + ' das mãos daqui.' : 'Já houve ' + I.raises + ' aumentos. Das mãos que chegam aqui, a solução calculada continua com ' + pc(solvedPct(SP.key) / 100) + '.');
+      reasons.push(mix.length > 1 ? hc + ' mistura: ' + mix.map(function (x) { return NOME[x.action] + ' ' + pc(x.freq); }).join(', ') + '. As opções valem quase o mesmo.' : hc + ' aqui é sempre ' + NOME[top.action] + '.');
+      var seg = SH.filter(function (x) { return x !== top && x.freq < 0.04; }).sort(function (x, y) { return x.loss - y.loss; })[0];
+      if (seg) reasons.push((seg.action === 'fold' ? 'Desistir' : seg.action === 'call' ? 'Pagar' : seg.action === 'allin' ? 'Ir all-in' : 'Aumentar') + (seg.loss < 0.015 ? ' custa quase nada' : ' custa cerca de ' + String(Math.round(seg.loss * 100) / 100).replace('.', ',') + ' bb') + ' em média.');
+      if (SP.dev > 1.15) reasons.push('O tamanho das apostas nesta mão é diferente do usado no cálculo, então tome a resposta como aproximada.');
+      if (SP.eff > 125 || SP.eff < 85) reasons.push('O cálculo é para 100 bb. Com ' + String(Math.round(SP.eff)) + ' bb, tome a resposta como aproximada.');
+      add(I.raises === 0 ? 'range_abertura' : I.raises === 1 ? /^BB/.test(pos) ? 'defesa_bb' : 'tres_bet' : 'tres_bet'); if (top.action === 'fold') add('fold');
+      set(top.action, toOf(top), 0.45 + 0.5 * top.freq * (SP.dev > 1.15 ? 0.85 : 1));
+      mix.slice(1).forEach(function (x) { alt(x.action, toOf(x), 'A solução usa esta jogada em ' + pc(x.freq) + ' das vezes.'); });
+    } else if (I.raises >= 1 && toCall && (rest || commit)) {
       // decisao por preco: all-in ou aposta que compromete o stack
       var need = potOdds + 0.015 + 0.02 * (opp.length - 1), d = E - need;
       sit = 'preco';
@@ -647,7 +739,8 @@ function adviseView(view, opt) {
     callEV: Math.round((E * (pot + toCall) - toCall) * 10) / 10, // aproximado, em fichas, sem acoes futuras
     context: { street: view.street, pot: view.pot, toCall: toCall, bet: me.bet, currentBet: view.currentBet, maxTo: L.maxTo, bb: bb, effBB: Math.round(effBB * 10) / 10, position: me.position, situation: sit || null, handPct: Math.round(PCT[CLASSOF[hole[0] * 64 + hole[1]]] * 10) / 10 },
     villainRanges: opp.map(function (p, i) { return { seat: p.seat, name: p.name, pct: Math.round(est[i].combos.length / 13.26), description: [est[i].desc].concat(est[i].line).join(', ') }; }),
-    method: 'heuristica', disclaimer: DISCLAIMER
+    solution: R.sol || null, solutionInfo: R.solInfo || null,
+    method: R.sol ? 'solucao' : 'heuristica', disclaimer: R.sol ? DISC6 : DISCLAIMER
   };
 }
 function advise(table, seat, opt) {
@@ -669,6 +762,11 @@ function gradeDecision(advice, actual) {
   var ka = kind(advice.action), kt = kind(t), pot = Math.max(1, c.pot), G, why, sc;
   var levels = { excelente: 100, boa: 85, imprecisao: 60, erro: 30, erro_grave: 5 };
   var label = { excelente: 'Excelente', boa: 'Boa', imprecisao: 'Imprecisão', erro: 'Erro', erro_grave: 'Erro grave' };
+  var sol = advice.solution, solX = null;
+  if (sol) {
+    var ks = sol.filter(function (x) { return kind(x.action) === kt; }).sort(function (a, b) { return a.loss - b.loss; });
+    solX = ks[0] || null;
+  }
   var inAlt = advice.alternatives.filter(function (a) { return kind(a.action) === kt; })[0], ev = advice.callEV / pot;
   if (t === 'fold' && !c.toCall) { G = 'erro'; why = 'Desistir quando o check é grátis abre mão do pote sem necessidade.'; }
   else if (ka === kt) {
@@ -679,6 +777,10 @@ function gradeDecision(advice, actual) {
       else if (r > 1.75 || r < 0.55) { G = 'imprecisao'; why = 'A agressão está certa, mas o tamanho foi ' + (r > 1 ? 'grande' : 'pequeno') + ' demais. Sugestão: ' + bbTxt(advice.amount, c.bb) + '.'; }
       else if (r > 1.35 || r < 0.75) { G = 'boa'; why = 'Boa decisão, com tamanho um pouco ' + (r > 1 ? 'maior' : 'menor') + ' que os ' + bbTxt(advice.amount, c.bb) + ' sugeridos.'; }
     }
+  } else if (solX && !(kt === 'agg' && to != null && to - c.bet > 1.75 * Math.max(1, solX.amount - c.bet))) {
+    var lo = solX.loss, cst = lo < 0.015 ? 'quase nada' : 'cerca de ' + String(Math.round(lo * 100) / 100).replace('.', ',') + ' bb';
+    G = solX.freq >= 0.2 ? 'excelente' : solX.freq >= 0.04 || lo <= 0.05 ? 'boa' : lo <= 0.12 ? 'imprecisao' : lo <= 1 ? 'erro' : 'erro_grave';
+    why = solX.freq >= 0.04 ? 'A solução mistura aqui: a sua jogada aparece em ' + pc(solX.freq) + ' das vezes, e ' + ACT_PT[advice.action] + ' em ' + pc(sol[0].freq) + '.' : 'A solução prefere ' + ACT_PT[advice.action] + '. A sua jogada custa ' + cst + ' em média.';
   } else if (inAlt && !(kt === 'agg' && to != null && to - c.bet > 2.2 * Math.max(1, inAlt.amount - c.bet))) {
     G = advice.confidence >= 0.8 ? 'imprecisao' : 'boa';
     why = 'A recomendação principal era ' + ACT_PT[advice.action] + ', mas a sua escolha é uma alternativa possível. ' + inAlt.note;
@@ -699,7 +801,7 @@ function gradeDecision(advice, actual) {
     why = 'Linha passiva demais: era hora de ' + (advice.action === 'allin' ? 'ir all-in' : advice.action === 'bet' ? 'apostar' : 'aumentar') + ' para ' + bbTxt(advice.amount, c.bb) + '.';
   }
   var main = c.street === 'preflop' ? advice.reasons[advice.reasons.length - 1] : advice.reasons[Math.min(3, advice.reasons.length - 1)];
-  return { grade: G, label: label[G], score: levels[G], explanation: why + (main && G !== 'excelente' ? ' ' + main : ''), recommended: { action: advice.action, amount: advice.amount }, concepts: advice.concepts.slice() };
+  return { grade: G, label: label[G], score: levels[G], explanation: why + (main && G !== 'excelente' && !solX ? ' ' + main : ''), recommended: { action: advice.action, amount: advice.amount }, concepts: advice.concepts.slice() };
 }
 
 /* ================= 12. BOTS ================= */
@@ -724,6 +826,7 @@ function decideBot(view, pf, rng) {
   var L = view.legal, me = view.players[view.seat], bb = view.bb, opp = live(view), toCall = L.toCall, eff = effStack(view), effBB = eff / bb;
   if (pf.usesAdvice) {
     var a = adviseView(view, { iterations: 260, rng: rng });
+    if (a.solution) { var z = rng(), q0 = a.solution.filter(function (x) { return z > 0 && (z -= x.freq) <= 0; })[0] || a.solution[0]; return q0.action === 'raise' && view.legal.canRaise ? { type: 'raise', amount: q0.amount } : q0.action === 'allin' && view.legal.canRaise ? { type: 'allin' } : q0.action === 'raise' || q0.action === 'allin' ? { type: 'call' } : { type: q0.action }; }
     if (a.confidence < 0.66 && a.alternatives.length && rng() < 0.35) return { type: a.alternatives[0].action, amount: a.alternatives[0].amount };
     return { type: a.action, amount: a.amount };
   }
@@ -1008,14 +1111,18 @@ function handToText(log, heroSeat) {
 function streetRanges(view, seat, street) {
   var ord = { preflop: 0, flop: 1, turn: 2, river: 3 }, v = Object.assign({}, view, { hole: [], actions: view.actions.filter(function (a) { return ord[a.street] < ord[street]; }) });
   var bd = view.boardIds.slice(0, NB[street]), e = estimateRange(v, seat);
-  return { desc: e.desc, line: e.line, combos: Array.from(e.combos).filter(function (p) { return bd.indexOf(p >> 6) < 0 && bd.indexOf(p & 63) < 0; }).map(function (p) { return [toStr(p >> 6), toStr(p & 63)]; }) };
+  if (e.weights && street === 'flop') { // antes do flop ja calculado: cada mao com a sua frequencia
+    var cw = []; for (var h = 0; h < 169; h++) if (e.weights[h] > 0.02) CLASS[h].forEach(function (p) { if (bd.indexOf(p >> 6) < 0 && bd.indexOf(p & 63) < 0) cw.push([toStr(p >> 6), toStr(p & 63), Math.round(e.weights[h] * 100) / 100]); });
+    if (cw.length) return { desc: e.desc, line: e.line, combos: cw, solved: true };
+  }
+  return { desc: e.desc, line: e.line, combos: Array.from(e.combos).filter(function (p) { return bd.indexOf(p >> 6) < 0 && bd.indexOf(p & 63) < 0; }).map(function (p) { return [toStr(p >> 6), toStr(p & 63)]; }), solved: !!e.weights };
 }
 
 var PokerEngine = {
   version: '1.0.0', evaluate: evaluate, equity: equity, parseRange: parseRange, createTable: createTable, advise: advise, adviseView: adviseView, gradeDecision: gradeDecision, preflopChart: preflopChart, chartPercent: chartPct,
   BOT_PROFILES: BOT_PROFILES, CONCEPTS: CONCEPTS, HANDS: HANDS.slice(), DISCLAIMER: DISCLAIMER,
   POSITIONS: ['UTG', 'UTG1', 'MP', 'LJ', 'HJ', 'CO', 'BTN', 'SB', 'BB', 'BTN_HU', 'BB_HU'], SITUATIONS: ['rfi', 'push', 'callPush', 'vsRaise', 'vs3bet', 'vs4bet', 'vsLimp'],
-  handClass: handClass, handPercentile: function (h) { return PCT[HIDX[h]]; }, boardTexture: boardTexture, readHand: readHand, decideBot: decideBot, handToText: handToText, streetRanges: streetRanges, seededRng: seededRng,
+  handClass: handClass, handPercentile: function (h) { return PCT[HIDX[h]]; }, boardTexture: boardTexture, readHand: readHand, decideBot: decideBot, handToText: handToText, streetRanges: streetRanges, solved: solved, solvedHand: solvedHand, solvedPct: solvedPct, solvedPath: solvedPath, solvedRange: solvedRange, openPct: rfiPct, seededRng: seededRng,
   _internal: { CLASS: CLASS, evalIds: evalIds, evalMasks: evalMasks }
 };
 root.PokerEngine = PokerEngine;

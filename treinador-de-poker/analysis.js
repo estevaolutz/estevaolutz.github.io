@@ -512,6 +512,13 @@ const OPEN = { // faixas didáticas aproximadas de abertura, 6-max, ~100 bb
   CO: expand('22+,A2s+,K5s+,Q8s+,J8s+,T8s+,97s+,87s,76s,65s,A9o+,KTo+,QTo+,JTo'),
   BTN: expand('22+,A2s+,K2s+,Q4s+,J6s+,T6s+,96s+,85s+,75s+,64s+,54s,A3o+,K8o+,Q9o+,J9o+,T9o,98o'),
   SB: expand('22+,A2s+,K3s+,Q6s+,J7s+,T7s+,97s+,86s+,76s,65s,54s,A5o+,K9o+,QTo+,JTo') };
+/* abertura calculada (content/preflop6.js): mãos que a solução abre pelo menos metade das vezes */
+const G6 = typeof window !== 'undefined' ? window : globalThis;
+function calculada(pos, n) {
+  const i = pos === 'UTG' ? (n > 6 || n < 4 ? null : 6 - n) : { LJ: 0, HJ: 1, CO: 2, BTN: 3, SB: 4 }[pos], E = G6.PokerEngine, k = 'fffff'.slice(0, i);
+  const t = i == null || !E || !E.solved ? null : E.solved(k); if (!t) return null;
+  const r = t.actions.find(a => a.k === 'r'); return new Set(E.HANDS.filter((h, j) => r.freq[j] >= 0.5));
+}
 const PREMIUM = expand('QQ+,AKs,AKo');
 const VERBO = { fold: 'desistiu', check: 'deu check', call: 'pagou', bet: 'apostou', raise: 'aumentou para' };
 
@@ -538,7 +545,7 @@ function reviewHand(hand) {
       if (!si) {
         const nr = before.filter(isAgg).length, limps = before.filter(x => x.type === 'call').length, own = before.some(x => x.player === me);
         const shove = a.type === 'call' && (a.toCall >= a.stackBefore - 0.001 || a.opponents.every(o => o.stack <= 0.001));
-        const range = OPEN[pos] || OPEN.UTG, normal = hand.players >= 4 && eff >= 40 && pos !== 'BB';
+        const range = calculada(pos, hand.players) || OPEN[pos] || OPEN.UTG, normal = hand.players >= 4 && eff >= 40 && pos !== 'BB';
         if (!nr && !limps && !own && pos !== 'BB') {
           if (!normal) t.push('Com stack curto ou poucos jogadores, a tabela de abertura 6-max não se aplica; por isso não há veredito.');
           else {

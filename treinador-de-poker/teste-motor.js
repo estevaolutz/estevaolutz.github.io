@@ -156,6 +156,19 @@ t('tabelas pre-flop: 169 maos e tamanhos', () => {
   return o.join(', ');
 });
 
+try { require('../content/preflop6.js'); } catch (e) { require('./preflop6.js'); }
+t('solucao de antes do flop: arvore e conselhos', () => {
+  const D = globalThis.PREFLOP6, ks = Object.keys(D.n); assert.deepEqual(D.maos, P.HANDS);
+  ks.forEach(k => { const s = P.solved(k); for (let h = 0; h < 169; h++) { const f = s.actions.map(a => a.freq[h]); assert(Math.abs(f.reduce((x, y) => x + y, 0) - 1) < .02 && f.every(x => x >= 0)); assert(Math.min(...s.actions.map(a => a.loss[h])) < .02); } assert(P.solvedHand(k, 'AA').find(x => x.action === 'fold').freq < .01, k); if (k) assert(P.solved(k.slice(0, -1)), k); });
+  const pct = ['', 'f', 'ff', 'fff'].map(k => P.solvedPct(k)); assert(pct.every((x, i) => !i || x > pct[i - 1]), pct + '');
+  const mesa = (n, eu, c, a) => { const T = P.createTable({ seats: n, stacks: Array(n).fill(10000), sb: 50, bb: 100, bots: Array(n).fill(null), button: 0, rng: P.seededRng(3) }); T.startHand({ holes: { [eu]: c }, button: 0 }); a.forEach(x => T.act(Array.isArray(x) ? { type: x[0], amount: x[1] } : { type: x })); return P.advise(T, eu); };
+  let a = mesa(6, 3, ['As', 'Ah'], []); assert.equal(a.method, 'solucao'); assert.equal(a.action, 'raise'); assert.equal(a.amount, 250); assert.equal(P.gradeDecision(a, { type: 'fold' }).grade, 'erro_grave');
+  assert.equal(mesa(9, 6, ['As', 'Ah'], ['fold', 'fold', 'fold']).method, 'solucao'); assert.equal(mesa(9, 3, ['As', 'Ah'], []).method, 'heuristica'); assert.equal(mesa(2, 0, ['As', 'Ah'], []).method, 'heuristica');
+  assert.equal(mesa(6, 0, ['As', 'Ah'], ['fold', 'fold', 'call']).method, 'heuristica'); assert.equal(mesa(6, 0, ['As', 'Ah'], ['fold', 'fold', ['raise', 600]]).method, 'heuristica');
+  a = mesa(6, 2, ['7s', '2h'], ['fold', 'fold', 'fold', ['raise', 250], 'fold']); assert.equal(a.action, 'fold');
+  return ks.length + ' situacoes, aberturas ' + pct.map(x => x.toFixed(1)).join(' ') + '%';
+});
+
 const HANDS = +process.argv[2] || 6000;
 t('simulacao: ' + HANDS + ' maos de bots, fichas conservadas, sem estado ilegal', () => {
   const ids = Object.keys(P.BOT_PROFILES), rng = P.seededRng(2027); let done = 0, acts = 0, sd = 0, side = 0, elim = 0, maxN = 0; const agg = {}; ids.forEach(i => agg[i] = { h: 0, v: 0, p: 0, net: 0 });

@@ -835,6 +835,7 @@ static func setTouch() -> void:
 	var on: bool = G.mode == 'race' and G.race != null and not G.race.demo
 	touch.visible = on and G.ISTOUCH and not G.paused      # esconder solta todos os dedos
 	pauseBtn.visible = on and not G.paused; camBtn.visible = on and G.ISTOUCH and not G.paused
+	if Inp.WEB: JavaScriptBridge.eval("document.body.classList.toggle('playing',%s)" % str(on and not G.paused).to_lower(), true)      # no site, a página esconde o botão Voltar durante a corrida
 
 ## botão Voltar do Android: pausa na corrida; nos menus volta uma tela
 static func androidBack() -> void:

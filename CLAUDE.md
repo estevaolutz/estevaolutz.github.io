@@ -227,6 +227,10 @@ Obs.: a Godot 4.8 pede o pacote `build-tools;36.1.0` do Android SDK.
 `bash tools/web/build.sh` gera `build/web/` (WebGL 2, sem threads; página de entrada em `tools/web/index.html`). `tools/` não
 entra em nenhum pacote exportado: nada que o jogo use pode morar lá (por isso `core/tests.gd`).
 
+**Site**: `bash tools/web/site.sh PASTA` (depois do build.sh) copia a versão para a pasta `circuito-fantasma-corrida/` de um clone do `main`, com o botão Voltar
+(`/lib/voltar.js`, some na corrida pela classe `playing` que `Ui.setTouch` põe no body) e a tecla F; depois, no clone, `python3 tools/metadados.py --so circuito-fantasma-corrida`.
+Publicar nos dois: https://estevaolutz.github.io/circuito-fantasma-corrida/ e o artefato https://claude.ai/artifact/ChJU2oCxZZxVAFJVjZNoQD
+
 ## Commits
 Só nesta branch (`circuito-fantasma-godot`, órfã). NUNCA mexer no `main` a partir daqui.
 Push: `git -c push.negotiate=true push -u origin circuito-fantasma-godot`.

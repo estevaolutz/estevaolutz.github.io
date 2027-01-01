@@ -8,10 +8,10 @@ let st = null, no = null, fonte = null, at = [], gr = [], tFim = 0, ult = 0, est
 let Classe = null;
 const reserva = ctx => new Promise((ok, no) => { if (Classe) return ok(); window.sampleRate = ctx.sampleRate; window.AudioWorkletProcessor = class { constructor() { this.port = { postMessage: ouvir }; } }; window.registerProcessor = (n, c) => { Classe = c; }; const s = document.createElement('script'); if (window.EMBUTIDO) { s.textContent = document.getElementById('worklet').textContent; document.head.append(s); return ok(); } s.src = 'js/ouvido-worklet.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
 function porBlocos(ctx) { const p = new Classe(), n = ctx.createScriptProcessor(1024, 1, 1); n.onaudioprocess = e => { window.currentTime = ctx.currentTime - 1024 / ctx.sampleRate; p.process([[e.inputBuffer.getChannelData(0)]]); }; return n; }
-async function ligarDentro(ctx) {   // som interno: o Chrome abre a janela dele e a pessoa escolhe a aba da música ou o sistema
-  const s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 1, width: 320 }, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false }, systemAudio: 'include', windowAudio: 'system', selfBrowserSurface: 'exclude', surfaceSwitching: 'include' });
+async function ligarDentro(ctx, aqui) {   // som interno: o Chrome abre a janela dele e a pessoa escolhe a aba da música ou o sistema
+  const s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 1, width: 320 }, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false }, ...(aqui ? { preferCurrentTab: true, selfBrowserSurface: 'include', systemAudio: 'exclude', surfaceSwitching: 'exclude' } : { systemAudio: 'include', windowAudio: 'system', selfBrowserSurface: 'exclude', surfaceSwitching: 'include' }) });
   if (!s.getAudioTracks().length) { s.getTracks().forEach(t => t.stop()); throw Object.assign(new Error('sem som'), { name: 'SemSom' }); }
-  s.getAudioTracks()[0].onended = () => { if (st === s) { desligar(); dispatchEvent(new Event('som-acabou')); } }; await ligar(ctx, null, s);
+  s.getAudioTracks()[0].onended = () => { if (st === s) { desligar(); dispatchEvent(new Event('som-acabou')); } }; await ligar(ctx, null, s); O.aqui = !!aqui;   // aqui = o tocador está dentro do próprio jogo: um pedido só do Chrome, sem lista
 }
 const atraso = () => O.dentro ? .02 - (O.ctx?.outputLatency || .02) - O.fino / 1000 : .02;       // por dentro o som chega ao jogo antes de sair na caixa
 function ajustar(ms) { O.fino = Math.max(-300, Math.min(600, O.fino + ms)); if (O.travado) O.inicio += ms / 1000; }
@@ -23,7 +23,7 @@ async function ligar(ctx, id, interno) {
   O.on = true; reset(0, true);
 }
 function reset(bpm, novo) { ult = -9; at = []; gr = []; est = []; fora = 0; O.travado = false; O.bpm = 0; O.dica = bpm || 0; O.pico = 0; O.silencio = 0; O.quadros = 0; O.pular = novo ? 80 : 0; }
-function desligar() { st?.getTracks().forEach(t => t.stop()); try { fonte?.disconnect(); no?.disconnect(); } catch (e) {} st = no = fonte = null; O.on = false; O.dentro = false; O.travado = false; }
+function desligar() { st?.getTracks().forEach(t => t.stop()); try { fonte?.disconnect(); no?.disconnect(); } catch (e) {} st = no = fonte = null; O.on = false; O.dentro = false; O.aqui = false; O.travado = false; }
 async function trocar() { const l = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput' && d.deviceId !== 'default' && d.deviceId !== 'communications'); if (!l.length) return ''; const a = st?.getAudioTracks()[0].getSettings().deviceId, d = l[(l.findIndex(x => x.deviceId === a) + 1) % l.length]; await ligar(O.ctx, d.deviceId); return d.label; }
 const beat = t => (t - O.inicio) * O.bpm / 60;
 function ouvir({ t, d }) {

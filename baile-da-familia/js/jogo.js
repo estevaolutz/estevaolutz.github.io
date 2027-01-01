@@ -8,7 +8,7 @@ Camera.video = $('video');
 let cena = 'inicio', gente = ler('gente', ['sofia', 'martina', 'mamae', 'papai']).filter(p => PESSOAS[p]), modo = ler('modo', 'cada'), meus = ler('passos', []).map(p => ({ ...p, familia: true })), recordes = ler('recordes', {});
 let musica = null, coreo = null, J = [], toca = null, usaCam = true, ctx = null; const buffers = {};
 const audio = () => { ctx ||= new (window.AudioContext || webkitAudioContext)(); ctx.resume(); return ctx; };
-function ir(c) { cena = c; document.querySelectorAll('.cena').forEach(e => e.classList.toggle('on', e.id === c)); document.activeElement?.blur?.(); }
+function ir(c) { cena = c; document.querySelectorAll('.cena').forEach(e => e.classList.toggle('on', e.id === c)); document.activeElement?.blur?.(); window.focus(); }
 
 // ---------- música tocando ----------
 function tocarBuf(buf, de = 0, atraso = 0) { const c = audio(), s = c.createBufferSource(), v = c.createGain(); s.buffer = buf; s.connect(v).connect(c.destination); const t0 = c.currentTime + .06 + atraso; s.start(t0, Math.max(0, de)); return { s, v, zero: t0 - de, buf }; }
@@ -86,7 +86,7 @@ function comecar(comCam) {
 let base = null;
 function pausar() { if (cena !== 'jogo' || !toca) return; $('pVivo').hidden = !toca.vivo; toca.parou = ctx.currentTime - toca.zero; try { toca.s.stop(); } catch (e) {} ir('pausa'); }
 function continuar() { if (toca.vivo) { if (base !== null) { seguir(); const b = batida(pos()); while (prox < coreo.chaves.length && coreo.chaves[prox].b < b) prox++; } ir('jogo'); return; } const de = Math.max(0, toca.parou - 1.2); toca = tocarBuf(buffers[musica.id], de, .8); ir('jogo'); }
-function sair() { parar(); musica = null; Ouvido.desligar(); lembrar(null); listar(); if (Camera.on) Camera.fechar(); ir('inicio'); }
+function sair() { parar(); musica = null; if (!Ouvido.aqui) Ouvido.desligar(); tocador(''); lembrar(null); listar(); if (Camera.on) Camera.fechar(); ir('inicio'); }
 function terminar() {
   if (musica.item && Ouvido.bpm) { musica.item.bpm = Math.round(Ouvido.bpm * 10) / 10; gravar('nossas', nossas); }
   if (musica.vivo) Ouvido.reset(musica.item?.bpm);
@@ -106,36 +106,62 @@ let nossas = ler('nossas', []); const RE = /^https:\/\/(?:open\.spotify\.com|spo
 const servico = u => /spotify/i.test(u) ? 'Spotify' : 'Tidal', sorte = s => { let h = 5; for (const c of s) h = (h * 33 + c.charCodeAt(0)) >>> 0; return h % 6; };
 // permitir câmera ou microfone recarrega a página: lembra onde estava
 function lembrar(v) { try { v === null ? sessionStorage.removeItem('baile') : musica?.vivo && sessionStorage.setItem('baile', JSON.stringify({ t: Date.now(), nome: musica.nome, nivel: musica.nivel, item: musica.item ? nossas.indexOf(musica.item) : -1 })); } catch (e) {} }
+const podeDentro = !!navigator.mediaDevices?.getDisplayMedia && !window.claude && document.featurePolicy?.allowsFeature('display-capture') !== false;
 function abrirEscuta(item) {
   const i = item ? sorte(item.nome) : Math.floor(Math.random() * 6); musica = { id: 'vivo:' + (item?.nome || 'sala'), vivo: true, item, nome: item?.nome || '', nivel: item?.n || 1, palco: PALCOS[i], cor: CORES[i][0], cor2: CORES[i][1], bpm: item?.bpm || 110, inicio: 0 };
-  $('esT').textContent = item ? item.nome : 'Escolham a música'; $('esL').value = item?.url || ''; $('esN').value = item?.nome || ''; $('esX').hidden = !item; links(); nivelVivo(musica.nivel); Ouvido.reset(item?.bpm); ir('escuta');
+  $('esT').textContent = item ? item.nome : 'Qual é a música?'; $('esL').value = item?.url || ''; $('esN').value = item?.nome || ''; $('esX').hidden = !item; $('esLb').hidden = !!item; $('esNL').hidden = true; avisoAte = 0; travouEm = 0; nivelVivo(musica.nivel); Ouvido.reset(item?.bpm); ir('escuta'); links(); if (!item) $('esL').focus();
 }
-const links = () => { const u = $('esL').value.trim(), ok = RE.test(u), sp = ok && servico(u) === 'Spotify'; $('esS').href = sp ? u : 'https://open.spotify.com/'; $('esD').href = ok && !sp ? u : 'https://listen.tidal.com/'; $('esS').hidden = ok && !sp; $('esD').hidden = sp; $('esS').style.display = ok && !sp ? 'none' : ''; $('esD').style.display = sp ? 'none' : ''; $('esS').textContent = sp ? 'Tocar no Spotify' : 'Abrir o Spotify'; $('esD').textContent = ok && !sp ? 'Tocar no Tidal' : 'Abrir o Tidal'; };
+// tocador do Spotify ou do Tidal dentro do jogo
+const TOCA = $('toca'); let tocaUrl = '', tocaAlt = 0;
+function embutir(u) {
+  let m = u.match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(?:embed\/)?(playlist|album|track|artist|episode|show)\/([A-Za-z0-9]+)/); if (m) return [`https://open.spotify.com/embed/${m[1]}/${m[2]}?utm_source=generator&theme=0`, 152];
+  m = u.match(/tidal\.com\/(?:browse\/|embed\/)?(playlist|album|track|mix)s?\/([A-Za-z0-9-]+)/); if (m) return [`https://embed.tidal.com/${{ playlist: 'playlists', album: 'albums', track: 'tracks', mix: 'mix' }[m[1]]}/${m[2]}?disableAnalytics=true`, m[1] === 'track' ? 120 : 260];
+  return null;
+}
+function tocador(u) { const e = u && podeDentro ? embutir(u) : null, url = e ? e[0] : ''; tocaAlt = e ? e[1] : 0; if (url === tocaUrl) return !!e; tocaUrl = url; TOCA.src = url || 'about:blank'; return !!e; }
+function porTocador() {        // grande na escolha, pequeno embaixo durante a dança; nunca sai da página, senão a música para
+  const onde = tocaUrl && ['escuta', 'lugar', 'jogo', 'pausa', 'fim'].includes(cena); TOCA.classList.toggle('on', !!onde); if (!onde) return; const s = TOCA.style; let x, y, w, h;
+  if (cena === 'escuta') { const r = $('esP').getBoundingClientRect(); [x, y, w, h] = [r.left, r.top, r.width, tocaAlt]; } else { w = Math.min(cena === 'fim' ? 250 : 330, W * .3); h = Math.min(tocaAlt, tocaUrl.includes('spotify') ? 80 : 120); x = cena === 'jogo' || cena === 'pausa' ? (W - w) / 2 : cena === 'fim' ? W - w - 14 : 14; y = cena === 'jogo' || cena === 'pausa' ? H - h - 6 : 14; }
+  const k = [x, y, w, h].map(Math.round).join(); if (s._k !== k) { s._k = k; s.left = x + 'px'; s.top = y + 'px'; s.width = w + 'px'; s.height = h + 'px'; }
+}
+let pedido = 0;
+async function links() {
+  const u = $('esL').value.trim(), ok = RE.test(u), tem = tocador(ok ? u : ''); $('esP').style.height = tem ? tocaAlt + 'px' : '0'; if (!ok || musica.item) return; const n = ++pedido;
+  const igual = nossas.find(x => x.url === u); if (igual) { abrirEscuta(igual); return; } let nome = '';
+  try { const r = await fetch((servico(u) === 'Spotify' ? 'https://open.spotify.com/oembed?url=' : 'https://oembed.tidal.com/?url=') + encodeURIComponent(u)); const d = await r.json(); nome = String(d.title || '').slice(0, 40); } catch (e) {}
+  if (n !== pedido || cena !== 'escuta' || musica.item) return; if (nome) { $('esN').value = nome; guardarMusica(); } else { $('esNL').hidden = false; }
+}
 const nivelVivo = n => { musica.nivel = n; $('esNivel').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.n === n)); };
-$('esNivel').onclick = e => e.target.dataset.n && nivelVivo(+e.target.dataset.n); $('esL').oninput = links;
-function guardarMusica() { const url = $('esL').value.trim(), nome = $('esN').value.trim(); if (!RE.test(url)) { $('esM').textContent = url ? 'Esse link não é do Spotify nem do Tidal. Use “Compartilhar” e “Copiar link”.' : 'Cole o link da música para guardar.'; return; } if (!nome) { $('esM').textContent = 'Falta o nome da música.'; $('esN').focus(); return; }
-  let it = musica.item; if (!it) { it = {}; nossas.unshift(it); } Object.assign(it, { nome, url, n: musica.nivel }); gravar('nossas', nossas); const on = Ouvido.travado; musica.item = it; musica.nome = nome; musica.id = 'vivo:' + nome; $('esT').textContent = nome; $('esX').hidden = false; $('esM').textContent = 'Guardada! Ela fica na tela inicial deste navegador.'; avisoAte = agora() + 3; }
-let avisoAte = 0; $('esG').onclick = guardarMusica; $('esX').onclick = () => { nossas = nossas.filter(x => x !== musica.item); gravar('nossas', nossas); sair(); };
+$('esNivel').onclick = e => e.target.dataset.n && nivelVivo(+e.target.dataset.n); $('esL').oninput = links; $('esN').onchange = () => { if ($('esN').value.trim()) guardarMusica(); };
+function guardarMusica() { const url = $('esL').value.trim(), nome = $('esN').value.trim(); if (!RE.test(url) || !nome) return;
+  let it = musica.item; if (!it) { it = {}; nossas.unshift(it); } Object.assign(it, { nome, url, n: musica.nivel }); gravar('nossas', nossas); musica.item = it; musica.nome = nome; musica.id = 'vivo:' + nome; $('esT').textContent = nome; $('esX').hidden = false; }
+let avisoAte = 0; let travouEm = 0; $('esX').onclick = () => { nossas = nossas.filter(x => x !== musica.item); gravar('nossas', nossas); sair(); };
+const dancar = () => { if (!musica?.vivo || cena !== 'escuta') return; musica.nome ||= $('esN').value.trim(); if (musica.item) { musica.item.n = musica.nivel; gravar('nossas', nossas); } preparar(musica); };
 $('esF').onclick = sair; $('esO').onclick = async () => {
-  musica.nome ||= $('esN').value.trim(); if (musica.item) { musica.item.n = musica.nivel; gravar('nossas', nossas); } preparar(musica); };
-const podeDentro = !!navigator.mediaDevices?.getDisplayMedia && !window.claude && document.featurePolicy?.allowsFeature('display-capture') !== false;
-$('esI').hidden = !podeDentro; $('esI2').hidden = podeDentro; $('esK').classList.toggle('vai', !podeDentro);
-$('esI').onclick = async () => { try { await Ouvido.ligarDentro(audio()); Ouvido.reset(musica.item?.bpm, true); avisoAte = 0; } catch (e) { console.warn(e); avisoAte = agora() + 12; $('esM').textContent = e.name === 'SemSom' ? 'Veio a tela, mas sem o som. Escolha de novo e ligue “Compartilhar áudio” na janela do Chrome.' : 'O som do computador não foi liberado. Na janela do Chrome, escolha a aba da música e ligue “Compartilhar áudio”.'; } };
+  if (Ouvido.on) { dancar(); return; } if (!podeDentro) { $('esK').click(); return; }
+  try { await Ouvido.ligarDentro(audio(), true); Ouvido.reset(musica.item?.bpm, true); avisoAte = 0; } catch (e) { console.warn(e); avisoAte = agora() + 15; $('esM').textContent = e.name === 'SemSom' ? 'O Chrome passou a imagem, mas não o som. Toque em Começar de novo e deixe ligada a chave de áudio antes de aceitar.' : 'O Chrome não liberou. Toque em Começar de novo e aceite.'; } };
+$('esI').hidden = !podeDentro;
+$('esI').onclick = async () => { try { await Ouvido.ligarDentro(audio()); Ouvido.reset(musica.item?.bpm, true); avisoAte = 0; } catch (e) { console.warn(e); avisoAte = agora() + 12; $('esM').textContent = e.name === 'SemSom' ? 'Veio a imagem, mas sem o som. Escolha de novo e ligue a chave de áudio na janela do Chrome.' : 'O som do computador não foi liberado. Na janela do Chrome, escolha a guia da música e ligue a chave de áudio.'; } };
 addEventListener('som-acabou', () => { if (cena === 'jogo') terminar(); avisoAte = agora() + 8; $('esM').textContent = 'O Chrome parou de passar o som. Ligue de novo.'; });
 $('esK').onclick = async () => {
   lembrar(); $('esK').disabled = true; try { await Ouvido.ligar(audio()); Ouvido.reset(musica.item?.bpm, true); } catch (e) { console.warn(e); avisoAte = agora() + 9; $('esM').textContent = e.name === 'NotFoundError' ? 'Não achei nenhum microfone neste aparelho.' : 'O microfone está bloqueado. Abra no Chrome, no computador, e permita o microfone.'; } $('esK').disabled = false; };
 const ajeitar = async e => { const x = e.target.dataset.x; if (!x) return; if (x === '+' || x === '-') { Ouvido.ajustar(x === '+' ? 20 : -20); gravar('atraso', Ouvido.fino); sincTxt(); } else if (x === 'mic') { const n = await Ouvido.trocar(); avisoAte = agora() + 3; $('esM').textContent = n ? 'Ouvindo por: ' + n : 'Só há um microfone.'; } else if (Ouvido.travado) { if (x === 'meia') Ouvido.inicio += 30 / Ouvido.bpm; else { const b = base === null ? 0 : Ouvido.beat(pos()) - base; Ouvido.mexer(+x); if (base !== null) base = Math.round(Ouvido.beat(pos()) - b); } } };
 const sincTxt = () => $('esSt').textContent = 'Atraso do som: ' + Ouvido.fino + ' ms'; Ouvido.fino = ler('atraso', 0); sincTxt(); $('esA').onclick = $('pVivo').onclick = ajeitar; $('pFim').onclick = () => terminar(); $('esB').innerHTML = [0, 1, 2, 3].map(() => '<i style="width:28px;height:28px;border-radius:50%;border:4px solid var(--tinta)"></i>').join('');
 function cenaEscuta() {
-  Palco.fundo(g, W, H, musica.palco, Ouvido.travado ? Math.max(0, Ouvido.beat(ctx.currentTime)) : agora() * .5, 0); $('esO').hidden = $('esA').hidden = !Ouvido.on; $('esE').hidden = Ouvido.on; $('esMic').hidden = Ouvido.dentro; $('esSin').hidden = !Ouvido.dentro; const b = Ouvido.travado ? Ouvido.beat(ctx.currentTime) : -1, q = ((Math.floor(b) % 4) + 4) % 4;
-  $('esV').style.width = Ouvido.on ? Math.min(100, Math.sqrt(Ouvido.nivel) * 260) + '%' : 0; [...$('esB').children].forEach((e, i) => e.style.background = Ouvido.travado && q === i && b - Math.floor(b) < .5 ? (i ? '#0fb5c9' : '#ff4f9a') : '#fff');
-  if (Ouvido.on && agora() > avisoAte) $('esM').textContent = Ouvido.travado ? `Achei a batida: ${Math.round(Ouvido.bpm)} por minuto. Podem dançar!` : Ouvido.nivel < .0015 ? 'Ouvindo… ainda não escuto música. ' + (Ouvido.dentro ? 'Deem o play no Spotify ou no Tidal.' : 'Aumentem o som ou cheguem o microfone mais perto.') : 'Ouvindo… procurando a batida.';
+  const on = Ouvido.on, tr = Ouvido.travado, tem = !!tocaUrl, link = RE.test($('esL').value.trim());
+  Palco.fundo(g, W, H, musica.palco, tr ? Math.max(0, Ouvido.beat(ctx.currentTime)) : agora() * .5, 0); $('esO').textContent = on ? 'Dançar!' : podeDentro ? 'Começar' : 'Ligar o microfone'; $('esO').disabled = podeDentro && !on && !tem;
+  $('esPr').hidden = !tocaUrl.includes('spotify'); $('esSom').hidden = $('esA').hidden = !on; $('esMic').hidden = Ouvido.dentro; $('esSin').hidden = !Ouvido.dentro; const b = tr ? Ouvido.beat(ctx.currentTime) : -1, q = ((Math.floor(b) % 4) + 4) % 4;
+  $('esV').style.width = on ? Math.min(100, Math.sqrt(Ouvido.nivel) * 260) + '%' : 0; [...$('esB').children].forEach((e, i) => e.style.background = tr && q === i && b - Math.floor(b) < .5 ? (i ? '#0fb5c9' : '#ff4f9a') : '#fff');
+  if (agora() > avisoAte) $('esM').textContent = on ? (tr ? `Achei a batida: ${Math.round(Ouvido.bpm)} por minuto!` : Ouvido.nivel < .0015 ? (Ouvido.aqui && tem ? 'Agora aperte o play no tocador aqui em cima.' : Ouvido.dentro ? 'Deem o play no Spotify ou no Tidal.' : 'Ainda não escuto música. Aumentem o som ou cheguem o microfone mais perto.') : 'Procurando a batida…')
+    : !podeDentro ? 'Aqui o jogo só consegue ouvir pelo microfone. No Chrome do computador ele pega o som por dentro.' : !link ? 'Abra a música no Spotify ou no Tidal, toque em Compartilhar e copie o link.' : tem ? 'Toque em Começar. O Chrome pergunta uma vez se o jogo pode usar esta guia: aceite.' : 'Não consigo abrir esse link aqui dentro. Copie o link de uma música, álbum ou playlist pelo computador.';
+  // achou a batida com o tocador do jogo: segue sozinho para a câmera
+  if (on && Ouvido.aqui && tr && Ouvido.silencio < .3) { travouEm ||= agora(); if (agora() - travouEm > 1.2) dancar(); } else travouEm = 0;
 }
 function seguir() { musica.bpm = Ouvido.bpm; musica.inicio = Ouvido.inicio + base * 60 / Ouvido.bpm; }
 function esperarSom(dt) { // no palco, antes de achar a batida
   if (Ouvido.travado && Ouvido.silencio < .3) { base = Math.ceil(Ouvido.beat(ctx.currentTime) / 4) * 4 - 4; seguir(); return; }
   const n = agora(), u = H / 720, b = n * 1.7; Palco.fundo(g, W, H, musica.palco, b * .3, 0); const xs = lugares(J.length), alt = Math.min(H * .6, W / J.length * .95); J.forEach((j, i) => Boneco.desenhar(g, j.id, Passos.S(40 + Math.sin(b + i) * 14, 20, { x: Math.sin(b + i) * .02 }), xs[i], H * .885, alt, { t: n })); if (Camera.on) Camera.quadro();
-  const som = Ouvido.nivel > .0015; txt(som ? 'Achando a batida…' : 'Solta o som!', W / 2, H * .2, Math.min(76 * u, W / 11), '#fff'); barra2(W / 2 - 160 * u, H * .29, 320 * u, 18 * u, Math.sqrt(Ouvido.nivel) * 2.6); if (!som) txt('Deem o play no Spotify ou no Tidal', W / 2, H * .36, 26 * u, '#ffe14d', 'center', N);
+  const som = Ouvido.nivel > .0015; txt(som ? 'Achando a batida…' : 'Solta o som!', W / 2, H * .2, Math.min(76 * u, W / 11), '#fff'); barra2(W / 2 - 160 * u, H * .29, 320 * u, 18 * u, Math.sqrt(Ouvido.nivel) * 2.6); if (!som) txt(tocaUrl ? 'Deem o play no tocador aqui embaixo' : 'Deem o play no Spotify ou no Tidal', W / 2, H * .36, 26 * u, '#ffe14d', 'center', N);
 }
 const barra2 = (x, y, w, h, v) => { g.fillStyle = '#1d1420'; g.fillRect(x - 4, y - 4, w + 8, h + 8); g.fillStyle = '#ffe14d'; g.fillRect(x, y, w * lim(v), h); };
 
@@ -232,7 +258,7 @@ function listar() {
   $('gente').replaceChildren(...Object.entries(PESSOAS).sort(([a], [b]) => (gente.indexOf(a) + 1 || 9) - (gente.indexOf(b) + 1 || 9)).map(([id, c]) => { const b = document.createElement('button'), i = gente.indexOf(id); b.style.setProperty('--c', c.cor); b.setAttribute('aria-pressed', i >= 0); b.innerHTML = `<i>${i >= 0 ? i + 1 : '+'}</i>${c.ap}`; b.onclick = () => { const q = gente.indexOf(id); if (q >= 0) { if (gente.length > 1) gente.splice(q, 1); } else if (gente.length < 4) gente.push(id); else { $('aviso').textContent = 'São no máximo 4 de cada vez. Tire alguém para ' + c.ap + ' entrar.'; return; } $('aviso').textContent = ''; gravar('gente', gente); listar(); }; return b; }));
   const niv = ['', 'Fácil', 'Médio', 'Difícil'], rec = id => { const v = recordes[id + (modo === 'juntos' ? '_juntos' : '')]; return v ? 'Recorde ' + v.toLocaleString('pt-BR') : ''; };
   const cartao = (cls, t, linhas, c, f) => { const b = document.createElement('button'), x = document.createElement('b'), y = document.createElement('span'); b.className = cls; b.style.setProperty('--c', c); x.textContent = t; linhas.filter(Boolean).forEach(l => { const q = document.createElement('small'); q.textContent = l; y.append(q); }); b.append(x, y); b.onclick = f; return b; };
-  $('musicas').replaceChildren(cartao('nova', 'Tocar do Spotify ou do Tidal', ['O jogo acha a batida e dança junto'], '#1d1420', () => abrirEscuta()), ...nossas.map(m => cartao('', m.nome, [servico(m.url) + ' · ' + niv[m.n || 1], rec('vivo:' + m.nome)], CORES[sorte(m.nome)][0], () => abrirEscuta(m))));
+  $('musicas').replaceChildren(cartao('nova', 'Tocar do Spotify ou do Tidal', ['Cole o link e dancem'], '#1d1420', () => abrirEscuta()), ...nossas.map(m => cartao('', m.nome, [servico(m.url) + ' · ' + niv[m.n || 1], rec('vivo:' + m.nome)], CORES[sorte(m.nome)][0], () => abrirEscuta(m))));
   const pil = (id, t, f) => { const b = document.createElement('button'), q = document.createElement('small'); q.textContent = t; b.dataset.id = id; b.append(q); b.onclick = f; return b; }, rot = document.createElement('span'); rot.textContent = 'Do próprio jogo:';
   $('casa').replaceChildren(rot, ...Musicas.MUSICAS.map(m => pil(m.id, m.nome, () => preparar(m))), pil('fam', 'Arquivo de áudio', () => $('arquivo').click()), pil('inv', 'Inventar passo' + (meus.length ? ` (${meus.length})` : ''), inventar));
   $('modo').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === modo));
@@ -250,7 +276,7 @@ document.addEventListener('visibilitychange', () => document.hidden && pausar())
 
 let ant = agora();
 const CENAS = { inicio: cenaInicio, lugar: cenaLugar, jogo: cenaJogo, fim: cenaFim, inventa: cenaInventa, escuta: cenaEscuta, ajuste: cenaAjuste };
-function laco() { const n = agora(), dt = Math.min(.05, n - ant); ant = n; try { CENAS[cena]?.(dt); } catch (e) { console.error(e); } requestAnimationFrame(laco); }
+function laco() { const n = agora(), dt = Math.min(.05, n - ant); ant = n; try { CENAS[cena]?.(dt); porTocador(); } catch (e) { console.error(e); } requestAnimationFrame(laco); }
 listar(); try { const v = JSON.parse(sessionStorage.getItem('baile')); if (v && Date.now() - v.t < 12e4) { abrirEscuta(nossas[v.item]); musica.nome ||= v.nome; $('esN').value ||= v.nome; nivelVivo(v.nivel); } sessionStorage.removeItem('baile'); } catch (e) {} laco();
 window.Baile = { get base() { return base; }, get musica() { return musica; }, semelhanca, avaliar, preparar, comecar, terminar, get J() { return J; }, get coreo() { return coreo; }, get toca() { return toca; }, get cena() { return cena; }, nota, batida, tempo, pos };
 }
